@@ -2,7 +2,7 @@
 
 Uma página com os jogos de browser que vamos criando. Cada jogo vive na sua pasta.
 
-Site: https://gosma25.github.io/jogoshugo/
+Site: https://jogoshugo.github.io/
 
 ## Jogos
 
