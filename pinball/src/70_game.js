@@ -104,7 +104,7 @@ function onDrain(b){
 function autoLaunchSoon(){const gid=G.gameId;setTimeout(()=>{if(gid!==G.gameId)return;plunger.pull=0.62+RNG()*0.2;plungerRelease()},900)}
 function gameOver(){
   G.mode='over';const q=!G.tilted&&qualifies(G.score);SC.lastId=null;
-  say(q?'TOP 10 SCORE!':'FINAL CURTAIN',G.score.toLocaleString(),6,6);STG.curtainTarget=0;setPuppetMode(STG.A,'bow');SFX.drain();if(q){SFX.jackpot();confetti()}
+  say(q?'TOP 10 SCORE!':'FINAL CURTAIN',G.score.toLocaleString(),6,6);setPuppetMode(STG.A,'bow');closeCurtains(1.7);SFX.drain();if(q){SFX.jackpot();confetti()}
   const gid=G.gameId,score=G.score;
   const toTitle=()=>{if(gid!==G.gameId)return;G.mode='attract';document.body.classList.remove('playing');showStart()};
   setTimeout(()=>{if(gid!==G.gameId)return;if(q)askName(score,toTitle);else setTimeout(toTitle,3500)},2500);

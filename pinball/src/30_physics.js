@@ -49,7 +49,9 @@ const L={}; // named layout info for the visual builder
   const postR=0.0065;
   for(const [i,s] of [sl,sr].entries()){
     const side=i===0?'L':'R';
-    addSeg(s.A[0],s.A[1],s.C[0],s.C[1],{r:postR,e:0.6,kind:'sling',kick:1.55,tag:side,mat:'none'});
+    {const k=addSeg(s.A[0],s.A[1],s.C[0],s.C[1],{r:postR,e:0.6,kind:'sling',kick:1.55,tag:side,mat:'none'});
+     // the kick fires only on the face that looks into the table, never on the corner posts
+     const sg=Math.sign(CX-(s.A[0]+s.C[0])/2)*Math.sign(k.nx)||1;k.knx=k.nx*sg;k.kny=k.ny*sg}
     addSeg(s.A[0],s.A[1],s.B[0],s.B[1],{r:postR,e:0.55,mat:'none'});
     addSeg(s.B[0],s.B[1],s.C[0],s.C[1],{r:postR,e:0.55,mat:'none'});
   }
@@ -155,7 +157,7 @@ function serveBall(){const b=newBall(LANE_X+0.0185,0.062+BALL_R+0.004);return b}
 
 // ---------- collision primitives ----------
 function colSeg(b,s){
-  let t=((b.x-s.ax)*s.dx+(b.y-s.ay)*s.dy)/s.len2;t=t<0?0:t>1?1:t;
+  const t0=((b.x-s.ax)*s.dx+(b.y-s.ay)*s.dy)/s.len2;const t=t0<0?0:t0>1?1:t0;
   const px=s.ax+s.dx*t,py=s.ay+s.dy*t;let ex=b.x-px,ey=b.y-py;const d2=ex*ex+ey*ey,rr=BALL_R+s.r;
   if(d2>=rr*rr)return;
   if(s.oneWay&&((b.x-s.ax)*s.nx+(b.y-s.ay)*s.ny)<0)return;
@@ -163,7 +165,8 @@ function colSeg(b,s){
   const vn=b.vx*nx+b.vy*ny;if(vn>=0)return;
   let e=-vn<0.06?0:s.e;
   let out=-vn*e;
-  if(s.kind==='sling'&&-vn>0.12){out=Math.max(out,s.kick);ev('sling',s.tag,b)}
+  if(s.kind==='sling'&&-vn>0.12&&t0>0.08&&t0<0.92&&nx*s.knx+ny*s.kny>0.8){out=Math.max(out,s.kick);ev('sling',s.tag,b)}
+  else if(s.kind==='sling'){if(-vn>0.18)ev('wall',b,-vn,'rubber')}
   else if(s.kind==='drop'){ev('drop',s.tag,b,-vn)}
   else if(s.kind==='standup'){if(-vn>0.03)ev('standup',s.tag,b,-vn)}
   else if(-vn>0.18)ev('wall',b,-vn,s.mat);

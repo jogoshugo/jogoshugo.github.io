@@ -250,11 +250,16 @@ function buildStage(T){
   // marionette
   const P=buildPuppet();P.root.position.copy(P3(0,1.135,SH));G.add(P.root);
   P.bar.position.set(0,0,0);const barHold=new THREE.Group();barHold.position.copy(P3(0,1.135,SH+0.33));G.add(barHold);barHold.add(P.bar);
-  STG.P=P;STG.A=makePuppetAnim(P);STG.G=G;
+  STG.P=P;STG.A=makePuppetAnim(P);STG.G=G;STG.puppetZ=P.root.position.z;STG.curtainDelay=0;
   return {G,P,strings:P.strings,dangles:P.dangles};
 }
+function closeCurtains(delay=0){STG.curtainTarget=0;STG.curtainDelay=delay}
 function updateCurtains(t,dt){
-  STG.curtainOpen+=(STG.curtainTarget-STG.curtainOpen)*Math.min(1,dt*1.2);const o=sstep(0,1,STG.curtainOpen);
+  if(STG.curtainDelay>0)STG.curtainDelay-=dt; // e.g. let the puppet finish his bow first
+  else STG.curtainOpen+=(STG.curtainTarget-STG.curtainOpen)*Math.min(1,dt*1.2);
+  const o=sstep(0,1,STG.curtainOpen);
+  // as the curtains close the puppet steps back, so his nose and hat stay behind the velvet
+  STG.P.root.position.z=STG.puppetZ-0.016*(1-o);
   const SH=0.035,H=0.255,z=-1.104,half=0.178;
   for(const c of STG.curtains){const p=c.m.geometry.attributes.position,b=c.base;
     for(let i=0;i<p.count;i++){const u=b[i*3]+0.5,v=b[i*3+1]+0.5; // u 0 outer..1 inner
@@ -263,6 +268,6 @@ function updateCurtains(t,dt){
       const x=c.side*(half+0.004-u*w);
       const amp=lerp(0.0045,0.012,o)*(0.6+0.4*v);const fold=Math.sin(u*Math.PI*(12+o*6)+c.side)*amp;
       const sway=Math.sin(t*1.1+u*3+v*2+c.side)*0.0015*(1-v);
-      p.setXYZ(i,x,SH+v*H,z+fold+sway-(1-v)*o*0.004)}
+      p.setXYZ(i,x,SH+v*H,z+fold+sway-(1-v)*o*0.004+(1-o)*0.012*sstep(0.95,0.75,v))}
     p.needsUpdate=true;c.m.geometry.computeVertexNormals()}
 }

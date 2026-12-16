@@ -292,7 +292,9 @@ const L={}; // named layout info for the visual builder
   const postR=0.0065;
   for(const [i,s] of [sl,sr].entries()){
     const side=i===0?'L':'R';
-    addSeg(s.A[0],s.A[1],s.C[0],s.C[1],{r:postR,e:0.6,kind:'sling',kick:1.55,tag:side,mat:'none'});
+    {const k=addSeg(s.A[0],s.A[1],s.C[0],s.C[1],{r:postR,e:0.6,kind:'sling',kick:1.55,tag:side,mat:'none'});
+     // the kick fires only on the face that looks into the table, never on the corner posts
+     const sg=Math.sign(CX-(s.A[0]+s.C[0])/2)*Math.sign(k.nx)||1;k.knx=k.nx*sg;k.kny=k.ny*sg}
     addSeg(s.A[0],s.A[1],s.B[0],s.B[1],{r:postR,e:0.55,mat:'none'});
     addSeg(s.B[0],s.B[1],s.C[0],s.C[1],{r:postR,e:0.55,mat:'none'});
   }
@@ -398,7 +400,7 @@ function serveBall(){const b=newBall(LANE_X+0.0185,0.062+BALL_R+0.004);return b}
 
 // ---------- collision primitives ----------
 function colSeg(b,s){
-  let t=((b.x-s.ax)*s.dx+(b.y-s.ay)*s.dy)/s.len2;t=t<0?0:t>1?1:t;
+  const t0=((b.x-s.ax)*s.dx+(b.y-s.ay)*s.dy)/s.len2;const t=t0<0?0:t0>1?1:t0;
   const px=s.ax+s.dx*t,py=s.ay+s.dy*t;let ex=b.x-px,ey=b.y-py;const d2=ex*ex+ey*ey,rr=BALL_R+s.r;
   if(d2>=rr*rr)return;
   if(s.oneWay&&((b.x-s.ax)*s.nx+(b.y-s.ay)*s.ny)<0)return;
@@ -406,7 +408,8 @@ function colSeg(b,s){
   const vn=b.vx*nx+b.vy*ny;if(vn>=0)return;
   let e=-vn<0.06?0:s.e;
   let out=-vn*e;
-  if(s.kind==='sling'&&-vn>0.12){out=Math.max(out,s.kick);ev('sling',s.tag,b)}
+  if(s.kind==='sling'&&-vn>0.12&&t0>0.08&&t0<0.92&&nx*s.knx+ny*s.kny>0.8){out=Math.max(out,s.kick);ev('sling',s.tag,b)}
+  else if(s.kind==='sling'){if(-vn>0.18)ev('wall',b,-vn,'rubber')}
   else if(s.kind==='drop'){ev('drop',s.tag,b,-vn)}
   else if(s.kind==='standup'){if(-vn>0.03)ev('standup',s.tag,b,-vn)}
   else if(-vn>0.18)ev('wall',b,-vn,s.mat);
@@ -1307,11 +1310,16 @@ function buildStage(T){
   // marionette
   const P=buildPuppet();P.root.position.copy(P3(0,1.135,SH));G.add(P.root);
   P.bar.position.set(0,0,0);const barHold=new THREE.Group();barHold.position.copy(P3(0,1.135,SH+0.33));G.add(barHold);barHold.add(P.bar);
-  STG.P=P;STG.A=makePuppetAnim(P);STG.G=G;
+  STG.P=P;STG.A=makePuppetAnim(P);STG.G=G;STG.puppetZ=P.root.position.z;STG.curtainDelay=0;
   return {G,P,strings:P.strings,dangles:P.dangles};
 }
+function closeCurtains(delay=0){STG.curtainTarget=0;STG.curtainDelay=delay}
 function updateCurtains(t,dt){
-  STG.curtainOpen+=(STG.curtainTarget-STG.curtainOpen)*Math.min(1,dt*1.2);const o=sstep(0,1,STG.curtainOpen);
+  if(STG.curtainDelay>0)STG.curtainDelay-=dt; // e.g. let the puppet finish his bow first
+  else STG.curtainOpen+=(STG.curtainTarget-STG.curtainOpen)*Math.min(1,dt*1.2);
+  const o=sstep(0,1,STG.curtainOpen);
+  // as the curtains close the puppet steps back, so his nose and hat stay behind the velvet
+  STG.P.root.position.z=STG.puppetZ-0.016*(1-o);
   const SH=0.035,H=0.255,z=-1.104,half=0.178;
   for(const c of STG.curtains){const p=c.m.geometry.attributes.position,b=c.base;
     for(let i=0;i<p.count;i++){const u=b[i*3]+0.5,v=b[i*3+1]+0.5; // u 0 outer..1 inner
@@ -1320,7 +1328,7 @@ function updateCurtains(t,dt){
       const x=c.side*(half+0.004-u*w);
       const amp=lerp(0.0045,0.012,o)*(0.6+0.4*v);const fold=Math.sin(u*Math.PI*(12+o*6)+c.side)*amp;
       const sway=Math.sin(t*1.1+u*3+v*2+c.side)*0.0015*(1-v);
-      p.setXYZ(i,x,SH+v*H,z+fold+sway-(1-v)*o*0.004)}
+      p.setXYZ(i,x,SH+v*H,z+fold+sway-(1-v)*o*0.004+(1-o)*0.012*sstep(0.95,0.75,v))}
     p.needsUpdate=true;c.m.geometry.computeVertexNormals()}
 }
 // ===================== SYNTHESIZED AUDIO =====================
@@ -1531,7 +1539,7 @@ function onDrain(b){
 function autoLaunchSoon(){const gid=G.gameId;setTimeout(()=>{if(gid!==G.gameId)return;plunger.pull=0.62+RNG()*0.2;plungerRelease()},900)}
 function gameOver(){
   G.mode='over';const q=!G.tilted&&qualifies(G.score);SC.lastId=null;
-  say(q?'TOP 10 SCORE!':'FINAL CURTAIN',G.score.toLocaleString(),6,6);STG.curtainTarget=0;setPuppetMode(STG.A,'bow');SFX.drain();if(q){SFX.jackpot();confetti()}
+  say(q?'TOP 10 SCORE!':'FINAL CURTAIN',G.score.toLocaleString(),6,6);setPuppetMode(STG.A,'bow');closeCurtains(1.7);SFX.drain();if(q){SFX.jackpot();confetti()}
   const gid=G.gameId,score=G.score;
   const toTitle=()=>{if(gid!==G.gameId)return;G.mode='attract';document.body.classList.remove('playing');showStart()};
   setTimeout(()=>{if(gid!==G.gameId)return;if(q)askName(score,toTitle);else setTimeout(toTitle,3500)},2500);
@@ -1966,7 +1974,7 @@ const tz=(id,fn)=>{const el=document.getElementById(id);el.addEventListener('poi
 tz('tl',d=>flipKey(-1,d));tz('tr',d=>flipKey(1,d));tz('tp',d=>plungeKey(d));tz('tn',d=>{if(d)doNudge()});
 let paused=false;function setPaused(v){if(G.mode!=='play'&&v)return;paused=v;document.body.classList.toggle('paused',paused);if(AU.ctx)paused?AU.ctx.suspend():AU.ctx.resume();if(paused){flipKey(-1,false);flipKey(1,false);plunger.pulling=false;plunger.pull=0;document.getElementById('resume').focus()}}
 function togglePause(){setPaused(!paused)}
-function quitToTitle(){setPaused(false);G.gameId++;G.mode='attract';W.balls.length=0;W.events.length=0;G.msgs.length=0;G.mbActive=false;G.toServe=0;MUS.intensity=0;STG.curtainTarget=1;document.body.classList.remove('playing');showStart()}
+function quitToTitle(){setPaused(false);G.gameId++;G.mode='attract';W.balls.length=0;W.events.length=0;G.msgs.length=0;G.mbActive=false;G.toServe=0;MUS.intensity=0;STG.curtainTarget=1;STG.curtainDelay=0;document.body.classList.remove('playing');showStart()}
 document.getElementById('resume').addEventListener('click',()=>setPaused(false));
 document.getElementById('restart').addEventListener('click',()=>{quitToTitle();begin()});
 document.getElementById('quit').addEventListener('click',quitToTitle);

@@ -314,7 +314,7 @@ const tz=(id,fn)=>{const el=document.getElementById(id);el.addEventListener('poi
 tz('tl',d=>flipKey(-1,d));tz('tr',d=>flipKey(1,d));tz('tp',d=>plungeKey(d));tz('tn',d=>{if(d)doNudge()});
 let paused=false;function setPaused(v){if(G.mode!=='play'&&v)return;paused=v;document.body.classList.toggle('paused',paused);if(AU.ctx)paused?AU.ctx.suspend():AU.ctx.resume();if(paused){flipKey(-1,false);flipKey(1,false);plunger.pulling=false;plunger.pull=0;document.getElementById('resume').focus()}}
 function togglePause(){setPaused(!paused)}
-function quitToTitle(){setPaused(false);G.gameId++;G.mode='attract';W.balls.length=0;W.events.length=0;G.msgs.length=0;G.mbActive=false;G.toServe=0;MUS.intensity=0;STG.curtainTarget=1;document.body.classList.remove('playing');showStart()}
+function quitToTitle(){setPaused(false);G.gameId++;G.mode='attract';W.balls.length=0;W.events.length=0;G.msgs.length=0;G.mbActive=false;G.toServe=0;MUS.intensity=0;STG.curtainTarget=1;STG.curtainDelay=0;document.body.classList.remove('playing');showStart()}
 document.getElementById('resume').addEventListener('click',()=>setPaused(false));
 document.getElementById('restart').addEventListener('click',()=>{quitToTitle();begin()});
 document.getElementById('quit').addEventListener('click',quitToTitle);
