@@ -1691,28 +1691,40 @@ function buildEnv(){
 let TABLE,STAGE,BALLMESH={},PARTS,DUST,FLASH,LIGHTS={},composer,bloom,finalPass,shaft,blobT;
 const root=new THREE.Group();root.rotation.x=TILT;scene.add(root);
 
+// start-up timing: open the page with ?timing to see how long each step took
+const LT=[];const lmark=name=>LT.push([name,Math.round(performance.now())]);lmark('3D library loaded');
+function showTiming(){if(!/[?&]timing/.test(location.search))return;const d=document.createElement('pre');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:50;margin:0;padding:8px 10px;background:#000c;color:#f1e2c4;font:12px/1.4 monospace;border:1px solid #6b5326;border-radius:6px;pointer-events:none';
+  let prev=0;d.textContent='Start-up (ms since page open)\n'+LT.map(([n,t])=>{const s=`${String(t).padStart(6)}  +${String(t-prev).padStart(5)}  ${n}`;prev=t;return s}).join('\n')+
+  `\n${navigator.userAgent.match(/(Chrome|Firefox|Edg|OPR|Safari)\/[\d.]+/g)?.join(' ')||''}  ${renderer.capabilities.isWebGL2?'WebGL2':'WebGL1'}  par:${!!renderer.extensions.get('KHR_parallel_shader_compile')}`;
+  document.body.appendChild(d)}
 async function init(){
   const bar=document.querySelector('#load i'),lt=document.getElementById('loadt');
   const prog=(p,txt)=>{(window.__loadT=window.__loadT||[]).push([p,Math.round(performance.now())]);bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
   try{await Promise.race([Promise.all([document.fonts.load('40px "IM Fell English SC"'),document.fonts.load('700 20px Cinzel')]),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+  lmark('fonts');
   prog(0.03,'Varnishing the boards…');await yield_();
   scene.environment=buildEnv();
-  buildMaterials(QUALITY);prog(0.08,'Painting the playfield…');await yield_();
+  buildMaterials(QUALITY);lmark('environment + materials');prog(0.08,'Painting the playfield…');await yield_();
   TABLE=await buildTable(root,QUALITY,p=>prog(p,p<0.6?'Painting the playfield…':'Fitting the hardware…'));
-  prog(0.8,'Carving the marionette…');await yield_();
+  lmark('playfield + table');prog(0.8,'Carving the marionette…');await yield_();
   STAGE=buildStage(TABLE);scene.add(STAGE.strings,STAGE.dangles);
-  prog(0.9,'Hanging the lights…');await yield_();
+  lmark('marionette + stage');prog(0.9,'Hanging the lights…');await yield_();
   buildLights();buildFX();buildPost();
   {const dyn=new Set([...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.P.bar.parent,...STG.curtains.map(c=>c.m)]);
    window.__merge=mergeStatic(TABLE,dyn)}
+  lmark('lights, effects, merge');
   blobT=blobTex();
   resize();addEventListener('resize',resize);
   dmdInit();refreshLamps();scoresInit();
   // warm-up render to compile shaders
-  updateVisuals(0.016,0);renderer.compile(scene,camera);
+  updateVisuals(0.016,0);prog(0.95,'Warming up the lamps…');await yield_();
+  if(renderer.compileAsync)await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
+  lmark('shaders compiled');
+  if(!TEST){frame(1/60);lmark('first frame drawn')}
   prog(1,'The house is open.');
   const btn=document.getElementById('play');btn.disabled=false;btn.focus();
-  showHigh();
+  showHigh();showTiming();
   if(!TEST)requestAnimationFrame(loop);
 }
 function showHigh(){renderBoard()}
