@@ -10,6 +10,31 @@ const spdSels=['spd','spd2'].map(id=>document.getElementById(id));
 const setSpeed=v=>{SPEED=v;for(const el of spdSels)el.value=String(v);try{localStorage.setItem('puppetSpeed',String(v))}catch(e){}};
 setSpeed(SPEED);for(const el of spdSels)el.addEventListener('change',()=>setSpeed(parseFloat(el.value)));
 
+// Faster start: three.js writes every light out in full in every shader, and Windows browsers (Firefox above all) then
+// need most of a second to compile each one. Lights without shadows go in a real loop instead: same picture, shorter
+// shaders. The loop end depends on a uniform (the added term is always 0) so the compiler can't write it out again.
+(function compactLights(){
+  const K=THREE.ShaderChunk,src=K.lights_fragment_begin,END='#pragma unroll_loop_end';
+  const block=n=>{const i=src.indexOf('#pragma unroll_loop_start',src.indexOf('NUM_'+n+'_LIGHTS > 0')),j=src.indexOf(END,i);return src.slice(i,j+END.length)};
+  const pt=block('POINT'),sp=block('SPOT'),count=n=>n+' + int( min( 0.0, ambientLightColor.r ) )';
+  const shade='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  if(![pt,sp].every(b=>b.includes(shade)))return; // another three.js version: leave it alone
+  const ptLoop=`for ( int i = 0; i < ${count('NUM_POINT_LIGHTS')}; i ++ ) {
+    pointLight = pointLights[ i ];
+    getPointLightInfo( pointLight, geometryPosition, directLight );
+    ${shade}
+  }`;
+  const spLoop=`
+  #if NUM_SPOT_LIGHTS > NUM_SPOT_LIGHT_SHADOWS
+  for ( int i = NUM_SPOT_LIGHT_SHADOWS; i < ${count('NUM_SPOT_LIGHTS')}; i ++ ) {
+    spotLight = spotLights[ i ];
+    getSpotLightInfo( spotLight, geometryPosition, directLight );
+    ${shade}
+  }
+  #endif`;
+  K.lights_fragment_begin=src.replace(pt,()=>ptLoop).replace(sp,()=>sp.replace('i < NUM_SPOT_LIGHTS;','i < NUM_SPOT_LIGHT_SHADOWS;')+spLoop);
+})();
+
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:TEST});
 let PR={high:Math.min(1.5,devicePixelRatio),medium:Math.min(1.5,devicePixelRatio),low:1}[QUALITY];
@@ -46,6 +71,28 @@ function showTiming(){if(!/[?&]timing/.test(location.search))return;const d=docu
   let prev=0;d.textContent='Start-up (ms since page open)\n'+LT.map(([n,t])=>{const s=`${String(t).padStart(6)}  +${String(t-prev).padStart(5)}  ${n}`;prev=t;return s}).join('\n')+
   `\n${navigator.userAgent.match(/(Chrome|Firefox|Edg|OPR|Safari)\/[\d.]+/g)?.join(' ')||''}  ${renderer.capabilities.isWebGL2?'WebGL2':'WebGL1'}  par:${!!renderer.extensions.get('KHR_parallel_shader_compile')}`;
   document.body.appendChild(d)}
+// Faster start, part 2: each different mix of textures needs its own shader. Giving every solid material the same mix
+// (a plain white texture, a flat normal map, an invisible varnish) lets them share a few shaders. Same picture.
+function shareShaders(){
+  const px=(r,g,b)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);t.needsUpdate=true;return t};
+  const white=px(255,255,255),flat=px(128,128,255),done=new Set();
+  const conv=m=>{
+    if(!m||!m.isMeshStandardMaterial||done.has(m))return;
+    if(m.isMeshPhysicalMaterial&&!m.sheen&&!m.clearcoat)m.clearcoat=1e-6;
+    if(!m.map)m.map=white;if(!m.emissiveMap)m.emissiveMap=white;if(!m.roughnessMap)m.roughnessMap=white;if(!m.normalMap){m.normalMap=flat;m.normalScale.set(0,0)}
+    m.needsUpdate=true;done.add(m)};
+  scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(conv)});
+}
+// compile a few materials at a time so the progress bar keeps moving
+async function compileAll(prog){
+  const seen=new Set(),list=[];scene.traverse(o=>{if((o.isMesh||o.isPoints||o.isLine)&&o.material){const f=[].concat(o.material).filter(m=>!seen.has(m));if(f.length){f.forEach(m=>seen.add(m));list.push(o)}}});
+  const gl=renderer.getContext(),done=new Set();let t=performance.now();
+  for(let i=0;i<list.length;i++){
+    renderer.setRenderTarget(composer.renderTarget1);renderer.compile(list[i],camera,scene);renderer.setRenderTarget(null);
+    for(const p of renderer.info.programs)if(!done.has(p)){done.add(p);gl.getProgramParameter(p.program,gl.LINK_STATUS)}
+    if(performance.now()-t>60){prog((i+1)/list.length);await yield_();t=performance.now()}
+  }
+}
 async function init(){
   const bar=document.querySelector('#load i'),lt=document.getElementById('loadt');
   const prog=(p,txt)=>{(window.__loadT=window.__loadT||[]).push([p,Math.round(performance.now())]);bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
@@ -54,10 +101,10 @@ async function init(){
   prog(0.03,'Varnishing the boards…');await yield_();
   scene.environment=buildEnv();
   buildMaterials(QUALITY);lmark('environment + materials');prog(0.08,'Painting the playfield…');await yield_();
-  TABLE=await buildTable(root,QUALITY,p=>prog(p,p<0.6?'Painting the playfield…':'Fitting the hardware…'));
-  lmark('playfield + table');prog(0.8,'Carving the marionette…');await yield_();
+  TABLE=await buildTable(root,QUALITY,p=>prog(p*0.6,p<0.6?'Painting the playfield…':'Fitting the hardware…'));
+  lmark('playfield + table');prog(0.5,'Carving the marionette…');await yield_();
   STAGE=buildStage(TABLE);scene.add(STAGE.strings,STAGE.dangles);
-  lmark('marionette + stage');prog(0.9,'Hanging the lights…');await yield_();
+  lmark('marionette + stage');prog(0.6,'Hanging the lights…');await yield_();
   buildLights();buildFX();buildPost();
   {const dyn=new Set([...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.P.bar.parent,...STG.curtains.map(c=>c.m)]);
    window.__merge=mergeStatic(TABLE,dyn)}
@@ -65,11 +112,12 @@ async function init(){
   blobT=blobTex();
   resize();addEventListener('resize',resize);
   dmdInit();refreshLamps();scoresInit();
-  // warm-up render to compile shaders
-  updateVisuals(0.016,0);prog(0.95,'Warming up the lamps…');await yield_();
-  if(renderer.compileAsync)await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
+  // warm-up: build every shader for the composer's render target (building for the canvas makes a second, unused set),
+  // then draw one real frame, so nothing is left to compile when the game starts
+  updateVisuals(0.016,0);prog(0.65,'Lighting the candles…');await yield_();
+  shareShaders();await compileAll(k=>prog(0.65+k*0.33));
   lmark('shaders compiled');
-  if(!TEST){frame(1/60);lmark('first frame drawn')}
+  frame(0.016);lmark('first frame drawn');
   prog(1,'The house is open.');
   const btn=document.getElementById('play');btn.disabled=false;btn.focus();
   showHigh();showTiming();
@@ -144,14 +192,29 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 let camMode=0;const CAMS=['player','high','follow'];
 const _v=new THREE.Vector3(),_t=new THREE.Vector3();
 function tableToWorld(x,y,h){return P3(x,y,h).applyMatrix4(root.matrixWorld)}
+// Moves a camera back and along the table until the whole table fits between the score display and the bottom edge
+const FIT={cam:new THREE.PerspectiveCamera(),key:'',out:null};
+const FITPTS=[[-0.3,-0.12,0.11],[0.3,-0.12,0.11],[-0.28,Y_MIN,0],[0.28,Y_MIN,0],[-0.3,1.1,0.11],[0.3,1.1,0.11],[-0.2,1.17,0.33],[0.2,1.17,0.33]];
+function fitTable(p,l,fov){
+  const key=[innerWidth,innerHeight,camMode].join();if(FIT.key===key)return FIT.out;
+  const c=FIT.cam,top=1-2*(document.getElementById('dmd').getBoundingClientRect().bottom+4)/innerHeight,bot=-0.98;
+  const pts=FITPTS.map(q=>tableToWorld(...q)),up=tableToWorld(0,1,0).sub(tableToWorld(0,0,0)).normalize(),back=p.clone().sub(l);
+  c.fov=fov;c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();
+  for(let i=0;i<60;i++){
+    c.position.copy(l).add(back);c.lookAt(l);c.updateMatrixWorld();
+    let hi=-9,lo=9,wide=0;for(const q of pts){_v.copy(q).project(c);hi=Math.max(hi,_v.y);lo=Math.min(lo,_v.y);wide=Math.max(wide,Math.abs(_v.x))}
+    const k=Math.max((hi-lo)/(top-bot),wide/0.99),off=(hi+lo-top-bot)/2;
+    back.multiplyScalar(1+(k-1)*0.5);l.addScaledVector(up,off*back.length()*0.25);
+  }
+  FIT.key=key;return FIT.out=[l.clone().add(back),l,fov];
+}
 function camTarget(t){
   const a=camera.aspect;const port=a<0.9;
   if(G.mode!=='play'){ // slow cinematic drift around the stage
     const k=t*0.08;const p=tableToWorld(Math.sin(k)*0.35,0.45+Math.cos(k*0.7)*0.1,0.45+Math.sin(k*0.5)*0.05);const l=tableToWorld(0,1.05,0.14);return [p,l,40]}
   const m=CAMS[camMode];
-  // landscape: framed so the whole table fits, from the stage arch down to the apron cards
-  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.36,0.74);const l=tableToWorld(0,port?0.62:0.56,0.03);return [p,l,port?62:51]}
-  if(m==='high'){const p=tableToWorld(0,0.30,1.25);const l=tableToWorld(0,0.56,0);return [p,l,port?64:46]}
+  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.33,0.66);const l=tableToWorld(0,port?0.62:0.60,0.03);return fitTable(p,l,port?62:47)}
+  if(m==='high'){const p=tableToWorld(0,0.30,1.25);const l=tableToWorld(0,0.56,0);return fitTable(p,l,port?64:46)}
   let fy=0.3,fx=0;const live=W.balls.filter(b=>b.state!=='gone');if(live.length){fy=live.reduce((s,b)=>s+b.y,0)/live.length;fx=live.reduce((s,b)=>s+b.x,0)/live.length}
   return [tableToWorld(fx*0.4,clamp(fy,0.2,0.9)-0.45,0.42),tableToWorld(fx*0.6,clamp(fy,0.2,0.9)+0.12,0),port?60:44];
 }
