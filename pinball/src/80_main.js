@@ -41,7 +41,7 @@ const root=new THREE.Group();root.rotation.x=TILT;scene.add(root);
 
 async function init(){
   const bar=document.querySelector('#load i'),lt=document.getElementById('loadt');
-  const prog=(p,txt)=>{bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
+  const prog=(p,txt)=>{(window.__loadT=window.__loadT||[]).push([p,Math.round(performance.now())]);bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
   try{await Promise.race([Promise.all([document.fonts.load('40px "IM Fell English SC"'),document.fonts.load('700 20px Cinzel')]),new Promise(r=>setTimeout(r,3000))])}catch(e){}
   prog(0.03,'Varnishing the boards…');await yield_();
   scene.environment=buildEnv();
@@ -137,7 +137,8 @@ function camTarget(t){
   if(G.mode!=='play'){ // slow cinematic drift around the stage
     const k=t*0.08;const p=tableToWorld(Math.sin(k)*0.35,0.45+Math.cos(k*0.7)*0.1,0.45+Math.sin(k*0.5)*0.05);const l=tableToWorld(0,1.05,0.14);return [p,l,40]}
   const m=CAMS[camMode];
-  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.33,0.66);const l=tableToWorld(0,port?0.62:0.60,0.03);return [p,l,port?62:47]}
+  // landscape: framed so the whole table fits, from the stage arch down to the apron cards
+  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.36,0.74);const l=tableToWorld(0,port?0.62:0.56,0.03);return [p,l,port?62:51]}
   if(m==='high'){const p=tableToWorld(0,0.30,1.25);const l=tableToWorld(0,0.56,0);return [p,l,port?64:46]}
   let fy=0.3,fx=0;const live=W.balls.filter(b=>b.state!=='gone');if(live.length){fy=live.reduce((s,b)=>s+b.y,0)/live.length;fx=live.reduce((s,b)=>s+b.x,0)/live.length}
   return [tableToWorld(fx*0.4,clamp(fy,0.2,0.9)-0.45,0.42),tableToWorld(fx*0.6,clamp(fy,0.2,0.9)+0.12,0),port?60:44];

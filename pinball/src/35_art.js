@@ -94,10 +94,15 @@ async function paintPlayfield(Wpx,progress){
   for(const c of W.circles)if(c.kind!=='bumper')shadow(c.x,c.y,c.r+0.012,0.5);
   for(const s of L.slings)shadow((s.A[0]+s.B[0]+s.C[0])/3,(s.A[1]+s.B[1]+s.C[1])/3,0.07,0.55);
   shadow(L.scoop.x,L.scoop.y,0.04,0.7);shadow(CX,0.565,0.07,0.45);
-  const lineShadow=(pts,wd)=>{g.strokeStyle='rgba(0,0,0,0.45)';g.lineWidth=wd*S;g.lineCap='round';g.filter=`blur(${0.004*S}px)`;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();g.filter='none'};
+  // line shadows: drawn on one quarter-size layer, blurred once, then laid over the playfield (much faster than blurring each line at full size)
+  const shC=document.createElement('canvas');shC.width=Math.ceil(g.canvas.width/4);shC.height=Math.ceil(g.canvas.height/4);
+  const sg=shC.getContext('2d');sg.setTransform(0.25,0,0,0.25,0,0);
+  const lineShadow=(pts,wd)=>{sg.strokeStyle='rgba(0,0,0,0.45)';sg.lineWidth=wd*S;sg.lineCap='round';sg.lineJoin='round';sg.beginPath();pts.forEach((p,i)=>i?sg.lineTo(X(p[0]),Y(p[1])):sg.moveTo(X(p[0]),Y(p[1])));sg.stroke()};
   lineShadow(L.guideL,0.012);lineShadow(L.guideR,0.012);lineShadow(L.orbitWall,0.016);lineShadow(L.rampL,0.012);lineShadow(L.rampR,0.012);lineShadow(L.arc,0.02);lineShadow([[LANE_X,0],[LANE_X,0.79]],0.016);
   // ramp shadow (cast from the raised wireform)
-  {const pts=RAMP.pts.filter((p,i)=>i%8==0).map(p=>[p.x+p.z*0.25,p.y-p.z*0.6]);g.globalAlpha=0.5;lineShadow(pts,0.03);g.globalAlpha=1}
+  {const pts=RAMP.pts.filter((p,i)=>i%8==0).map(p=>[p.x+p.z*0.25,p.y-p.z*0.6]);sg.globalAlpha=0.5;lineShadow(pts,0.03);sg.globalAlpha=1}
+  {const bl=document.createElement('canvas');bl.width=shC.width;bl.height=shC.height;const bg=bl.getContext('2d');bg.filter=`blur(${Math.max(0.5,0.004*S/4)}px)`;bg.drawImage(shC,0,0);
+   g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(bl,0,0,g.canvas.width,g.canvas.height);g.restore()}
   await yield_();progress&&progress(0.3);
   // --- gold leaf filigree ---
   g.lineCap='round';g.lineJoin='round';

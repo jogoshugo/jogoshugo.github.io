@@ -17,6 +17,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
 <script src="../../config.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -604,10 +605,15 @@ async function paintPlayfield(Wpx,progress){
   for(const c of W.circles)if(c.kind!=='bumper')shadow(c.x,c.y,c.r+0.012,0.5);
   for(const s of L.slings)shadow((s.A[0]+s.B[0]+s.C[0])/3,(s.A[1]+s.B[1]+s.C[1])/3,0.07,0.55);
   shadow(L.scoop.x,L.scoop.y,0.04,0.7);shadow(CX,0.565,0.07,0.45);
-  const lineShadow=(pts,wd)=>{g.strokeStyle='rgba(0,0,0,0.45)';g.lineWidth=wd*S;g.lineCap='round';g.filter=`blur(${0.004*S}px)`;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();g.filter='none'};
+  // line shadows: drawn on one quarter-size layer, blurred once, then laid over the playfield (much faster than blurring each line at full size)
+  const shC=document.createElement('canvas');shC.width=Math.ceil(g.canvas.width/4);shC.height=Math.ceil(g.canvas.height/4);
+  const sg=shC.getContext('2d');sg.setTransform(0.25,0,0,0.25,0,0);
+  const lineShadow=(pts,wd)=>{sg.strokeStyle='rgba(0,0,0,0.45)';sg.lineWidth=wd*S;sg.lineCap='round';sg.lineJoin='round';sg.beginPath();pts.forEach((p,i)=>i?sg.lineTo(X(p[0]),Y(p[1])):sg.moveTo(X(p[0]),Y(p[1])));sg.stroke()};
   lineShadow(L.guideL,0.012);lineShadow(L.guideR,0.012);lineShadow(L.orbitWall,0.016);lineShadow(L.rampL,0.012);lineShadow(L.rampR,0.012);lineShadow(L.arc,0.02);lineShadow([[LANE_X,0],[LANE_X,0.79]],0.016);
   // ramp shadow (cast from the raised wireform)
-  {const pts=RAMP.pts.filter((p,i)=>i%8==0).map(p=>[p.x+p.z*0.25,p.y-p.z*0.6]);g.globalAlpha=0.5;lineShadow(pts,0.03);g.globalAlpha=1}
+  {const pts=RAMP.pts.filter((p,i)=>i%8==0).map(p=>[p.x+p.z*0.25,p.y-p.z*0.6]);sg.globalAlpha=0.5;lineShadow(pts,0.03);sg.globalAlpha=1}
+  {const bl=document.createElement('canvas');bl.width=shC.width;bl.height=shC.height;const bg=bl.getContext('2d');bg.filter=`blur(${Math.max(0.5,0.004*S/4)}px)`;bg.drawImage(shC,0,0);
+   g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(bl,0,0,g.canvas.width,g.canvas.height);g.restore()}
   await yield_();progress&&progress(0.3);
   // --- gold leaf filigree ---
   g.lineCap='round';g.lineJoin='round';
@@ -1687,7 +1693,7 @@ const root=new THREE.Group();root.rotation.x=TILT;scene.add(root);
 
 async function init(){
   const bar=document.querySelector('#load i'),lt=document.getElementById('loadt');
-  const prog=(p,txt)=>{bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
+  const prog=(p,txt)=>{(window.__loadT=window.__loadT||[]).push([p,Math.round(performance.now())]);bar.style.width=(p*100).toFixed(0)+'%';if(txt)lt.textContent=txt};
   try{await Promise.race([Promise.all([document.fonts.load('40px "IM Fell English SC"'),document.fonts.load('700 20px Cinzel')]),new Promise(r=>setTimeout(r,3000))])}catch(e){}
   prog(0.03,'Varnishing the boards…');await yield_();
   scene.environment=buildEnv();
@@ -1783,7 +1789,8 @@ function camTarget(t){
   if(G.mode!=='play'){ // slow cinematic drift around the stage
     const k=t*0.08;const p=tableToWorld(Math.sin(k)*0.35,0.45+Math.cos(k*0.7)*0.1,0.45+Math.sin(k*0.5)*0.05);const l=tableToWorld(0,1.05,0.14);return [p,l,40]}
   const m=CAMS[camMode];
-  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.33,0.66);const l=tableToWorld(0,port?0.62:0.60,0.03);return [p,l,port?62:47]}
+  // landscape: framed so the whole table fits, from the stage arch down to the apron cards
+  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.36,0.74);const l=tableToWorld(0,port?0.62:0.56,0.03);return [p,l,port?62:51]}
   if(m==='high'){const p=tableToWorld(0,0.30,1.25);const l=tableToWorld(0,0.56,0);return [p,l,port?64:46]}
   let fy=0.3,fx=0;const live=W.balls.filter(b=>b.state!=='gone');if(live.length){fy=live.reduce((s,b)=>s+b.y,0)/live.length;fx=live.reduce((s,b)=>s+b.x,0)/live.length}
   return [tableToWorld(fx*0.4,clamp(fy,0.2,0.9)-0.45,0.42),tableToWorld(fx*0.6,clamp(fy,0.2,0.9)+0.12,0),port?60:44];
