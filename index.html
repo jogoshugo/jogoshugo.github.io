@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Os Nossos Jogos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1020;--ink:#f3f1ff;--dim:#a9a6c8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;padding:clamp(24px,6vw,64px) 16px;
+  background:radial-gradient(circle at 15% 10%,#3b2a7a55 0,transparent 40%),radial-gradient(circle at 85% 0%,#0f6e7a44 0,transparent 45%),var(--bg) fixed}
+h1{font-weight:800;font-size:clamp(40px,9vw,72px);line-height:1;text-align:center;margin:0 0 8px;letter-spacing:-.01em;
+  background:linear-gradient(90deg,#ffcf4a,#ff6fa8,#7ab8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--dim);margin:0 0 40px;font-size:19px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,300px));gap:24px;justify-content:center}
+a.game{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:#171b33;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px #0008;transition:transform .15s,box-shadow .15s}
+a.game:hover,a.game:focus-visible{transform:translateY(-4px) rotate(-.5deg);box-shadow:0 16px 40px #000a,0 0 0 3px var(--c);outline:none}
+.art{height:150px;display:grid;place-items:center;font-size:72px;background:var(--bg2)}
+.body{padding:16px 20px 20px}
+.game h2{margin:0;font-size:26px;font-weight:800;line-height:1.1}
+.game p{margin:6px 0 0;color:var(--dim);font-size:15px}
+footer{text-align:center;color:#5d5a7a;font-size:14px;margin-top:48px}
+</style>
+</head>
+<body>
+<h1>Os Nossos Jogos</h1>
+<p class="sub">Feitos em casa, à medida que vamos inventando.</p>
+<main class="grid" id="games"></main>
+<footer>Inventados por nós, feitos em código.</footer>
+<script>
+// One line per game: its folder, name, short text, picture (an emoji) and colours.
+const GAMES=[
+  {id:'pinball',name:'Pinball',text:'Mesas de pinball em 3D. A primeira é um teatro de marionetas assombrado.',icon:'🎪',c:'#ffcf4a',bg:'linear-gradient(135deg,#5a1020,#1a0a14)'}
+];
+const box=document.getElementById('games');
+for(const g of GAMES){
+  const a=document.createElement('a');a.className='game';a.href=g.id+'/';a.style.setProperty('--c',g.c);a.style.setProperty('--bg2',g.bg);
+  a.innerHTML='<div class="art" aria-hidden="true"></div><div class="body"><h2></h2><p></p></div>';
+  a.querySelector('.art').textContent=g.icon;a.querySelector('h2').textContent=g.name;a.querySelector('p').textContent=g.text;
+  box.appendChild(a);
+}
+</script>
+</body>
+</html>

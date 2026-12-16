@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pinball Arcade</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07040a;--ink:#f1e2c4;--gold:#d8b25a;--dim:#a8957a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#3a1018 0,#07040a 60%) fixed;color:var(--ink);font:16px/1.5 Cinzel,Georgia,serif;padding:clamp(20px,5vw,56px) 16px}
+h1{font:400 clamp(38px,8vw,64px)/1 "IM Fell English SC",serif;color:#f4dfae;text-align:center;margin:0 0 6px;text-shadow:0 0 24px #ff8a2a44}
+.sub{text-align:center;color:var(--dim);margin:0 0 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,340px));gap:22px;justify-content:center}
+a.card{display:block;text-decoration:none;color:inherit;background:linear-gradient(#1a0d0f,#0e070a);border:1px solid #6b5326;border-radius:10px;padding:22px;box-shadow:0 10px 30px #000a,inset 0 0 0 1px #2c1a10;transition:transform .15s,box-shadow .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-3px);box-shadow:0 14px 36px #000c,0 0 24px #d8b25a33,inset 0 0 0 1px #d8b25a66;outline:none}
+.card h2{font:400 28px/1.1 "IM Fell English SC",serif;color:#f4dfae;margin:0 0 8px}
+.card p{margin:0 0 14px;color:#d9c7a4;font-size:14px}
+.card .best{font-size:13px;color:var(--gold);min-height:1.5em}
+.card .go{display:inline-block;margin-top:10px;padding:6px 16px;border:1px solid var(--gold);border-radius:20px;color:var(--gold);font-weight:700;font-size:14px}
+.card.soon{opacity:.45;pointer-events:none}
+.back{color:var(--gold);text-decoration:none}
+.back:hover{text-decoration:underline}
+footer{text-align:center;color:#6f604c;font-size:12px;margin-top:40px}
+</style>
+<script src="../config.js"></script>
+</head>
+<body>
+<h1>Pinball Arcade</h1>
+<p class="sub"><a class="back" href="../">‹ All games</a> · Choose a table</p>
+<main class="grid" id="tables"></main>
+<footer>Tables, art and sound effects are made in code.</footer>
+<script>
+// Add a line here for each new table (its folder name is the id).
+const TABLES=[
+  {id:'puppet-theatre',name:'The Puppet Theatre',text:'A haunted puppet stage. Cut the marionette’s strings, ride the wire ramp and earn a standing ovation.'}
+];
+const box=document.getElementById('tables');
+for(const t of TABLES){
+  const a=document.createElement('a');a.className='card'+(t.soon?' soon':'');a.href=t.id+'/';
+  a.innerHTML='<h2></h2><p></p><div class="best"></div><span class="go">Play</span>';
+  a.querySelector('h2').textContent=t.name;a.querySelector('p').textContent=t.text;a.dataset.id=t.id;
+  box.appendChild(a);
+}
+// best score per table, from the shared board when configured
+(async()=>{const c=window.ARCADE_CONFIG||{};const url=String(c.supabaseUrl||'').replace(/\/+$/,'');if(!url||!c.supabaseKey)return;
+  for(const card of box.querySelectorAll('a.card')){
+    try{const r=await fetch(`${url}/rest/v1/scores?select=name,score&game_id=eq.pinball-${card.dataset.id}&order=score.desc&limit=1`,{headers:{apikey:c.supabaseKey}});
+      const [top]=await r.json();if(top)card.querySelector('.best').textContent=`Best: ${top.name} · ${top.score.toLocaleString()}`}catch(e){}}
+})();
+</script>
+</body>
+</html>

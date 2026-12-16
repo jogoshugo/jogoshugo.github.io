@@ -1,0 +1,1 @@
+{ "name": "jogos", "private": true, "description": "Browser games made at home", "devDependencies": { "three": "0.160.0" } }

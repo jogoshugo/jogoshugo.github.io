@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Puppet Theatre</title>
+<meta name="claude:search" content="A playable 3D pinball table themed as a haunted puppet theatre, where a carved wooden marionette performs on a small velvet-curtained stage at the back of the playfield. You flip, nudge and plunge the ball to cut the puppet's strings, ride the wire ramp, sink the prompter's box and light ENCORE for multiball. Dark, candlelit look with gold leaf, red velvet and a dot-matrix score display, and a synthesized music-box soundtrack. Also called a pinball simulator or flipper arcade game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07040a;--ink:#f1e2c4;--gold:#d8b25a;--red:#8e1420;--dim:#a8957a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Cinzel,Georgia,serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="../../config.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#dmd{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(400px,64vw);aspect-ratio:4/1;background:#120604;border:3px solid #2c1a10;border-radius:6px;box-shadow:0 0 0 2px #6b5326 inset,0 6px 30px #000c,0 0 40px #ff6a0018;z-index:3;pointer-events:none;opacity:0;transition:opacity .6s}
+#dmd canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+body.playing #dmd{opacity:1}
+</style>
+<div id="dmd"><canvas id="dmdc" width="512" height="128"></canvas></div>
+
+<style>
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;overflow-y:auto;background:radial-gradient(ellipse at 50% 40%,#2a0a10cc,#07040af2 70%);transition:opacity .8s}
+#arcadeLink{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;color:#d8b25a;text-decoration:none;font-size:14px;letter-spacing:.04em;opacity:.85}
+#arcadeLink:hover{opacity:1;text-decoration:underline}
+#start.gone{opacity:0;pointer-events:none}
+#card{max-width:640px;width:100%;text-align:center}
+#card h1{font:400 clamp(40px,8vw,72px)/1.02 "IM Fell English SC",Georgia,serif;margin:0 0 6px;color:#f4dfae;text-shadow:0 0 24px #ff9a3c55,0 2px 0 #3a0a0a}
+#card p.sub{margin:0 0 22px;color:var(--dim);font-size:16px}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 18px;margin:0 auto 22px;max-width:560px;text-align:left;font-size:14px;color:#d9c7a4}
+#keys div{display:flex;gap:10px;align-items:baseline}#keys b{flex:none;width:6.2em;color:var(--gold);font-weight:700;white-space:nowrap}
+#play{font:700 20px Cinzel,serif;letter-spacing:.04em;color:#1a0a05;background:linear-gradient(#f3d58a,#b8862e);border:0;border-radius:6px;padding:14px 38px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #6d4a12,0 0 30px #ffb34a44}
+#play:disabled{filter:grayscale(.8) brightness(.6);cursor:wait}
+#play:focus-visible,#opts select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#load{height:4px;background:#ffffff14;border-radius:2px;margin:18px auto 6px;max-width:320px;overflow:hidden}
+#load i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#loadt{font-size:13px;color:var(--dim);min-height:20px}
+#opts{display:flex;gap:12px;justify-content:center;align-items:center;margin-top:12px;font-size:14px;color:var(--dim);flex-wrap:wrap}
+#opts select{font:14px Cinzel,serif;background:#1b0f0c;color:var(--ink);border:1px solid #5a4422;border-radius:4px;padding:8px 10px;min-height:40px}
+#hs{margin-top:10px;font-size:14px;color:var(--gold)}
+#board{margin:22px auto 0;max-width:440px;text-align:left}
+#board h2{font:400 26px/1.1 "IM Fell English SC",serif;color:#f4dfae;text-align:center;margin:0 0 8px}
+#board table{width:100%;border-collapse:collapse;font-size:15px}
+#board td{padding:5px 8px;border-bottom:1px solid #5a442244}
+#board td:first-child{width:2.2em;color:var(--gold);text-align:right}
+#board td:nth-child(2){color:#f1e2c4;overflow-wrap:anywhere}
+#board td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;color:#f4dfae;font-weight:700}
+#board td:nth-child(4){text-align:right;color:#a8957a;font-size:13px;width:5.5em}
+#board tr.me td{background:#d8b25a33}
+#boardNote{font-size:13px;color:#a8957a;text-align:center;min-height:18px;margin-top:6px}
+#nameEntry{position:fixed;inset:0;z-index:6;display:none;place-items:center;background:#000c;padding:24px}
+#nameEntry.open{display:grid}
+#nameEntry .box{width:min(420px,100%);text-align:center;background:#1a0b08;border:1px solid #d8b25a;border-radius:10px;padding:26px 22px;box-shadow:0 0 60px #ffb34a33}
+#nameEntry h2{font:400 36px/1.1 "IM Fell English SC",serif;color:#f4dfae;margin:0 0 6px}
+#nameScore{font:700 30px Cinzel,serif;color:#ffb347}
+#nameRank{color:#a8957a;font-size:14px;margin:2px 0 16px}
+#nameInput{width:100%;font:700 20px Cinzel,serif;text-align:center;padding:12px;border-radius:6px;border:2px solid #d8b25a;background:#0d0605;color:#f4dfae;min-height:48px}
+#nameInput.bad{border-color:#ff5040}
+#nameInput:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#nameEntry .row{display:flex;gap:10px;margin-top:14px}
+#nameEntry button{flex:1;font:700 17px Cinzel,serif;min-height:48px;border-radius:6px;cursor:pointer;border:1px solid #d8b25a;background:#2a120c;color:#f4dfae}
+#nameEntry button.main{background:linear-gradient(#f3d58a,#b8862e);color:#1a0a05;border:0}
+#nameEntry button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+<div id="start"><a id="arcadeLink" href="../">‹ All tables</a><div id="card">
+<h1>The Puppet Theatre</h1>
+<p class="sub">A pinball table in one act. Cut the strings, ride the wire, call for an encore.</p>
+<div id="keys">
+<div><b>Z / ←</b> left flipper</div>
+<div><b>/ / →</b> right flipper</div>
+<div><b>Space / ↓</b> hold to pull plunger</div>
+<div><b>N / ↑</b> nudge table</div>
+<div><b>C</b> change camera</div>
+<div><b>Esc / P</b> pause menu (quit, restart)</div>
+<div><b>M · F</b> mute · frame rate</div>
+</div>
+<button id="play" disabled>Raise the curtain</button>
+<div id="load"><i></i></div><div id="loadt">Preparing the stage…</div>
+<div id="opts"><label for="q">Quality</label><select id="q"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><label for="spd">Ball speed</label><select id="spd"><option value="0.65">Gentle</option><option value="0.8">Relaxed</option><option value="1">Arcade</option></select></div>
+<div id="hs"></div>
+<section id="board" aria-label="Top 10 scores"><h2>Top 10</h2><table><tbody id="boardRows"></tbody></table><div id="boardNote"></div></section>
+</div></div>
+<div id="nameEntry" role="dialog" aria-modal="true" aria-labelledby="nameTitle"><div class="box"><h2 id="nameTitle">Bravo!</h2><div id="nameScore"></div><div id="nameRank"></div>
+<label for="nameInput" style="display:block;font-size:14px;color:#d9c7a4;margin-bottom:6px">Your name for the Top 10</label>
+<input id="nameInput" maxlength="14" autocomplete="nickname" spellcheck="false"><div class="row"><button id="nameSkip">Skip</button><button id="nameSave" class="main">Save</button></div></div></div>
+
+<style>
+#touch{position:fixed;inset:0;z-index:2;display:none}
+body.touch.playing #touch{display:block}
+#touch .z{position:absolute;bottom:0;top:30%;width:50%}
+#tl{left:0}#tr{right:0}
+#touch button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:2px solid #d8b25a99;background:#1a0b0899;color:var(--gold);font:700 12px Cinzel,serif}
+#tp{right:16px}#tn{left:16px}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;font-size:13px;color:#cdb89299;pointer-events:none;text-align:center}
+#pause{position:fixed;inset:0;z-index:4;display:none;place-items:center;background:#000b;color:#f4dfae;text-align:center}
+#pause h2{font:400 44px/1.1 "IM Fell English SC",serif;margin:0 0 20px}
+#pause .btns{display:grid;gap:12px;width:min(280px,80vw);margin:0 auto}
+#pause button,#menuBtn{font:700 17px Cinzel,serif;color:#f4dfae;background:#2a120c;border:1px solid #d8b25a;border-radius:6px;min-height:48px;cursor:pointer}
+#pause button.main{background:linear-gradient(#f3d58a,#b8862e);color:#1a0a05;border:0}
+#pause button:focus-visible,#menuBtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#pause p{font-size:13px;color:#a8957a;margin:16px 0 0}
+#menuBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:3;min-height:44px;min-width:44px;padding:0 14px;font-size:14px;display:none;background:#1a0b08cc}
+body.playing #menuBtn{display:block}
+body.paused #pause{display:grid}
+</style>
+<div id="touch"><div class="z" id="tl"></div><div class="z" id="tr"></div><button id="tn">Nudge</button><button id="tp">Plunge</button></div>
+<button id="menuBtn" aria-label="Pause menu">Menu</button>
+<div id="pause"><div><h2>Intermission</h2><div class="btns"><button id="resume" class="main">Resume</button><button id="restart">Restart performance</button><button id="quit">Quit to title</button></div><div id="opts2" style="margin-top:16px;font-size:14px;color:#a8957a;display:flex;gap:10px;justify-content:center;align-items:center"><label for="spd2">Ball speed</label><select id="spd2" style="font:14px Cinzel,serif;background:#1b0f0c;color:#f1e2c4;border:1px solid #5a4422;border-radius:4px;padding:8px 10px;min-height:40px"><option value="0.65">Gentle</option><option value="0.8">Relaxed</option><option value="1">Arcade</option></select></div><p>Esc resumes · Q quits</p></div></div>
+<div id="msg"></div>
+<div id="fps" style="position:fixed;right:10px;bottom:10px;z-index:3;display:none;font:13px Cinzel,serif;color:#f1e2c4;background:#000a;padding:6px 10px;border-radius:4px;pointer-events:none"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
