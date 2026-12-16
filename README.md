@@ -20,6 +20,7 @@ Site: https://jogoshugo.github.io/
 |---|---|
 | `index.html` | Página inicial, com a lista de jogos (`GAMES`). |
 | `config.js` | Definições comuns a todos os jogos (endereço e chave do Top 10 partilhado). |
+| `icons/`, `manifest.webmanifest` | Ícone do site (separador, ecrã principal do iPad/telemóvel). `icons/icon.svg` é o original; os PNG são gerados a partir dele. |
 | `supabase/setup.sql` | Cria a tabela de pontuações partilhada no Supabase (uma só para todos os jogos). |
 | `pinball/index.html` | Menu das mesas de pinball. Uma mesa nova é uma linha em `TABLES`. |
 | `pinball/puppet-theatre/` | A mesa "The Puppet Theatre": `index.html` (gerado) e `music.mp3`. |
