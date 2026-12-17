@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 const ROOT=__dirname,NM=path.join(ROOT,'../../node_modules/three/');
 (async()=>{const script=process.argv[2];const w=+(process.argv[3]||1280),h=+(process.argv[4]||800);
-  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const pg=await b.newPage({viewport:{width:w,height:h},...(process.env.MOBILE?{hasTouch:true,isMobile:true}:{})});const logs=[];
   pg.on('console',m=>logs.push(`[${m.type()}] ${m.text()}`));pg.on('pageerror',e=>logs.push('[pageerror] '+e));
   await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('cdn.jsdelivr.net/npm/three@0.160.0/'))return r.fulfill({path:NM+u.split('three@0.160.0/')[1],headers:{'content-type':'application/javascript','access-control-allow-origin':'*'}});
