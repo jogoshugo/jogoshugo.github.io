@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Centre Court</title>
+<meta name="claude:search" content="A playable 3D pinball table themed as a tennis match. The playfield is a tennis court seen from your baseline, with a net across the middle, a robot opponent at the far end, a crowd and an umpire's chair. You serve with the plunger for an ace, then win rallies by hitting the lit shot before the shot clock runs out: lob ramp, backhand down the line, smash, drop shot and volleys. Real tennis scoring with games, a tie-break multiball and four tournaments on hard, clay, grass and a night final. Also called a tennis pinball or flipper arcade game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#04140d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jogos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04140d;--ink:#f2f7ee;--gold:#d6ee3c;--red:#c8102e;--dim:#a9c0b0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 "Barlow Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="../../config.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#dmd{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(400px,64vw,60vh,calc(100vw - 180px));aspect-ratio:4/1;background:#03100a;border:3px solid #12281c;border-radius:6px;box-shadow:0 0 0 2px #2f5a44 inset,0 6px 30px #000c;z-index:3;pointer-events:none;opacity:0;transition:opacity .6s}
+#dmd canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+body.playing #dmd{opacity:1}
+/* wide screens: score display moves to the top-right corner so the table can use the full height */
+@media (min-aspect-ratio:6/5){#dmd{left:auto;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));transform:none;width:min(360px,27vw,60vh)}}
+</style>
+<div id="dmd"><canvas id="dmdc" width="512" height="128"></canvas></div>
+
+<style>
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;overflow-y:auto;background:radial-gradient(ellipse at 50% 40%,#0f5a36cc,#04140df2 70%);transition:opacity .8s}
+#arcadeLink{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;color:#d6ee3c;text-decoration:none;font-size:14px;letter-spacing:.04em;opacity:.85}
+#arcadeLink:hover{opacity:1;text-decoration:underline}
+#start.gone{opacity:0;pointer-events:none}
+#card{max-width:640px;width:100%;text-align:center}
+#card h1{font:800 clamp(46px,10vw,88px)/0.95 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;text-transform:uppercase;margin:0 0 8px;color:#fff;text-shadow:0 3px 0 #0a3a22}
+#card p.sub{margin:0 0 22px;color:var(--dim);font-size:16px}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 18px;margin:0 auto 22px;max-width:560px;text-align:left;font-size:14px;color:#d5e4d8}
+#keys div{display:flex;gap:10px;align-items:baseline}#keys b{flex:none;width:6.2em;color:var(--gold);font-weight:700;white-space:nowrap}
+#play{font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;color:#06200f;background:linear-gradient(#e6fb5a,#b9d620);border:0;border-radius:6px;padding:12px 46px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #6f8410;text-transform:uppercase}
+#play:disabled{filter:grayscale(.8) brightness(.6);cursor:wait}
+#play:focus-visible,#opts select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#load{height:4px;background:#ffffff14;border-radius:2px;margin:18px auto 6px;max-width:320px;overflow:hidden}
+#load i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#loadt{font-size:13px;color:var(--dim);min-height:20px}
+#opts{display:flex;gap:12px;justify-content:center;align-items:center;margin-top:12px;font-size:14px;color:var(--dim);flex-wrap:wrap}
+#opts select{font:16px "Barlow Condensed","Arial Narrow",sans-serif;background:#0b2318;color:var(--ink);border:1px solid #3d6b52;border-radius:4px;padding:8px 10px;min-height:40px}
+#hs{margin-top:10px;font-size:14px;color:var(--gold)}
+#board{margin:22px auto 0;max-width:440px;text-align:left}
+#board h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#ffffff;text-align:center;margin:0 0 8px}
+#board table{width:100%;border-collapse:collapse;font-size:15px}
+#board td{padding:5px 8px;border-bottom:1px solid #3d6b5244}
+#board td:first-child{width:2.2em;color:var(--gold);text-align:right}
+#board td:nth-child(2){color:#f2f7ee;overflow-wrap:anywhere}
+#board td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;color:#ffffff;font-weight:700}
+#board td:nth-child(4){text-align:right;color:#a9c0b0;font-size:13px;width:5.5em}
+#board tr.me td{background:#d6ee3c33}
+#boardNote{font-size:13px;color:#a9c0b0;text-align:center;min-height:18px;margin-top:6px}
+#nameEntry{position:fixed;inset:0;z-index:6;display:none;place-items:center;background:#000c;padding:24px}
+#nameEntry.open{display:grid}
+#nameEntry .box{width:min(420px,100%);text-align:center;background:#0a2016;border:1px solid #d6ee3c;border-radius:10px;padding:26px 22px;box-shadow:0 0 60px #0008}
+#nameEntry h2{font:800 38px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:#ffffff;margin:0 0 6px}
+#nameScore{font:700 32px "Barlow Condensed","Arial Narrow",sans-serif;color:#d6ee3c}
+#nameRank{color:#a9c0b0;font-size:14px;margin:2px 0 16px}
+#nameInput{width:100%;font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;padding:12px;border-radius:6px;border:2px solid #d6ee3c;background:#05130c;color:#ffffff;min-height:48px}
+#nameInput.bad{border-color:#ff5040}
+#nameInput:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#nameEntry .row{display:flex;gap:10px;margin-top:14px}
+#nameEntry button{flex:1;font:700 19px "Barlow Condensed","Arial Narrow",sans-serif;min-height:48px;border-radius:6px;cursor:pointer;border:1px solid #d6ee3c;background:#103322;color:#ffffff}
+#nameEntry button.main{background:linear-gradient(#e6fb5a,#b9d620);color:#06200f;border:0}
+#nameEntry button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+<div id="start"><a id="arcadeLink" href="../">‹ All tables</a><div id="card">
+<h1>Centre <span style="color:var(--gold)">Court</span></h1>
+<p class="sub">A tennis match on a pinball table. Serve an ace, hit the lit shot to win the point, take three games for the trophy.</p>
+<div id="keys">
+<div><b>Z / ←</b> left racket</div>
+<div><b>/ / →</b> right racket + volley</div>
+<div><b>Space / ↓</b> hold to serve</div>
+<div><b>N / ↑</b> nudge table</div>
+<div><b>C</b> change camera</div>
+<div><b>Esc / P</b> pause menu (quit, restart)</div>
+<div><b>M · F</b> mute · frame rate</div>
+</div>
+<button id="play" disabled>Play</button>
+<div id="load"><i></i></div><div id="loadt">Rolling out the court…</div>
+<div id="opts"><label for="q">Quality</label><select id="q"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><label for="spd">Ball speed</label><select id="spd"><option value="0.65">Gentle</option><option value="0.8">Relaxed</option><option value="1">Arcade</option></select></div>
+<div id="opts1b" style="display:flex;gap:12px;justify-content:center;align-items:center;margin-top:10px;font-size:15px;color:var(--dim)"><label for="voice">Umpire voice</label><select id="voice" style="font:15px 'Barlow Condensed',sans-serif;background:#0b2318;color:#f2f7ee;border:1px solid #3d6b52;border-radius:4px;padding:8px 10px;min-height:40px"><option value="1">On</option><option value="0">Off</option></select></div>
+<div id="hs"></div>
+<section id="board" aria-label="Top 10 scores"><h2>Top 10</h2><table><tbody id="boardRows"></tbody></table><div id="boardNote"></div></section>
+</div></div>
+<div id="nameEntry" role="dialog" aria-modal="true" aria-labelledby="nameTitle"><div class="box"><h2 id="nameTitle">Game, set, match!</h2><div id="nameScore"></div><div id="nameRank"></div>
+<label for="nameInput" style="display:block;font-size:14px;color:#d5e4d8;margin-bottom:6px">Your name for the Top 10</label>
+<input id="nameInput" maxlength="14" autocomplete="nickname" spellcheck="false"><div class="row"><button id="nameSkip">Skip</button><button id="nameSave" class="main">Save</button></div></div></div>
+
+<style>
+#touch{position:fixed;inset:0;z-index:2;display:none}
+body.touch.playing #touch{display:block}
+#touch .z{position:absolute;bottom:0;top:30%;width:50%}
+#tl{left:0}#tr{right:0}
+#touch button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:2px solid #d6ee3c99;background:#0a201699;color:var(--gold);font:700 14px "Barlow Condensed","Arial Narrow",sans-serif}
+#tp{right:16px}#tn{left:16px}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;font-size:13px;color:#cfe0d299;pointer-events:none;text-align:center}
+#pause{position:fixed;inset:0;z-index:4;display:none;place-items:center;background:#000b;color:#ffffff;text-align:center}
+#pause h2{font:800 48px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:0 0 20px}
+#pause .btns{display:grid;gap:12px;width:min(280px,80vw);margin:0 auto}
+#pause button,#menuBtn{font:700 19px "Barlow Condensed","Arial Narrow",sans-serif;color:#ffffff;background:#103322;border:1px solid #d6ee3c;border-radius:6px;min-height:48px;cursor:pointer}
+#pause button.main{background:linear-gradient(#e6fb5a,#b9d620);color:#06200f;border:0}
+#pause button:focus-visible,#menuBtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#pause p{font-size:13px;color:#a9c0b0;margin:16px 0 0}
+#camBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:3;min-height:44px;min-width:44px;padding:0 14px;font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;color:#ffffff;background:#0a2016cc;border:1px solid #d6ee3c;border-radius:6px;cursor:pointer;display:none}
+body.touch.playing #camBtn{display:block}
+#camBtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#menuBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:3;min-height:44px;min-width:44px;padding:0 14px;font-size:14px;display:none;background:#0a2016cc}
+body.playing #menuBtn{display:block}
+body.paused #pause{display:grid}
+</style>
+<div id="touch"><div class="z" id="tl"></div><div class="z" id="tr"></div><button id="tn">Nudge</button><button id="tp">Serve</button></div>
+<button id="menuBtn" aria-label="Pause menu">Menu</button>
+<button id="camBtn" aria-label="Change camera view">View</button>
+<div id="pause"><div><h2>Changeover</h2><div class="btns"><button id="resume" class="main">Resume</button><button id="restart">Restart match</button><button id="quit">Quit to title</button></div><div id="opts2" style="margin-top:16px;font-size:14px;color:#a9c0b0;display:flex;gap:10px;justify-content:center;align-items:center"><label for="spd2">Ball speed</label><select id="spd2" style="font:16px "Barlow Condensed","Arial Narrow",sans-serif;background:#0b2318;color:#f2f7ee;border:1px solid #3d6b52;border-radius:4px;padding:8px 10px;min-height:40px"><option value="0.65">Gentle</option><option value="0.8">Relaxed</option><option value="1">Arcade</option></select></div><p>Esc resumes · Q quits</p></div></div>
+<div id="msg"></div>
+<div id="fps" style="position:fixed;right:10px;bottom:10px;z-index:3;display:none;font:15px "Barlow Condensed","Arial Narrow",sans-serif;color:#f2f7ee;background:#000a;padding:6px 10px;border-radius:4px;pointer-events:none"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
