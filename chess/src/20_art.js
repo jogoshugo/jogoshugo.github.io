@@ -162,6 +162,6 @@ function makePiece(type,white){
 }
 function setExpr(P,e){for(const f of P.faces)f.m.material=f.set[e]||f.set.happy;
   if(P.pupils){const k=e==='shock'?0.6:e==='dizzy'?1.3:1;for(const p of P.pupils)p.scale.setScalar(k);for(const s of P.eyes)s.scale.setScalar(e==='shock'?1.25:1)}}
-function resetPose(P){P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,P.headY,0);P.head.visible=true;
+function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,P.headY,0);P.head.visible=true;
   P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;
   if(P.tail)P.tail.rotation.set(0,0,0);for(const p of P.props)p.parent&&p.parent.remove(p);P.props.length=0}

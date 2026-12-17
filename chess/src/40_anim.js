@@ -18,7 +18,7 @@ function textSprite(txt,color='#ffd23a',stroke='#3a0a0a',size=1){const c=mkCanva
   g.lineWidth=16;g.strokeStyle=stroke;g.strokeText(txt,256,132);g.fillStyle=color;g.fillText(txt,256,132);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ctex(c),transparent:true,depthTest:false}));s.renderOrder=10;s.scale.set(1.2*size,0.6*size,1);return s}
 function starPath(ctx,x,y,r1,r2,n=5,rot=-Math.PI/2){ctx.beginPath();for(let i=0;i<n*2;i++){const r=i%2?r2:r1,a=rot+i*Math.PI/n;ctx.lineTo(x+Math.cos(a)*r*(i%2?1:1.0),y+Math.sin(a)*r*0.62)}ctx.closePath()}
-function fxText(txt,pos,o={}){const s=textSprite(txt,o.color,o.stroke,o.size||1);s.position.copy(pos);scene.add(s);const life=o.life||0.9;
+function fxText(txt,pos,o={}){o=Object.assign({},o,{size:(o.size||1)*(camera.aspect<0.8?0.72:1)});const s=textSprite(txt,o.color,o.stroke,o.size);s.position.copy(pos);scene.add(s);const life=o.life||0.9;
   FX.items.push({o:s,t:0,life,upd:(it,dt)=>{const k=it.t/life;const sc=(o.size||1)*(k<0.15?ease.back(k/0.15):1)*(1+k*0.15);s.scale.set(1.2*sc,0.6*sc,1);s.material.rotation=Math.sin(k*9)*0.05;s.material.opacity=k>0.75?1-(k-0.75)/0.25:1;s.position.y+=dt*0.25}})}
 const _bitGeo={};
 function fxBits(pos,o={}){const n=o.n||14;const geo=o.geo||(_bitGeo[o.shape||'cube']||(_bitGeo[o.shape||'cube']=o.shape==='ball'?new THREE.SphereGeometry(0.05,8,6):o.shape==='flat'?new THREE.BoxGeometry(0.1,0.01,0.06):new THREE.BoxGeometry(0.07,0.07,0.07)));
@@ -45,15 +45,29 @@ function clearFX(){for(const it of FX.items)(it.parent||it.o.parent||scene).remo
 
 // ---------- camera rig ----------
 const CAM={pos:V3(0,10,10),look:V3(0,0,0.6),cur:V3(0,10,10),curLook:V3(0,0,0.6),k:3,side:1,view:0,shake:0};
-function boardView(){ // fit the whole board for this screen shape
-  const a=camera.aspect;const views=[[a<0.8?15.5:a<1.2?11:a>1.8?7.6:8.8,a<0.8?15:a<1.2?10.8:a>1.8?8.6:9.6],[a<0.8?19:a<1.2?15:12.5,a<0.8?1.6:1.2],[a<0.8?9:7.4,a<0.8?13:10.5]];
-  const [h,d]=views[CAM.view%3];const s=CAM.side;return {pos:V3(0,h,d*s),look:V3(0,-0.2,(CAM.view%3===1?0:0.5)*s)}}
+// fit a set of points on screen: camera sits on the ray look + dir*dist; find the smallest dist that keeps them all inside
+const _fc=new THREE.PerspectiveCamera(),_fv=new THREE.Vector3();
+function fitDist(look,dir,pts,o={}){_fc.fov=camera.fov;_fc.aspect=camera.aspect;_fc.near=0.1;_fc.far=200;_fc.updateProjectionMatrix();
+  // screen room: leave space for the top bar (and the finisher title) and a margin on every side
+  const top=1-2*(o.topPx??70)/innerHeight,bot=-1+2*(o.botPx??24)/innerHeight,side=1-2*(o.sidePx??16)/innerWidth;
+  const ok=d=>{_fc.position.copy(look).addScaledVector(dir,d);_fc.lookAt(look);_fc.updateMatrixWorld();for(const p of pts){_fv.copy(p).project(_fc);if(_fv.z>1||_fv.x<-side||_fv.x>side||_fv.y<bot||_fv.y>top)return false}return true};
+  let lo=0.5,hi=80;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}return hi}
+const BOARD_PTS=[];for(const x of [-4.75,4.75])for(const z of [-4.75,4.75])for(const y of [-0.3,0.9])BOARD_PTS.push(V3(x,y,z));
+const VIEW_ELEV=[0.83,1.45,0.6];const viewElev=v=>v===0&&camera.aspect<0.8?1.05:v===2&&camera.aspect<0.8?0.8:VIEW_ELEV[v]; // radians above the board: normal, top-down, low
+function boardView(){const v=CAM.view%3,s=CAM.side;const el=viewElev(v);const dir=V3(0,Math.sin(el),Math.cos(el)*s).normalize();
+  // aim a little toward the player's side so the board sits low on the screen, under the buttons
+  const look=V3(0,-0.2,v===1?0.15*s:0.35*s);const d=fitDist(look,dir,BOARD_PTS,{topPx:66,sidePx:6});return {pos:look.clone().addScaledVector(dir,d),look}}
 function camToBoard(snap){const v=boardView();CAM.pos.copy(v.pos);CAM.look.copy(v.look);CAM.k=2.6;if(snap){CAM.cur.copy(v.pos);CAM.curLook.copy(v.look)}}
-function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b
+function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b, fitted to the screen
   const mid=a.clone().add(b).multiplyScalar(0.5);const d=b.clone().sub(a);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);d.normalize();let p=V3(-d.z,0,d.x);if(p.z*CAM.side<0)p.negate();
-  p.applyAxisAngle(V3(0,1,0),(o.yaw||0.35)*(p.x>0?-1:1)*CAM.side);
-  const span=Math.hypot(b.x-a.x,b.z-a.z);const dist=o.dist||(2.1+span*0.6);CAM.pos.copy(mid).addScaledVector(p,dist).add(V3(0,o.h||1.3,0));CAM.look.copy(mid).add(V3(0,o.lookY||0.6,0));CAM.k=o.k||2.2;CAM.actMid=mid;CAM.actP=p}
+  p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
+  const look=mid.clone().add(V3(0,o.lookY||0.55,0));const dir=p.clone().add(V3(0,o.elev||0.42,0)).normalize();
+  // keep both puppets, a margin around them and the comic words above their heads in view
+  const pts=[];const r=o.r||0.42,top=o.top||1.45;for(const c of [a,b])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]])for(const y of [0,top])pts.push(V3(c.x+dx,y,c.z+dz));
+  const dist=Math.max(o.min||1.9,fitDist(look,dir,pts,{topPx:clamp(innerHeight*0.14,56,110),botPx:clamp(innerHeight*0.07,20,50),sidePx:8}));
+  CAM.pos.copy(look).addScaledVector(dir,dist);CAM.look.copy(look);CAM.k=o.k||2.2;CAM.actMid=mid;CAM.actP=p}
 function stepCam(dt){const k=1-Math.exp(-dt*CAM.k);CAM.cur.lerp(CAM.pos,k);CAM.curLook.lerp(CAM.look,k);camera.position.copy(CAM.cur);
+  const cd=CAM.cur.distanceTo(CAM.curLook);scene.fog.near=cd+8;scene.fog.far=cd+26;
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*1.5);camera.position.x+=(Math.random()-0.5)*CAM.shake*0.3;camera.position.y+=(Math.random()-0.5)*CAM.shake*0.3}
   camera.lookAt(CAM.curLook)}
 

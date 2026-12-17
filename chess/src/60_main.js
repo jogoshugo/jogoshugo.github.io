@@ -58,9 +58,11 @@ async function animateMove(info){
   if(info.promo){sfx.promote();fxPuff(to.clone().add(V3(0,0.3,0)),{n:16,size:0.6,color:0xfff0d0});fxSpark(to.clone().add(V3(0,0.4,0)),{n:20});removePiece(A);const N=spawnPiece(info.promo,A.white,info.to);N.root.scale.setScalar(0.01);N.busy=true;
     await tw(0.4,e=>N.root.scale.setScalar(Math.max(0.01,e)),ease.back);fxText('TA-DA!',headPos(N,0.3),{size:0.8});N.busy=false;return}
   await turn(A,audienceYaw(),0.2);A.busy=false}
-async function runFinisher(A,V){const key=`${A.type}x${V.type}`,F=FIN[key];
+const lastVariant={};
+function pickVariant(key,want){const list=FIN[key];if(want!=null&&list[want])return want;let i;do{i=Math.floor(Math.random()*list.length)}while(list.length>1&&i===lastVariant[key]);lastVariant[key]=i;return i}
+async function runFinisher(A,V,want){const key=`${A.type}x${V.type}`,vi=pickVariant(key,want),F=FIN[key][vi];
   document.body.classList.add('finisher');$('finName').textContent=`${PNAME[A.type]} takes ${PNAME[V.type]} · ${F.name}`;GAME.inFinisher=true;
-  const gap=FIN_GAP[key]||0.95,vp=V.root.position.clone();camAction(A.root.position,vp);
+  const gap=F.gap||(vi===0&&FIN_GAP[key])||0.95,vp=V.root.position.clone();camAction(A.root.position,vp);
   const d=Math.hypot(vp.x-A.root.position.x,vp.z-A.root.position.z);
   if(d>gap+0.05){const t=vp.clone().addScaledVector(dirAV(A,V),-gap);await walkTo(A,t)}else await faceTo(A,vp,0.2);
   camAction(A.root.position,vp);await faceTo(V,A.root.position,0.2);setExpr(A,'angry');setExpr(V,'shock');await wait(0.25);
@@ -127,10 +129,10 @@ async function hint(){if(!humanTurn())return;$('hintBtn').disabled=true;setStatu
 const GAL_SQ={1:[0x33,0x44],2:[0x33,0x45],3:[0x33,0x55],4:[0x33,0x63],5:[0x33,0x55],6:[0x33,0x43]};
 async function galleryRun(list){GAME.gallery=true;GAME.galStop=false;$('gallery').classList.remove('open');$('start').classList.add('gone');document.body.classList.add('playing');
   const hidden=PIECES.filter(P=>P.root.visible);hidden.forEach(P=>P.root.visible=false);clearHL();const prevSide=CAM.side;CAM.side=1;
-  for(const [a,v] of list){if(GAME.galStop)break;const [sa,sv]=GAL_SQ[a];const A=makePiece(a,true),V=makePiece(v,false);
+  for(const [a,v,vi] of list){if(GAME.galStop)break;const [sa,sv]=GAL_SQ[a];const A=makePiece(a,true),V=makePiece(v,false);
     for(const [P,sq] of [[A,sa],[V,sv]]){P.sq=sq;P.root.position.copy(sqPos(sq));P.root.rotation.y=0;resetPose(P);scene.add(P.root);PIECES.push(P)}
     setStatus(`${PNAME[a]} takes ${PNAME[v]}`,'Finisher gallery');camAction(A.root.position,V.root.position);await wait(0.5);A.busy=V.busy=true;
-    await runFinisher(A,V);await walkTo(A,sqPos(sv));await wait(0.5);removePiece(A);removePiece(V)}
+    await runFinisher(A,V,vi);await walkTo(A,sqPos(sv));await wait(0.5);removePiece(A);removePiece(V)}
   hidden.forEach(P=>P.root.visible=true);CAM.side=prevSide;camToBoard();GAME.gallery=false;refreshHL();
   if(GAME.started)updateStatus();else{$('start').classList.remove('gone');document.body.classList.remove('playing')}}
 
@@ -153,9 +155,10 @@ function bindUI(){
   $('eLook').onclick=()=>$('endCard').classList.remove('open');
   $('eMenu').onclick=()=>{$('endCard').classList.remove('open');GAME.started=false;document.body.classList.remove('playing');$('start').classList.remove('gone');musicStop()};
   for(const id of ['gA','gV'])$(id).innerHTML=[1,2,3,4,5,6].filter(t=>id==='gA'||t!==6).map(t=>`<option value="${t}">${PNAME[t]}</option>`).join('');
-  $('gPlay').onclick=()=>{auInit();galleryRun([[+$('gA').value,+$('gV').value]])};
-  $('gAll').onclick=()=>{auInit();const l=[];for(let a=1;a<=6;a++)for(let v=1;v<=5;v++)l.push([a,v]);galleryRun(l)};
+  $('gPlay').onclick=()=>{auInit();const k=$('gN').value;galleryRun([[+$('gA').value,+$('gV').value,k==='r'?null:+k]])};
+  $('gAll').onclick=()=>{auInit();const l=[];for(let a=1;a<=6;a++)for(let v=1;v<=5;v++)for(let i=0;i<FIN[a+'x'+v].length;i++)l.push([a,v,i]);galleryRun(l)};
   $('gClose').onclick=()=>$('gallery').classList.remove('open');
+  addEventListener('resize',()=>{if(GAME.started&&!GAME.inFinisher)camToBoard()});
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(GAME.inFinisher)skipFinisher();else if(GAME.started)$('pause').classList.toggle('open')}if(e.key===' '&&GAME.inFinisher)skipFinisher()});
 }
 
@@ -173,5 +176,5 @@ async function boot(){const lt=$('loadt');try{
   buildMaterials();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
   lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
-window.__pc={E,GAME,FIN,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+window.__pc={E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
 boot();

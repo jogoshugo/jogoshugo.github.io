@@ -68,5 +68,7 @@ function updateStrings(pieces){const pos=STAGE.strings.geometry.attributes.posit
   for(;i<max;i++){pos.setXYZ(i*2,0,-9,0);pos.setXYZ(i*2+1,0,-9,0)}pos.needsUpdate=true}
 function clearHL(){while(STAGE.hl.children.length)STAGE.hl.remove(STAGE.hl.children[0])}
 function addHL(sq,kind){const geo=kind==='move'?STAGE.dotGeo:kind==='cap'?STAGE.ringGeo:STAGE.sqGeo;const m=new THREE.Mesh(geo,STAGE.mat[kind]);const p=sqPos(sq);m.position.set(p.x,kind==='last'?0.004:kind==='move'||kind==='cap'?0.012:0.008,p.z);m.renderOrder=2;STAGE.hl.add(m);return m}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  // narrow screens get a wider lens so the board is not pushed far away
+  camera.fov=Math.min(68,Math.max(42,2*Math.atan(Math.tan(THREE.MathUtils.degToRad(17))/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix()}
 addEventListener('resize',resize);

@@ -231,7 +231,7 @@ const FIN_GAP={'2x2':1.4,'4x1':1.6,'4x3':1.3,'4x4':1.6,'5x1':1.4,'5x2':1.1,'5x3'
 
 // ---------- checkmate: the strings are cut and the curtain falls ----------
 async function checkmateShow(K){
-  const kp=K.root.position;CAM.pos.set(kp.x+0.7*CAM.side,2.3,kp.z+2.6*CAM.side);CAM.look.set(kp.x,1.0,kp.z);CAM.k=2.2;await wait(0.9);
+  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:3.4,lookY:1,yaw:0.2,elev:0.5});await wait(0.9);
   setExpr(K,'shock');await tw(0.3,e=>K.head.rotation.x=-0.5*e);
   const sc=prop(PROPS.scissors(2));const top=headPos(K,1.6);sc.position.copy(top).add(V3(0,4,0));sc.rotation.set(0,0,0);
   // build the scissors facing the camera
