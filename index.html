@@ -381,7 +381,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const fmt=n=>Number(n).toLocaleString('pt-PT');
 for(const [game,lists] of Object.entries(CHAMPS)){
   const box=document.querySelector(`.slide[data-game="${game}"] .champs`);if(!box)continue;
-  if(!lists.length){box.innerHTML='<div class="champ none"><span>Este jogo ainda não guarda recordes.</span></div>';continue}
+  if(!lists.length){box.remove();continue} // games without scores (chess) show no trophy
   box.innerHTML=lists.map(([label])=>`<div class="champ">${TROPHY}<div><small>${esc(label)}</small><b>…</b></div></div>`).join('');
   const cards=[...box.children];
   lists.forEach(([label,id],i)=>{const set=(b,sub)=>{cards[i].querySelector('b').textContent=b;if(sub){const s=document.createElement('span');s.textContent=sub;cards[i].querySelector('div').appendChild(s)}};
