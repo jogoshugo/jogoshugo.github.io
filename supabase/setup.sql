@@ -38,3 +38,8 @@ end $$;
 drop trigger if exists scores_rate_limit on public.scores;
 create trigger scores_rate_limit before insert on public.scores
   for each row execute function public.scores_rate_limit();
+
+-- Captain Cluck extras (hero + corn), also in add-hero-corn.sql
+alter table public.scores add column if not exists hero text check (hero ~ '^[a-z0-9-]{1,20}$');
+alter table public.scores add column if not exists corn integer check (corn >= 0 and corn < 100000);
+notify pgrst, 'reload schema';

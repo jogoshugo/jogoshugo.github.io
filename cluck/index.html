@@ -29,7 +29,9 @@ button.px:active{transform:translate(2px,2px)}
 .panel{background:#000;border:4px solid #fff;box-shadow:0 0 0 4px #000;padding:16px 18px;max-width:92vw;max-height:88vh;overflow:auto;text-align:center}
 .panel h2{margin:0 0 12px;color:#fcd800;font-size:20px;letter-spacing:2px;text-shadow:3px 3px 0 #c84c0c}
 table{border-collapse:collapse;margin:0 auto 10px;font-size:15px}
-td{padding:3px 8px;text-align:left}td:nth-child(1){color:#fc9838;text-align:right}td:nth-child(3){text-align:right;color:#fcd800}td:nth-child(4){color:#888;font-size:12px}
+td,th{padding:3px 6px;text-align:left}th{color:#888;font-size:11px;font-weight:bold}td:nth-child(1){color:#fc9838;text-align:right}td:nth-child(4){text-align:right;color:#fcd800}th:nth-child(4){text-align:right}
+td.cn,th.cn{text-align:center;color:#fcd800}td.dt{color:#888;font-size:12px}td.ic canvas{width:27px;height:24px;image-rendering:pixelated;display:block}th.cn canvas{width:9px;height:14px;image-rendering:pixelated;vertical-align:middle}
+@media (max-width:420px){td.dt,th.dt{display:none}td,th{padding:3px 4px}}
 tr.me td{background:#0058f8}
 #boardNote{color:#aaa;font-size:12px;min-height:14px;margin-bottom:6px}
 #nameInput{font:bold 20px "Courier New",monospace;text-transform:uppercase;width:12ch;padding:8px;border:3px solid #fff;background:#000;color:#fcd800;text-align:center;outline:none;margin:8px 0}
@@ -48,7 +50,7 @@ tr.me td{background:#0058f8}
 <div id="hud" hidden><button class="px alt" id="btnSound" title="Sound (M)">♪ On</button><button class="px alt" id="btnPause" title="Pause (P)">II</button></div>
 <div id="menu"><button class="px" id="btnPlay">Play</button><button class="px alt" id="btnHero">Hero</button><button class="px alt" id="btnTop">Top 10</button></div>
 <div class="overlay" id="pick"><div class="panel px"><h2>Pick your hero</h2><div id="heroes"></div><button class="px" id="pickOk">OK</button></div></div>
-<div class="overlay" id="board"><div class="panel px"><h2>Top 10</h2><table><tbody id="boardRows"></tbody></table><div id="boardNote"></div><button class="px" id="boardClose">OK</button></div></div>
+<div class="overlay" id="board"><div class="panel px"><h2>Top 10</h2><table><thead><tr id="boardHead"></tr></thead><tbody id="boardRows"></tbody></table><div id="boardNote"></div><button class="px" id="boardClose">OK</button></div></div>
 <div class="overlay" id="nameEntry"><div class="panel px"><h2>New record!</h2><div id="nameScore"></div><div id="nameRank"></div>
   <div><input id="nameInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="NAME"></div>
   <button class="px" id="nameSave">Save</button><button class="px alt" id="nameSkip">Skip</button></div></div>
@@ -316,7 +318,7 @@ function addTower(x){const gap=gapSize();const lo=34+gap/2,hi=GROUND-24-gap/2;
   towers.push({x,gapY:Math.round(c),gap,passed:false,flag:Math.random()<0.4});
   if(G.score>2&&Math.random()<0.35){corns.push({x:x+TW/2+spacing()/2-3,y:Math.round(rnd(40,GROUND-40)),t:Math.random()*6,taken:false})}}
 function resetWorld(){towers=[];corns=[];parts=[];bird.x=Math.round(Math.max(44,W*0.28));bird.y=Math.round(GROUND/2);bird.vy=0;bird.rot=0;
-  G.score=0;theme=0;speed=1.3;lastGap=120;G.newBest=false;
+  G.score=0;G.corn=0;theme=0;speed=1.3;lastGap=120;G.newBest=false;
   clouds=[];for(let i=0;i<5;i++)clouds.push({x:rnd(0,W+60),y:rnd(14,90),s:rnd(0.15,0.3)});
   stars=[];for(let i=0;i<40;i++)stars.push({x:rnd(0,1),y:rnd(0,150),p:Math.random()*6})}
 
@@ -343,7 +345,7 @@ function update(){
       if(!t.passed&&t.x+TW<bird.x-4){t.passed=true;addPoint(1)}}
     towers=towers.filter(t=>t.x>-CAPW-10);
     for(const c of corns){c.x-=speed;c.t+=0.1;
-      if(!c.taken&&overlap(hitbox(),c.x,c.y,6,9)){c.taken=true;addPoint(1,true);
+      if(!c.taken&&overlap(hitbox(),c.x,c.y,6,9)){c.taken=true;G.corn++;addPoint(1,true);
         for(let i=0;i<8;i++)parts.push({x:c.x+3,y:c.y+4,vx:rnd(-1.5,1.5),vy:rnd(-2,0.5),life:rnd(20,34),c:i%2?'#fcd800':'#fc9838'})}}
     corns=corns.filter(c=>c.x>-10&&!c.taken);
     // collisions
@@ -360,9 +362,9 @@ function update(){
 }
 function addPoint(n,corn){G.score+=n;sfx(corn?'corn':'point');speed=Math.min(1.9,1.3+G.score*0.012);
   const nt=themeFor(G.score);if(nt!==theme){theme=nt;G.flash=10;sfx('level')}}
-function die(){if(G.mode!=='play')return;G.mode='dying';G.dieT=0;G.flash=6;G.shake=12;sfx('hit');bird.vy=-2.5;stopMusic();
+function die(){if(G.mode!=='play')return;G.mode='dying';G.dieT=0;G.flash=6;G.shake=12;sfx('hit');jingle(0.4);bird.vy=-2.5;stopMusic();
   for(let i=0;i<12;i++)parts.push({x:bird.x,y:bird.y,vx:rnd(-2,2),vy:rnd(-2.5,0.5),life:rnd(25,45),c:i%3?'#fcfcfc':'#bcbcbc'})}
-function gameOver(){G.mode='over';G.overT=0;sfx('over');
+function gameOver(){G.mode='over';G.overT=0;
   if(G.score>G.best){G.best=G.score;G.newBest=G.score>0;try{localStorage.setItem('cluckBest',G.best)}catch(e){}}
   if(qualifies(G.score)){setTimeout(()=>askName(G.score,()=>showMenu()),700)}else setTimeout(showMenu,500)}
 
@@ -418,12 +420,13 @@ function drawOver(){
   const k=Math.min(1,G.overT/20),py=Math.round(36+(1-k)*-80);
   drawText('GAME OVER',W/2,py,2,'#fc9838','#000','center');
   const pw=Math.min(W-16,150),px=Math.round(W/2-pw/2),y=py+26;
-  ctx.fillStyle='#000';ctx.fillRect(px-2,y-2,pw+4,66);ctx.fillStyle='#fcd8a8';ctx.fillRect(px,y,pw,62);ctx.fillStyle='#c84c0c';ctx.fillRect(px,y+58,pw,4);ctx.fillStyle='#fca044';ctx.fillRect(px,y,pw,2);
+  ctx.fillStyle='#000';ctx.fillRect(px-2,y-2,pw+4,80);ctx.fillStyle='#fcd8a8';ctx.fillRect(px,y,pw,76);ctx.fillStyle='#c84c0c';ctx.fillRect(px,y+72,pw,4);ctx.fillStyle='#fca044';ctx.fillRect(px,y,pw,2);
   const m=MEDALS.find(m=>G.score>=m[0]);
   ctx.fillStyle='#c84c0c';ctx.fillRect(px+8,y+14,28,30);ctx.fillStyle='#e4a060';ctx.fillRect(px+10,y+16,24,26);
   if(m){ctx.drawImage(m[2],px+12,y+19);ctx.drawImage(m[2],px+12+0,y+19);drawText(m[1],px+22,y+47,1,'#7c3c00',null,'center')}
   drawText('SCORE',px+pw-8,y+6,1,'#c84c0c',null,'right');drawText(G.score,px+pw-8,y+16,2,'#fff','#000','right');
   drawText('BEST',px+pw-8,y+34,1,'#c84c0c',null,'right');drawText(G.best,px+pw-8,y+44,1,'#fff','#000','right');
+  ctx.drawImage(hero.frames[1],px+8,y+55);ctx.drawImage(CORN,px+pw-50,y+58);drawText('X '+G.corn,px+pw-8,y+60,1,'#fff','#000','right');
   if(G.newBest&&Math.floor(G.t/15)%2)drawText('NEW!',px+pw-36,y+34,1,'#e40058',null,'right');
 }
 
@@ -500,7 +503,6 @@ function sfx(k){if(!AC)return;
   else if(k==='corn'){[1047,1319,1568,2093].forEach((f,i)=>tone('square',f,0,0.08,0.12,i*0.05))}
   else if(k==='level'){[523,659,784,1047,784,1047].forEach((f,i)=>tone('square',f,0,0.1,0.12,i*0.07))}
   else if(k==='hit'){noise(0.25,0.4);tone('square',220,60,0.3,0.2)}
-  else if(k==='over'){[392,330,262,196].forEach((f,i)=>tone('triangle',f,0,0.22,0.3,i*0.18))}
 }
 // each hero's voice when it flaps, made from filtered waves
 function voiceNote(type,freqs,filt,dur,vol,q=3){if(!AC)return;const t=AC.currentTime;const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();
@@ -508,12 +510,38 @@ function voiceNote(type,freqs,filt,dur,vol,q=3){if(!AC)return;const t=AC.current
   f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(filt[0],t);filt.slice(1).forEach((v,i,a)=>f.frequency.linearRampToValueAtTime(v,t+dur*(i+1)/a.length));
   g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.03);g.gain.setValueAtTime(vol,t+dur*0.6);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02)}
+// a little voice box: a buzzing source shaped by three vowel filters (formants), like a cartoon voice
+function ramp(prm,vals,t,d){prm.setValueAtTime(vals[0],t);vals.slice(1).forEach((v,i,a)=>prm.linearRampToValueAtTime(v,t+d*(i+1)/a.length))}
+let NOISE=null;
+function formantVoice(o){if(!AC)return;const t=AC.currentTime,d=o.dur;
+  const out=AC.createGain(),hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=o.hp||250;
+  out.gain.setValueAtTime(0.0001,t);out.gain.exponentialRampToValueAtTime(o.vol,t+(o.att||0.02));out.gain.setValueAtTime(o.vol,t+d*0.6);out.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  hp.connect(out);out.connect(master);
+  let bus=AC.createGain();const src=bus;
+  if(o.ws){const sh=AC.createWaveShaper(),n=256,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(x*o.ws)}sh.curve=c;bus.connect(sh);bus=sh}
+  for(const [fr,gain,q] of o.formants){const f=AC.createBiquadFilter(),g=AC.createGain();f.type='bandpass';f.Q.value=q;ramp(f.frequency,fr,t,d);g.gain.value=gain*q*0.5;bus.connect(f);f.connect(g);g.connect(hp)}
+  const osc=AC.createOscillator();osc.type=o.src||'sawtooth';ramp(osc.frequency,o.f0,t,d);osc.connect(src);
+  if(o.vib){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=o.vib[0];lg.gain.value=o.vib[1];l.connect(lg);lg.connect(osc.frequency);l.start(t);l.stop(t+d+0.05)}
+  osc.start(t);osc.stop(t+d+0.05);
+  if(o.noise){if(!NOISE){NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const z=NOISE.getChannelData(0);for(let i=0;i<z.length;i++)z[i]=Math.random()*2-1}
+    const ns=AC.createBufferSource(),ng=AC.createGain();ns.buffer=NOISE;ng.gain.value=o.noise;ns.connect(ng);ng.connect(src);ns.start(t);ns.stop(t+d+0.05)}}
+const VOICES={
+  quack:{dur:0.22,f0:[430,480,410,340],formants:[[[850,1000,800],1,6],[[1600,1800,1450],0.9,8],[[2700,2800],0.45,10]],noise:0.12,ws:3,vol:0.2,hp:450,att:0.006},
+  oink:{dur:0.24,f0:[290,340,300,250],vib:[32,10],formants:[[[520,420,330],1,5],[[900,1600,1950],0.7,8],[[2600],0.3,10]],noise:0.08,ws:2,vol:0.22,hp:260,att:0.012},
+  rawr:{dur:0.46,f0:[190,240,250,175],vib:[27,16],formants:[[[480,760,800,520],1,4],[[1000,1250,1300,950],0.8,6],[[2400],0.35,8]],noise:0.7,ws:5,vol:0.17,hp:200,att:0.05}};
 function voice(k){if(!AC)return;
-  if(k==='meow'){voiceNote('sawtooth',[560,820,760,520],[700,2000,1500,700],0.32,0.6,4)}
-  else if(k==='quack'){voiceNote('sawtooth',[300,270,230],[1300,1100,900],0.15,0.9,6);voiceNote('square',[300,270,230],[1300,1100,900],0.15,0.25,6)}
-  else if(k==='oink'){voiceNote('sawtooth',[170,140,110],[600,500,380],0.18,0.9,3);noise(0.12,0.08)}
-  else if(k==='rawr'){voiceNote('sawtooth',[130,170,90],[500,900,350],0.3,1,2);noise(0.25,0.1)}
+  if(VOICES[k])formantVoice(VOICES[k]);
+  else if(k==='meow'){voiceNote('sawtooth',[560,820,760,520],[700,2000,1500,700],0.32,0.6,4)}
   else{voiceNote('square',[620,420],[1200,800],0.07,0.35,2);setTimeout(()=>voiceNote('square',[560,380],[1100,700],0.08,0.3,2),90)}}
+// game over jingle (our own): quick notes up, a slide down, a wobbly last note
+function jingle(at=0){if(!AC)return;const st=0.11;
+  const lead=[[76,1],[79,1],[84,1],[0,1],[83,1],[82,1],[81,1],[80,1],[0,1],[79,2],[74,2],[71,2],[72,6]];
+  const bass=[[48,3],[0,1],[52,5],[43,6],[36,6]];
+  const play=(seq,type,vol)=>{let s=0;for(const [n,len] of seq){if(n){const t=AC.currentTime+at+s*st,d=len*st*0.92,o=AC.createOscillator(),g=AC.createGain();
+      o.type=type;o.frequency.setValueAtTime(mf(n),t);
+      if(len>=6&&type==='square'){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=7;lg.gain.value=mf(n)*0.03;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d)}
+      g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+d*0.7);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.02)}s+=len}};
+  play(lead,'square',0.14);play(bass,'triangle',0.3)}
 // original tune: 4 bars of lead + bass, looped
 const MEL=[72,0,76,79,0,76,72,0,74,0,77,81,0,77,74,0,76,0,79,84,0,79,76,0,74,76,77,79,77,74,71,0];
 const BAS=[48,0,55,0,48,0,55,0,50,0,57,0,50,0,57,0,52,0,59,0,52,0,59,0,43,0,50,0,43,0,47,0];
@@ -531,7 +559,9 @@ const GAME_ID='captain-cluck';
 const SC={list:[],cfg:null,mode:'loading',local:false,lastId:null,note:''};
 const LOCAL_KEY='cluckTop10',NAME_KEY='puppetLastName';
 function cleanEntry(id,d){if(!d)return null;const score=Number(d.score);if(!Number.isFinite(score)||score<=0)return null;
-  const name=String(d.name||'?').slice(0,14);const date=typeof d.date==='string'?d.date.slice(0,10):'';return {id:String(id),name,score:Math.floor(score),date}}
+  const name=String(d.name||'?').slice(0,14);const date=typeof d.date==='string'?d.date.slice(0,10):'';
+  const hero=HEROES.some(h=>h.id===d.hero)?d.hero:'';const corn=Number.isFinite(Number(d.corn))&&d.corn!==null&&d.corn!==''?Math.max(0,Math.floor(Number(d.corn))):null;
+  return {id:String(id),name,score:Math.floor(score),date,hero,corn}}
 function sortTop(a){return a.filter(Boolean).sort((x,y)=>y.score-x.score).slice(0,10)}
 function localLoad(){try{return sortTop((JSON.parse(localStorage.getItem(LOCAL_KEY)||'[]')||[]).map((d,i)=>cleanEntry(d.id||('l'+i),d)))}catch(e){return []}}
 function localSave(list){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(list))}catch(e){}}
@@ -543,26 +573,38 @@ function sbConfig(){const c=window.ARCADE_CONFIG||{};const url=String(c.supabase
 async function sbFetch(path,opt={}){const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),10000);
   try{const r=await fetch(SC.cfg.url+'/rest/v1/'+path,{...opt,signal:ctl.signal,headers:{apikey:SC.cfg.key,'Content-Type':'application/json',...(opt.headers||{})}});
     if(!r.ok)throw new Error('HTTP '+r.status);return r.status===204?null:await r.json()}finally{clearTimeout(t)}}
-const sbRow=r=>cleanEntry(r.id,{name:r.name,score:r.score,date:r.created_at?dateStr(new Date(r.created_at)):''});
+const sbRow=r=>cleanEntry(r.id,{name:r.name,score:r.score,hero:r.hero,corn:r.corn,date:r.created_at?dateStr(new Date(r.created_at)):''});
+// the hero and corn columns only exist once supabase/add-hero-corn.sql has been run: without them, scores still work
+SC.ext=true;
+async function sbTop(){const q=f=>`scores?select=id,name,score,created_at${f}&game_id=eq.${GAME_ID}&order=score.desc,created_at.asc&limit=10`;
+  if(SC.ext){try{return await sbFetch(q(',hero,corn'))}catch(e){if(!/HTTP 4/.test(e.message))throw e;SC.ext=false}}
+  return sbFetch(q(''))}
 async function scoresRefresh(){if(!SC.cfg)return;
-  try{const rows=await sbFetch(`scores?select=id,name,score,created_at&game_id=eq.${GAME_ID}&order=score.desc,created_at.asc&limit=10`);
+  try{const rows=await sbTop();
     SC.mode='db';SC.local=false;SC.note='';setTop(sortTop(rows.map(sbRow)))}
   catch(e){if(SC.mode!=='db'){SC.mode='local';SC.local=true;SC.note='Shared scores can’t be reached right now.';setTop(localLoad())}}}
 async function scoresInit(){setTop(localLoad());SC.cfg=sbConfig();
   if(!SC.cfg){SC.mode='local';SC.local=true;renderBoard();return}
   SC.mode='loading';renderBoard();await scoresRefresh();
   setInterval(()=>{if(G.mode!=='play'&&!document.hidden)scoresRefresh()},60000)}
-async function saveScore(name,score){const entry={name:name.slice(0,14),score:Math.floor(score),date:dateStr(new Date())};
-  if(SC.cfg){try{const rows=await sbFetch('scores',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({game_id:GAME_ID,name:entry.name,score:entry.score})});
+async function saveScore(name,score){const entry={name:name.slice(0,14),score:Math.floor(score),date:dateStr(new Date()),hero:hero.id,corn:G.corn||0};
+  if(SC.cfg){try{const post=b=>sbFetch('scores',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(b)});
+      const base={game_id:GAME_ID,name:entry.name,score:entry.score};let rows;
+      if(SC.ext){try{rows=await post({...base,hero:entry.hero,corn:entry.corn})}catch(e){if(!/HTTP 4/.test(e.message))throw e;SC.ext=false}}
+      if(!rows)rows=await post(base);
       SC.lastId=rows&&rows[0]?String(rows[0].id):null;await scoresRefresh();return true}catch(e){}}
   const id='l'+Date.now();SC.lastId=id;const list=sortTop([...localLoad(),cleanEntry(id,entry)]);localSave(list);
   if(SC.cfg){SC.note='Couldn’t reach the shared scores: saved in this browser only.';SC.local=true;SC.mode='local'}
   setTop(list);return true}
-function renderBoard(){const body=document.getElementById('boardRows');body.textContent='';
+function icon(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);c.title='';return c}
+function renderBoard(){if(!document.getElementById('boardHead').firstChild){const hr=document.getElementById('boardHead');
+    for(const t of ['#','Hero','Name','Score','','Date']){const th=document.createElement('th');th.textContent=t;hr.appendChild(th)}hr.children[4].appendChild(icon(CORN));hr.children[4].className='cn';hr.children[1].className='ic';hr.children[5].className='dt'}const body=document.getElementById('boardRows');body.textContent='';
   const fmt=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
   for(let i=0;i<10;i++){const e=SC.list[i];const tr=document.createElement('tr');if(e&&e.id===SC.lastId)tr.className='me';
-    const td=t=>{const c=document.createElement('td');c.textContent=t;tr.appendChild(c)};
-    td(String(i+1));td(e?e.name:'—');td(e?String(e.score):'');td(e?fmt(e.date):'');body.appendChild(tr)}
+    const td=(t,cls)=>{const c=document.createElement('td');if(cls)c.className=cls;if(t instanceof Node)c.appendChild(t);else c.textContent=t;tr.appendChild(c);return c};
+    const h=e&&HEROES.find(h=>h.id===e.hero);
+    td(String(i+1));td(h?icon(h.frames[1]):'','ic');td(e?e.name:'—');td(e?String(e.score):'');
+    td(e&&e.corn!==null?String(e.corn):'','cn');td(e?fmt(e.date):'','dt');body.appendChild(tr)}
   document.getElementById('boardNote').textContent=SC.note||(SC.mode==='loading'?'Loading scores…':(SC.local?'Saved in this browser only.':''))}
 function askName(score,done){const box=document.getElementById('nameEntry'),inp=document.getElementById('nameInput');
   document.getElementById('nameScore').textContent=score;document.getElementById('nameRank').textContent=`#${rankOf(score)} of the Top 10`;
