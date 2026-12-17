@@ -21,6 +21,7 @@ button.px:active{transform:translate(2px,2px)}
 #menu{position:fixed;left:0;right:0;bottom:15%;display:flex;justify-content:center;flex-wrap:wrap}
 #menu[hidden],#hud[hidden]{display:none}
 #hud{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;display:flex;gap:2px}
+#hud button.px.off{background:#7c7c7c;box-shadow:0 0 0 3px #000,inset -3px -3px 0 #505050,inset 3px 3px 0 #bcbcbc;text-decoration:line-through}
 #hud button.px{padding:7px 9px;font-size:13px;margin:4px}
 #arcadeLink{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;color:#fff;text-decoration:none;text-shadow:2px 2px 0 #000;font-size:14px}
 #arcadeLink[hidden]{display:none}
@@ -47,7 +48,7 @@ tr.me td{background:#0058f8}
 <body>
 <div id="wrap"><canvas id="c"></canvas></div>
 <a id="arcadeLink" class="px" href="../">‹ All games</a>
-<div id="hud" hidden><button class="px alt" id="btnSound" title="Sound (M)">♪ On</button><button class="px alt" id="btnPause" title="Pause (P)">II</button></div>
+<div id="hud"><button class="px alt" id="btnMusic" title="Music (M)">Music on</button><button class="px alt" id="btnSound" title="Sounds (N)">Sounds on</button><button class="px alt" id="btnPause" title="Pause (P)">II</button></div>
 <div id="menu"><button class="px" id="btnPlay">Play</button><button class="px alt" id="btnHero">Hero</button><button class="px alt" id="btnTop">Top 10</button></div>
 <div class="overlay" id="pick"><div class="panel px"><h2>Pick your hero</h2><div id="heroes"></div><button class="px" id="pickOk">OK</button></div></div>
 <div class="overlay" id="board"><div class="panel px"><h2>Top 10</h2><table><thead><tr id="boardHead"></tr></thead><tbody id="boardRows"></tbody></table><div id="boardNote"></div><button class="px" id="boardClose">OK</button></div></div>
@@ -408,7 +409,7 @@ function draw(){
   if(G.mode==='ready'){drawText('GET READY!',W/2,44,2,'#fcd800','#000','center');
     if(Math.floor(G.t/20)%2)drawText('TAP TO FLY',W/2,bird.y+22,1,'#fff','#000','center');
     drawHint()}
-  if(G.mode==='play'||G.mode==='dying')drawText(G.score,W/2,14,3,'#fff','#000','center');
+  if(G.mode==='play'||G.mode==='dying')drawText(G.score,W/2,W<300?40:14,3,'#fff','#000','center');
   if(G.mode==='over')drawOver();
   if(G.paused){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);drawText('PAUSED',W/2,90,2,'#fff','#000','center');drawText('TAP TO GO ON',W/2,116,1,'#fcd800','#000','center')}
 }
@@ -445,9 +446,9 @@ addEventListener('resize',resize);
 
 // ---------- input & menus ----------
 const menu=document.getElementById('menu'),hud=document.getElementById('hud'),link=document.getElementById('arcadeLink')||{};
-function showMenu(){menu.hidden=false;document.getElementById('btnPlay').textContent=G.mode==='over'?'Play again':'Play';link.hidden=false;hud.hidden=G.mode!=='over'}
+function showMenu(){menu.hidden=false;updatePauseBtn();document.getElementById('btnPlay').textContent=G.mode==='over'?'Play again':'Play';link.hidden=false}
 function hideMenu(){menu.hidden=true;link.hidden=true}
-function startReady(){audioInit();hideMenu();hud.hidden=false;resetWorld();G.mode='ready';G.t=0;G.paused=false;updatePauseBtn()}
+function startReady(){audioInit();hideMenu();resetWorld();G.mode='ready';G.t=0;G.paused=false;updatePauseBtn()}
 function startPlay(){G.mode='play';startMusic();flap()}
 function overlayOpen(){return document.querySelector('.overlay.open')}
 function press(){
@@ -460,9 +461,9 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
 addEventListener('keydown',e=>{
   if(overlayOpen()){if(e.key==='Escape'&&document.getElementById('board').classList.contains('open'))closeBoard();if((e.key==='Escape'||e.key==='Enter')&&document.getElementById('pick').classList.contains('open'))document.getElementById('pick').classList.remove('open');return}
   if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Enter'){e.preventDefault();if(!e.repeat)press()}
-  else if(e.code==='KeyP'||e.code==='Escape')togglePause();else if(e.code==='KeyM')toggleSound()});
+  else if(e.code==='KeyP'||e.code==='Escape')togglePause();else if(e.code==='KeyM')toggleMusic();else if(e.code==='KeyN')toggleSound()});
 function togglePause(){if(G.mode!=='play'&&G.mode!=='ready')return;G.paused=!G.paused;updatePauseBtn();if(G.paused)stopMusic();else if(G.mode==='play')startMusic()}
-function updatePauseBtn(){document.getElementById('btnPause').textContent=G.paused?'▶':'II';document.getElementById('btnPause').style.visibility=(G.mode==='play'||G.mode==='ready')?'visible':'hidden'}
+function updatePauseBtn(){document.getElementById('btnPause').textContent=G.paused?'▶':'II';document.getElementById('btnPause').style.display=(G.mode==='play'||G.mode==='ready')?'':'none'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play'&&!G.paused){G.paused=true;updatePauseBtn();stopMusic()}});
 document.getElementById('btnPlay').onclick=e=>{e.stopPropagation();startReady()};
 document.getElementById('btnHero').onclick=e=>{e.stopPropagation();openPick()};
@@ -477,26 +478,32 @@ function openPick(){audioInit();const box=document.getElementById('heroes');box.
 document.getElementById('btnTop').onclick=e=>{e.stopPropagation();openBoard()};
 document.getElementById('btnPause').onclick=e=>{e.stopPropagation();e.currentTarget.blur();togglePause()};
 document.getElementById('btnSound').onclick=e=>{e.stopPropagation();e.currentTarget.blur();toggleSound()};
+document.getElementById('btnMusic').onclick=e=>{e.stopPropagation();e.currentTarget.blur();toggleMusic()};
 document.getElementById('boardClose').onclick=closeBoard;
 function openBoard(){renderBoard();document.getElementById('board').classList.add('open');scoresRefresh()}
 function closeBoard(){document.getElementById('board').classList.remove('open')}
 for(const b of document.querySelectorAll('button'))b.addEventListener('pointerdown',e=>e.stopPropagation());
 
 // ---------- sound: chiptune made with square waves (all original) ----------
-let AC=null,master=null,musicGain=null,soundOn=true,musicTimer=null,musicStep=0,nextNoteT=0;
-try{soundOn=localStorage.getItem('cluckSound')!=='off'}catch(e){}
+// music and sound effects have separate volume knobs so each can be switched off ("master" carries the sound effects)
+let AC=null,master=null,musicGain=null,soundOn=true,musicOn=true,musicTimer=null,musicStep=0,nextNoteT=0;
+try{soundOn=localStorage.getItem('cluckSound')!=='off';musicOn=localStorage.getItem('cluckMusic')!=='off'}catch(e){}
 function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}
-  try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=soundOn?0.5:0;master.connect(AC.destination);
-    musicGain=AC.createGain();musicGain.gain.value=0.35;musicGain.connect(master)}catch(e){AC=null}}
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();const out=AC.createGain();out.gain.value=0.5;out.connect(AC.destination);
+    master=AC.createGain();master.gain.value=soundOn?1:0;master.connect(out);
+    musicGain=AC.createGain();musicGain.gain.value=musicOn?0.35:0;musicGain.connect(out)}catch(e){AC=null}}
 function toggleSound(){soundOn=!soundOn;try{localStorage.setItem('cluckSound',soundOn?'on':'off')}catch(e){}
-  if(master)master.gain.value=soundOn?0.5:0;updateSoundBtn()}
-function updateSoundBtn(){document.getElementById('btnSound').textContent=soundOn?'♪ On':'♪ Off'}
+  if(master)master.gain.value=soundOn?1:0;updateSoundBtn()}
+function toggleMusic(){musicOn=!musicOn;try{localStorage.setItem('cluckMusic',musicOn?'on':'off')}catch(e){}
+  if(musicGain)musicGain.gain.value=musicOn?0.35:0;updateSoundBtn()}
+function updateSoundBtn(){const m=document.getElementById('btnMusic'),s=document.getElementById('btnSound');
+  m.textContent=musicOn?'Music on':'Music off';s.textContent=soundOn?'Sounds on':'Sounds off';m.classList.toggle('off',!musicOn);s.classList.toggle('off',!soundOn)}
 function tone(type,f0,f1,dur,vol=0.3,at=0,dest){if(!AC)return;const t=AC.currentTime+at;const o=AC.createOscillator(),g=AC.createGain();
   o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+dur+0.02)}
-function noise(dur,vol=0.3,at=0){if(!AC)return;const t=AC.currentTime+at;const b=AC.createBuffer(1,AC.sampleRate*dur|0,AC.sampleRate);const d=b.getChannelData(0);
+function noise(dur,vol=0.3,at=0,dest){if(!AC)return;const t=AC.currentTime+at;const b=AC.createBuffer(1,AC.sampleRate*dur|0,AC.sampleRate);const d=b.getChannelData(0);
   let v=0;for(let i=0;i<d.length;i++){if(i%6===0)v=Math.random()*2-1;d[i]=v}
-  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(g);g.connect(master);s.start(t)}
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(g);g.connect(dest||master);s.start(t)}
 function sfx(k){if(!AC)return;
   if(k==='flap')tone('square',300,700,0.09,0.12);
   else if(k==='point'){tone('square',988,0,0.07,0.15);tone('square',1319,0,0.18,0.15,0.07)}
@@ -550,7 +557,7 @@ function startMusic(){if(!AC||musicTimer)return;nextNoteT=AC.currentTime+0.05;mu
 function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}}
 function schedule(){const step=0.13;while(nextNoteT<AC.currentTime+0.2){const i=musicStep%32,at=nextNoteT-AC.currentTime;
   if(MEL[i])tone('square',mf(MEL[i]),0,0.11,0.09,at,musicGain);if(BAS[i])tone('triangle',mf(BAS[i]),0,0.2,0.25,at,musicGain);
-  if(i%4===2)noise(0.03,0.04,at);
+  if(i%4===2)noise(0.03,0.04,at,musicGain);
   musicStep++;nextNoteT+=step}}
 
 // ===================== TOP 10 SCORES =====================
