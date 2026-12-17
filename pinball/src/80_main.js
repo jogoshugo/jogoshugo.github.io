@@ -185,41 +185,65 @@ function buildPost(){
   bloom=new UnrealBloomPass(new THREE.Vector2(256,256),0.32,0.4,1.0);if(QUALITY!=='low')composer.addPass(bloom);
   composer.addPass(new OutputPass());finalPass=new ShaderPass(FinalShader);composer.addPass(finalPass);
 }
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);composer&&composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+function resize(){const w=innerWidth,h=innerHeight;FIT.cache={};autoCam();renderer.setSize(w,h,false);composer&&composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
   if(bloom)bloom.resolution.set(w/2,h/2);if(finalPass)finalPass.uniforms.uRes.value.set(w,h);if(PARTS){PARTS.pts.material.uniforms.uScale.value=h*PR*0.004;DUST.material.uniforms.uScale.value=h*PR*0.004}}
 
 // ---------- cameras ----------
-let camMode=0;const CAMS=['player','high','follow'];
+// 'player' shows the whole table; 'pan' (default on phones and tablets held sideways) shows a closer slice that
+// slides up and down the table with the ball, so the table can use the full width of a wide screen.
+let camMode=0,camChosen=false;const CAMS=['player','pan','high','follow'];
+const CAMNAMES=['Whole table','Close-up (follows the ball)','Overhead view','Follow view'];
+const TOUCH=document.body.classList.contains('touch');
+function autoCam(){if(!camChosen&&camMode>=0)camMode=(TOUCH&&innerWidth/innerHeight>1.2)?1:0}
+function nextCam(){camChosen=true;camMode=(camMode+1)%CAMS.length;showMsg(CAMNAMES[camMode])}
 const _v=new THREE.Vector3(),_t=new THREE.Vector3();
 function tableToWorld(x,y,h){return P3(x,y,h).applyMatrix4(root.matrixWorld)}
-// Moves a camera back and along the table until the whole table fits between the score display and the bottom edge
-const FIT={cam:new THREE.PerspectiveCamera(),key:'',out:null};
+// Moves a camera back and along the table until the given table points fit the screen, clear of the score display
+// (above the table in portrait, in the top-right corner on wide screens) and of the bottom edge.
+const FIT={cam:new THREE.PerspectiveCamera(),cache:{}};
 const FITPTS=[[-0.3,-0.12,0.11],[0.3,-0.12,0.11],[-0.28,Y_MIN,0],[0.28,Y_MIN,0],[-0.3,1.1,0.11],[0.3,1.1,0.11],[-0.2,1.17,0.33],[0.2,1.17,0.33]];
-function fitTable(p,l,fov){
-  const key=[innerWidth,innerHeight,camMode].join();if(FIT.key===key)return FIT.out;
-  const c=FIT.cam,top=1-2*(document.getElementById('dmd').getBoundingClientRect().bottom+4)/innerHeight,bot=-0.98;
-  const pts=FITPTS.map(q=>tableToWorld(...q)),up=tableToWorld(0,1,0).sub(tableToWorld(0,0,0)).normalize(),back=p.clone().sub(l);
-  c.fov=fov;c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();
+function fitView(name,ptsT,p,l,fov){
+  const key=[name,innerWidth,innerHeight].join();if(FIT.cache[key])return FIT.cache[key];
+  const c=FIT.cam,d=document.getElementById('dmd').getBoundingClientRect(),side=d.left>innerWidth*0.4;
+  const top=side?0.98:1-2*(d.bottom+4)/innerHeight,bot=-0.98,dY=1-2*(d.bottom+6)/innerHeight,dX=Math.max(0.3,2*(d.left-6)/innerWidth-1);
+  const pts=ptsT.map(q=>tableToWorld(...q)),up=tableToWorld(0,1,0).sub(tableToWorld(0,0,0)).normalize(),back=p.clone().sub(l);
+  c.fov=fov;c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();let fillV=1,fillW=1;
   for(let i=0;i<60;i++){
     c.position.copy(l).add(back);c.lookAt(l);c.updateMatrixWorld();
-    let hi=-9,lo=9,wide=0;for(const q of pts){_v.copy(q).project(c);hi=Math.max(hi,_v.y);lo=Math.min(lo,_v.y);wide=Math.max(wide,Math.abs(_v.x))}
-    const k=Math.max((hi-lo)/(top-bot),wide/0.99),off=(hi+lo-top-bot)/2;
+    let hi=-9,lo=9,wide=0,w0=0;for(const q of pts){_v.copy(q).project(c);hi=Math.max(hi,_v.y);lo=Math.min(lo,_v.y);const ax=Math.abs(_v.x);w0=Math.max(w0,ax/0.99);wide=Math.max(wide,side&&_v.y>dY?ax/dX:ax/0.99)}
+    fillV=(hi-lo)/(top-bot);fillW=w0;
+    const k=Math.max(fillV,wide),off=(hi+lo-top-bot)/2;
     back.multiplyScalar(1+(k-1)*0.5);l.addScaledVector(up,off*back.length()*0.25);
   }
-  FIT.key=key;return FIT.out=[l.clone().add(back),l,fov];
+  return FIT.cache[key]=[l.clone().add(back),l,fov,fillV*fillW];
 }
+function band(y0,y1){const o=[];for(const y of [y0,y1])for(const x of [-0.3,0.3])o.push([x,y,0],[x,y,0.11]);
+  if(y0<0)o.push([-0.3,-0.12,0.11],[0.3,-0.12,0.11],[-0.28,Y_MIN,0],[0.28,Y_MIN,0]);if(y1>1.15)o.push([-0.2,1.17,0.33],[0.2,1.17,0.33]);return o}
+const PAN={s:0};
 function camTarget(t){
   const a=camera.aspect;const port=a<0.9;
   if(G.mode!=='play'){ // slow cinematic drift around the stage
     const k=t*0.08;const p=tableToWorld(Math.sin(k)*0.35,0.45+Math.cos(k*0.7)*0.1,0.45+Math.sin(k*0.5)*0.05);const l=tableToWorld(0,1.05,0.14);return [p,l,40]}
   const m=CAMS[camMode];
-  if(m==='player'){const p=port?tableToWorld(0,-0.40,0.86):tableToWorld(0,-0.33,0.66);const l=tableToWorld(0,port?0.62:0.60,0.03);return fitTable(p,l,port?62:47)}
-  if(m==='high'){const p=tableToWorld(0,0.30,1.25);const l=tableToWorld(0,0.56,0);return fitTable(p,l,port?64:46)}
+  if(m==='player'){
+    if(!port)return fitView('player',FITPTS,tableToWorld(0,-0.33,0.66),tableToWorld(0,0.60,0.03),47);
+    // tall screens: tip the camera further over the table until the table fills the height as well as the width
+    let best=null;for(const e of [39,45,51,57]){const r=e*Math.PI/180,v=fitView('player'+e,FITPTS,tableToWorld(0,0.62-1.31*Math.cos(r),0.03+1.31*Math.sin(r)),tableToWorld(0,0.62,0.03),62);if(!best||v[3]>best[3]*1.04)best=v}
+    return best}
+  if(m==='pan'){
+    const B=clamp(1.15-0.2*a,0.66,0.95);
+    const lo=fitView('panLo'+B,band(Y_MIN,Y_MIN+B),tableToWorld(0,-0.42,0.6),tableToWorld(0,0.3,0.03),44);
+    const hi=fitView('panHi'+B,band(Y_MAX-B,Y_MAX),tableToWorld(0,0.16,0.62),tableToWorld(0,0.88,0.05),44);
+    // follow the ball closest to the flippers, looking ahead along its path when it falls
+    let y=0;const live=W.balls.filter(b=>b.state!=='gone');if(live.length)y=Math.min(...live.map(b=>b.y+Math.min(0,b.vy)*0.15));
+    const s=clamp((y-0.3)/0.5,0,1);PAN.s=s*s*(3-2*s);
+    return [lo[0].clone().lerp(hi[0],PAN.s),lo[1].clone().lerp(hi[1],PAN.s),44]}
+  if(m==='high')return fitView('high',FITPTS,tableToWorld(0,0.30,1.25),tableToWorld(0,0.56,0),port?64:46);
   let fy=0.3,fx=0;const live=W.balls.filter(b=>b.state!=='gone');if(live.length){fy=live.reduce((s,b)=>s+b.y,0)/live.length;fx=live.reduce((s,b)=>s+b.x,0)/live.length}
   return [tableToWorld(fx*0.4,clamp(fy,0.2,0.9)-0.45,0.42),tableToWorld(fx*0.6,clamp(fy,0.2,0.9)+0.12,0),port?60:44];
 }
 let camInit=false;const camLook=new THREE.Vector3();
-function updateCamera(dt,t){root.updateMatrixWorld();const [p,l,fov]=window.__camOverride||camTarget(t);const k=camInit?Math.min(1,dt*2.2):1;camInit=true;
+function updateCamera(dt,t){root.updateMatrixWorld();const [p,l,fov]=window.__camOverride||camTarget(t);const k=camInit?Math.min(1,dt*(CAMS[camMode]==='pan'?4:2.2)):1;camInit=true;
   camera.position.lerp(p,k);camLook.lerp(l,k);camera.fov+=(fov-camera.fov)*k;camera.updateProjectionMatrix();
   if(G.shake>0){camera.position.x+=Math.sin(t*90)*0.004*G.shake;camera.position.y+=Math.cos(t*77)*0.003*G.shake;G.shake=Math.max(0,G.shake-dt*4)}
   camera.lookAt(camLook)}
@@ -300,7 +324,7 @@ addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if
   if(k===' '||k==='ArrowDown'||k==='Enter'){plungeKey(true);e.preventDefault()}
   if(k==='n'||k==='N'||k==='ArrowUp'||k==='x'||k==='X'){doNudge();e.preventDefault()}
   if(k==='f'||k==='F'){FPS.on=!FPS.on;document.getElementById('fps').style.display=FPS.on?'block':'none'}
-  if(k==='c'||k==='C'){camMode=(camMode+1)%CAMS.length;showMsg(['Player view','Overhead view','Follow view'][camMode])}
+  if(k==='c'||k==='C')nextCam();
   if(k==='p'||k==='P'||k==='Escape'){togglePause();e.preventDefault()}
   if(k==='m'||k==='M'){audioMute(AU.on);showMsg(AU.on?'Sound on':'Sound off')}
 });
@@ -319,9 +343,13 @@ document.getElementById('resume').addEventListener('click',()=>setPaused(false))
 document.getElementById('restart').addEventListener('click',()=>{quitToTitle();begin()});
 document.getElementById('quit').addEventListener('click',quitToTitle);
 document.getElementById('menuBtn').addEventListener('click',()=>togglePause());
+document.getElementById('camBtn').addEventListener('click',e=>{nextCam();e.currentTarget.blur()});
+// phones and tablets: go full screen when the game starts (hides the browser bars; not on iPhone, which doesn't allow it)
+function goFull(){if(!TOUCH||matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+  if(f&&!(document.fullscreenElement||document.webkitFullscreenElement))try{const r=f.call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 let msgT=0;function showMsg(s){const m=document.getElementById('msg');m.textContent=s;msgT=2.2}
 function showStart(){const s=document.getElementById('start');s.classList.remove('gone');document.getElementById('play').textContent='Another performance';showHigh();document.getElementById('play').focus()}
-function begin(){const s=document.getElementById('start');if(document.getElementById('play').disabled)return;s.classList.add('gone');audioInit();if(AU.ctx&&AU.ctx.state!=='running')AU.ctx.resume();resetDrops();G.act=1;G.encore=0;G.curtain=false;G.mbActive=false;startGame();
+function begin(){const s=document.getElementById('start');if(document.getElementById('play').disabled)return;s.classList.add('gone');goFull();audioInit();if(AU.ctx&&AU.ctx.state!=='running')AU.ctx.resume();resetDrops();G.act=1;G.encore=0;G.curtain=false;G.mbActive=false;startGame();
   showMsg(document.body.classList.contains('touch')?'Hold Plunge, then release to launch':'Hold Space, then release to launch')}
 document.getElementById('play').addEventListener('click',begin);
 
@@ -345,6 +373,6 @@ function loop(now){const raw=(now-last)/1000,dt=Math.min(1/20,raw);FPS.acc+=raw;
   requestAnimationFrame(loop)}
 
 // test hooks (headless inspection)
-window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camInit=false},renderer,camera,scene,PERF,refreshLamps,setPuppetMode,handleEvents,updateVisuals,updateCamera,newBall,MAT,INSERTS,
+window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camChosen=true;camInit=false},renderer,camera,scene,PERF,refreshLamps,setPuppetMode,handleEvents,updateVisuals,updateCamera,newBall,MAT,INSERTS,
   ready:false,info:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,tex:renderer.info.memory.textures,geo:renderer.info.memory.geometries})};
 init().then(()=>{window.__pb.ready=true}).catch(e=>{console.error(e);document.getElementById('loadt').textContent='Error: '+e.message});
