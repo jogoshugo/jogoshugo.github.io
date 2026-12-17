@@ -45,6 +45,15 @@ header h1{font-size:26px}
 .rec{margin-top:18px;font-size:16px}
 .rec strong{background:#fff;border:3px solid var(--ink);border-radius:10px;padding:2px 10px;margin-left:4px;white-space:nowrap}
 .heroband{overflow-x:clip}
+.champs{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.champ{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 16px 8px 10px;box-shadow:4px 4px 0 var(--ink);transform:rotate(-1.5deg)}
+.champ:nth-child(2){transform:rotate(1.2deg)}
+.champ svg{width:40px;height:40px;flex:none}
+.champ small{display:block;font-size:13px;font-weight:800;color:#6b5f3a;line-height:1.2}
+.champ b{display:block;font:400 22px/1.1 "Lilita One",sans-serif}
+.champ span{font-weight:800;font-size:15px}
+.champ.none{background:#fff8e6;box-shadow:none;transform:none;border-style:dashed}
+
 .art svg{width:100%;height:auto;display:block;max-height:68vh}
 .ctrl{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:clamp(16px,3vw,32px)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -94,7 +103,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
       <h2>Pinball</h2>
       <p>Duas mesas em 3D: um teatro de marionetas assombrado e o Centre Court, onde jogas ténis contra o Bot.</p>
       <a class="btn" href="pinball/">Jogar Pinball ▸</a>
-      <div class="rec" hidden>Recorde: <strong></strong></div>
+      <div class="champs"></div>
     </div>
     <div class="art" aria-hidden="true">
 <svg viewBox="0 0 560 620">
@@ -158,7 +167,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
       <h2>Xadrez de Marionetas</h2>
       <p>Xadrez em 3D num pequeno teatro. Joga contra o computador ou a dois, e cada captura é um espetáculo.</p>
       <a class="btn" href="chess/">Jogar Xadrez ▸</a>
-      <div class="rec" hidden>Recorde: <strong></strong></div>
+      <div class="champs"></div>
     </div>
     <div class="art" aria-hidden="true">
 <svg viewBox="0 0 560 620">
@@ -208,7 +217,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
       <h2>Captain Cluck</h2>
       <p>Toca para voar entre as torres do castelo, apanha as maçarocas douradas e escolhe o teu herói.</p>
       <a class="btn" href="cluck/">Jogar Captain Cluck ▸</a>
-      <div class="rec" hidden>Recorde: <strong></strong></div>
+      <div class="champs"></div>
     </div>
     <div class="art" aria-hidden="true">
 <svg viewBox="0 0 560 620">
@@ -329,7 +338,7 @@ if(url&&c.supabaseKey){
   for(const a of box.querySelectorAll('a.box')){const id=a.dataset.scores;if(!id)continue;
     fetch(`${url}/rest/v1/scores?select=name,score&game_id=eq.${encodeURIComponent(id)}&order=score.desc&limit=1`,{headers:{apikey:c.supabaseKey}})
       .then(r=>r.ok?r.json():[]).then(([top])=>{if(!top)return;const t=`${top.name} · ${fmt(top.score)}`;a.querySelector('.tag').textContent='Recorde: '+t;
-        const sl=document.querySelector(`.slide[data-game="${a.dataset.game}"] .rec`);if(sl){sl.querySelector('strong').textContent=t;sl.hidden=false}}).catch(()=>{})}
+        }).catch(()=>{})}
 }
 }
 
@@ -360,6 +369,27 @@ sw.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches
 document.getElementById('tabs').addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(cur+(e.key==='ArrowRight'?1:-1));tabs[cur].focus()}});
 arm();
 window.__showSlide=show;
+}
+
+// ---------- high scorer on each showcase slide ----------
+{
+const TROPHY='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 6h16v8a8 8 0 0 1-16 0z" fill="#ffcc2e" stroke="#1d1a2e" stroke-width="3" stroke-linejoin="round"/><path d="M12 9H6q0 8 7 9M28 9h6q0 8-7 9" fill="none" stroke="#1d1a2e" stroke-width="3" stroke-linecap="round"/><path d="M17 22h6l1 7h-8z" fill="#ffcc2e" stroke="#1d1a2e" stroke-width="3" stroke-linejoin="round"/><rect x="11" y="29" width="18" height="6" rx="2" fill="#ff3d7f" stroke="#1d1a2e" stroke-width="3"/><path d="M16 9v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+// which Top 10 lists each slide shows (label, id); a game without scores gets a note instead
+const CHAMPS={pinball:[['Teatro de Marionetas','pinball-puppet-theatre'],['Centre Court','pinball-centre-court']],cluck:[['Recorde','captain-cluck']],chess:[]};
+const c=window.ARCADE_CONFIG||{};const url=String(c.supabaseUrl||'').replace(/\/+$/,'');
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmt=n=>Number(n).toLocaleString('pt-PT');
+for(const [game,lists] of Object.entries(CHAMPS)){
+  const box=document.querySelector(`.slide[data-game="${game}"] .champs`);if(!box)continue;
+  if(!lists.length){box.innerHTML='<div class="champ none"><span>Este jogo ainda não guarda recordes.</span></div>';continue}
+  box.innerHTML=lists.map(([label])=>`<div class="champ">${TROPHY}<div><small>${esc(label)}</small><b>…</b></div></div>`).join('');
+  const cards=[...box.children];
+  lists.forEach(([label,id],i)=>{const set=(b,sub)=>{cards[i].querySelector('b').textContent=b;if(sub){const s=document.createElement('span');s.textContent=sub;cards[i].querySelector('div').appendChild(s)}};
+    if(!url||!c.supabaseKey){set('—');return}
+    fetch(`${url}/rest/v1/scores?select=name,score&game_id=eq.${encodeURIComponent(id)}&order=score.desc&limit=1`,{headers:{apikey:c.supabaseKey}})
+      .then(r=>r.ok?r.json():Promise.reject()).then(([top])=>{if(top)set(top.name,fmt(top.score)+' pontos');else{set('Ainda ninguém');cards[i].classList.add('none')}})
+      .catch(()=>set('—'))});
+}
 }
 </script>
 </body>
