@@ -100,7 +100,7 @@ async function buildTable(root,quality,progress){
   // wire guides: inlanes, inlane rail, right alley guide
   const wireGuide=(pts)=>{for(const h of [0.007,0.019]){const m=new THREE.Mesh(polyTube(pts,h,0.0016),MAT.chrome);T.add(m);m.castShadow=true}
     for(const p of pts){const post=new THREE.Mesh(new THREE.CylinderGeometry(0.0022,0.0022,0.021,10),MAT.chrome);post.position.copy(P3(p[0],p[1],0.0105));T.add(post)}};
-  wireGuide(L.guideL);wireGuide(L.guideR);wireGuide(L.rightGuide);wireGuide(L.upDeflect);wireGuide(L.inRail);
+  wireGuide(L.guideL);wireGuide(L.guideR);wireGuide(L.rightGuide);wireGuide(L.upDeflect);wireGuide(L.outDeflect);wireGuide(L.inRail);
   // roofs behind the net: low wire rails
   for(const r of [L.roofL,L.roofR]){const m=new THREE.Mesh(polyTube(r,0.009,0.0014),MAT.chrome);T.add(m);for(const p of r){const post=new THREE.Mesh(new THREE.CylinderGeometry(0.0018,0.0018,0.01,8),MAT.chrome);post.position.copy(P3(p[0],p[1],0.005));T.add(post)}}
   for(const x of L.topGuides)stripMesh([[x,0.905],[x,0.965]],0.005,0.022,MAT.white);

@@ -47,9 +47,11 @@ const L={}; // named layout info for the visual builder
   addPoly(L.funnelL,{r:0.004,e:0.3,mat:'none'});addPoly(L.funnelR,{r:0.004,e:0.3,mat:'none'});
   // inlane guides
   const gl=[[CX-0.222,0.335],[CX-0.222,0.226],[CX-0.101,0.1765]];
-  L.guideL=gl;L.guideR=gl.map(p=>[mirror(p[0]),p[1]]);
+  const OUT_DX=0.0020,DEF_DX=0.024; // right outlane: guide post moved outwards and a rail on the lane wall that steers balls to the inlane
+  L.guideL=gl;L.guideR=gl.map((p,i)=>[mirror(p[0])+(i<2?OUT_DX:0),p[1]]);
+  L.outDeflect=[[LANE_X-0.004,0.470],[LANE_X-0.004-DEF_DX,0.392]];if(DEF_DX>0)addPoly(L.outDeflect,{r:0.003,e:0.3,mat:'rail'});
   addPoly(gl,{r:0.0025,e:0.35,mat:'rail'});addPoly(L.guideR,{r:0.0025,e:0.35,mat:'rail'});
-  addCircle(CX-0.222,0.335,0.0045,{e:0.08});addCircle(mirror(CX-0.222),0.335,0.0045,{e:0.55});
+  addCircle(CX-0.222,0.335,0.0045,{e:0.08});addCircle(mirror(CX-0.222)+OUT_DX,0.335,0.0045,{e:0.2});
   // slingshots: A top, B bottom-outer, C bottom-inner ; kicking face A->C
   const sl={A:[CX-0.180,0.352],B:[CX-0.180,0.252],C:[CX-0.118,0.222]};
   const sr={A:[mirror(sl.A[0]),sl.A[1]],B:[mirror(sl.B[0]),sl.B[1]],C:[mirror(sl.C[0]),sl.C[1]]};
