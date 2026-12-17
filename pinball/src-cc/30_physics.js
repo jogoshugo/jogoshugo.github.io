@@ -85,7 +85,7 @@ const L={}; // named layout info for the visual builder
   {const h=[];for(let i=0;i<=12;i++){const a=(L.scoop.hoodA0+(L.scoop.hoodA1-L.scoop.hoodA0)*i/12)*Math.PI/180;h.push([L.scoop.x+Math.cos(a)*L.scoop.hoodR,L.scoop.y+Math.sin(a)*L.scoop.hoodR])}
    L.hood=h;addPoly(h,{r:0.0025,e:0.08,fr:0.3,mat:'rubber'})}
   // one-way roofs behind the net: a ball dropping from above rolls off, left into the tramline or right over the chair
-  L.roofL=[[-0.060,0.702],[CX-0.196,0.672]];L.roofR=[[-0.060,0.702],[0.176,0.582]];
+  L.roofL=[[0.045,0.725],[CX-0.196,0.672]];L.roofR=[[0.045,0.725],[0.176,0.582]];
   addSeg(L.roofL[1][0],L.roofL[1][1],L.roofL[0][0],L.roofL[0][1],{r:0.002,e:0.3,oneWay:true,mat:'none'});
   addSeg(L.roofR[0][0],L.roofR[0][1],L.roofR[1][0],L.roofR[1][1],{r:0.002,e:0.3,oneWay:true,mat:'none'});
   // ---- right alley: balls from the top come down here onto the volley racket (upper flipper) ----
