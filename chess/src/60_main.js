@@ -100,7 +100,16 @@ function pickSquare(e){ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)
   const meshes=[];for(const P of PIECES)if(P.sq>=0&&P.root.visible)P.root.traverse(o=>{if(o.isMesh)meshes.push(o)});
   const hit=ray.intersectObjects(meshes,false)[0];if(hit){const P=hit.object.userData.piece;if(P&&P.sq>=0)return P.sq}
   const p=V3();if(!ray.ray.intersectPlane(plane,p))return -1;const f=Math.floor(p.x+4),r=Math.floor(4-p.z);if(f<0||f>7||r<0||r>7)return -1;return r*16+f}
-canvas.addEventListener('pointerdown',e=>{auInit();if(GAME.inFinisher){skipFinisher();return}if(!humanTurn())return;
+// zoom: mouse wheel or two-finger pinch on the board
+function setZoom(z){CAM.zoom=clamp(z,0.55,1.5);if(GAME.started&&!GAME.inFinisher)camToBoard()}
+canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(CAM.zoom*Math.exp(e.deltaY*0.0012))},{passive:false});
+const touches=new Map();let pinch0=0,zoom0=1;
+const pinchDist=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+canvas.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2&&pinch0>0)setZoom(zoom0*pinch0/Math.max(10,pinchDist()))});
+const lift=e=>{touches.delete(e.pointerId);if(touches.size<2)pinch0=0};
+for(const ev of ['pointerup','pointercancel','pointerleave'])canvas.addEventListener(ev,lift);
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){pinch0=pinchDist();zoom0=CAM.zoom;GAME.sel=-1;GAME.targets=[];refreshHL();return}}},true);
+canvas.addEventListener('pointerdown',e=>{if(touches.size>1)return;auInit();if(GAME.inFinisher){skipFinisher();return}if(!humanTurn())return;
   const sq=pickSquare(e);if(sq<0){GAME.sel=-1;GAME.targets=[];refreshHL();return}
   if(GAME.sel>=0){const ms=GAME.targets.filter(m=>E.mTo(m)===sq);if(ms.length){if(ms.length>1)askPromo(ms);else playMove(ms[0]);return}}
   const p=E.piece(sq);if(p&&(p>0)===(E.side()>0)){GAME.sel=sq;GAME.targets=E.legal().filter(m=>E.mFrom(m)===sq);sfx.select();const P=pieceAt.get(sq);
@@ -150,7 +159,7 @@ function bindUI(){
   $('pNew').onclick=()=>{$('pause').classList.remove('open');newGame({mode:GAME.mode,human:GAME.mode==='ai'&&$('col').value==='r'?-GAME.human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard})};
   $('pQuit').onclick=()=>{$('pause').classList.remove('open');GAME.started=false;GAME.thinkId++;document.body.classList.remove('playing');$('start').classList.remove('gone');save();musicStop()};
   $('pGallery').onclick=()=>{$('pause').classList.remove('open');$('gallery').classList.add('open')};
-  $('undoBtn').onclick=undo;$('hintBtn').onclick=hint;$('viewBtn').onclick=()=>{CAM.view=(CAM.view+1)%3;camToBoard()};
+  $('undoBtn').onclick=undo;$('hintBtn').onclick=hint;$('viewBtn').onclick=()=>{CAM.view=(CAM.view+1)%4;CAM.zoom=1;camToBoard();banner(VIEW_NAMES[CAM.view],900)};
   $('eNew').onclick=()=>{$('endCard').classList.remove('open');newGame({mode:GAME.mode,human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard})};
   $('eLook').onclick=()=>$('endCard').classList.remove('open');
   $('eMenu').onclick=()=>{$('endCard').classList.remove('open');GAME.started=false;document.body.classList.remove('playing');$('start').classList.remove('gone');musicStop()};
@@ -159,7 +168,7 @@ function bindUI(){
   $('gAll').onclick=()=>{auInit();const l=[];for(let a=1;a<=6;a++)for(let v=1;v<=5;v++)for(let i=0;i<FIN[a+'x'+v].length;i++)l.push([a,v,i]);galleryRun(l)};
   $('gClose').onclick=()=>$('gallery').classList.remove('open');
   addEventListener('resize',()=>{if(GAME.started&&!GAME.inFinisher)camToBoard()});
-  addEventListener('keydown',e=>{if(e.key==='Escape'){if(GAME.inFinisher)skipFinisher();else if(GAME.started)$('pause').classList.toggle('open')}if(e.key===' '&&GAME.inFinisher)skipFinisher()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(GAME.inFinisher)skipFinisher();else if(GAME.started)$('pause').classList.toggle('open')}if(e.key===' '&&GAME.inFinisher)skipFinisher();if((e.key==='+'||e.key==='=')&&GAME.started)setZoom(CAM.zoom*0.85);if(e.key==='-'&&GAME.started)setZoom(CAM.zoom/0.85)});
 }
 
 // ---------- main loop ----------

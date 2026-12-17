@@ -44,7 +44,7 @@ function stepFX(dt){for(let i=0;i<FX.items.length;i++){const it=FX.items[i];it.t
 function clearFX(){for(const it of FX.items)(it.parent||it.o.parent||scene).remove(it.o);FX.items.length=0;for(const p of FX.props)p.parent&&p.parent.remove(p);FX.props.length=0}
 
 // ---------- camera rig ----------
-const CAM={pos:V3(0,10,10),look:V3(0,0,0.6),cur:V3(0,10,10),curLook:V3(0,0,0.6),k:3,side:1,view:0,shake:0};
+const CAM={zoom:1,pos:V3(0,10,10),look:V3(0,0,0.6),cur:V3(0,10,10),curLook:V3(0,0,0.6),k:3,side:1,view:0,shake:0};
 // fit a set of points on screen: camera sits on the ray look + dir*dist; find the smallest dist that keeps them all inside
 const _fc=new THREE.PerspectiveCamera(),_fv=new THREE.Vector3();
 function fitDist(look,dir,pts,o={}){_fc.fov=camera.fov;_fc.aspect=camera.aspect;_fc.near=0.1;_fc.far=200;_fc.updateProjectionMatrix();
@@ -53,10 +53,14 @@ function fitDist(look,dir,pts,o={}){_fc.fov=camera.fov;_fc.aspect=camera.aspect;
   const ok=d=>{_fc.position.copy(look).addScaledVector(dir,d);_fc.lookAt(look);_fc.updateMatrixWorld();for(const p of pts){_fv.copy(p).project(_fc);if(_fv.z>1||_fv.x<-side||_fv.x>side||_fv.y<bot||_fv.y>top)return false}return true};
   let lo=0.5,hi=80;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}return hi}
 const BOARD_PTS=[];for(const x of [-4.75,4.75])for(const z of [-4.75,4.75])for(const y of [-0.3,0.9])BOARD_PTS.push(V3(x,y,z));
-const VIEW_ELEV=[0.83,1.45,0.6];const viewElev=v=>v===0&&camera.aspect<0.8?1.05:v===2&&camera.aspect<0.8?0.8:VIEW_ELEV[v]; // radians above the board: normal, top-down, low
-function boardView(){const v=CAM.view%3,s=CAM.side;const el=viewElev(v);const dir=V3(0,Math.sin(el),Math.cos(el)*s).normalize();
+// radians above the board: normal, top-down, low, close-up
+const VIEW_ELEV=[0.83,1.45,0.6,0.62];const VIEW_NAMES=['Whole board','From above','Low angle','Close-up'];
+const viewElev=v=>v===0&&camera.aspect<0.8?1.05:v===2&&camera.aspect<0.8?0.8:v===3&&camera.aspect<0.8?0.85:VIEW_ELEV[v];
+function boardView(){const v=CAM.view%4,s=CAM.side;const el=viewElev(v);const dir=V3(0,Math.sin(el),Math.cos(el)*s).normalize();
   // aim a little toward the player's side so the board sits low on the screen, under the buttons
-  const look=V3(0,-0.2,v===1?0.15*s:0.35*s);const d=fitDist(look,dir,BOARD_PTS,{topPx:66,sidePx:6});return {pos:look.clone().addScaledVector(dir,d),look}}
+  const look=V3(0,v===3?0.3:-0.2,(v===1?0.15:v===3?1.35:0.35)*s);let d=fitDist(look,dir,BOARD_PTS,{topPx:66,sidePx:6});
+  if(v===3)d*=0.58; // close-up: the player's half fills the screen, the far side stays visible behind
+  d*=CAM.zoom;return {pos:look.clone().addScaledVector(dir,d),look}}
 function camToBoard(snap){const v=boardView();CAM.pos.copy(v.pos);CAM.look.copy(v.look);CAM.k=2.6;if(snap){CAM.cur.copy(v.pos);CAM.curLook.copy(v.look)}}
 function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b, fitted to the screen
   const mid=a.clone().add(b).multiplyScalar(0.5);const d=b.clone().sub(a);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);d.normalize();let p=V3(-d.z,0,d.x);if(p.z*CAM.side<0)p.negate();
