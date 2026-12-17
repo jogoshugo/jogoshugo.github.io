@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Puppet Chess</title>
+<meta name="claude:search" content="A 3D chess game set in a puppet theatre: every piece is a wooden marionette on strings. Play against the computer at five levels or two players on one device. Every capture plays its own cartoon slapstick finisher, a different one for each attacker and captured piece pair, with a special curtain call for checkmate.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jogos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin>
+<style>
+:root{color-scheme:dark;--bg:#07040a;--ink:#f1e2c4;--gold:#d8b25a;--red:#8e1420;--dim:#a8957a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Cinzel,Georgia,serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font-family:Cinzel,Georgia,serif}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn{font:700 15px Cinzel,serif;color:#f4dfae;background:#2a120ccc;border:1px solid #d8b25a99;border-radius:8px;padding:8px 14px;min-height:44px;min-width:44px;cursor:pointer;backdrop-filter:blur(4px)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:linear-gradient(#f3d58a,#b8862e);color:#1a0a05;border:0;box-shadow:0 4px 0 #6d4a12,0 0 30px #ffb34a44}
+
+/* title card */
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;overflow-y:auto;background:radial-gradient(ellipse at 50% 40%,#2a0a10cc,#07040af2 70%);transition:opacity .6s}
+#start.gone{opacity:0;pointer-events:none}
+#arcadeLink{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;color:#d8b25a;text-decoration:none;font-size:14px;letter-spacing:.04em;opacity:.85}
+#card{max-width:600px;width:100%;text-align:center}
+#card h1{font:400 clamp(44px,9vw,80px)/1.02 "IM Fell English SC",Georgia,serif;margin:0 0 4px;color:#f4dfae;text-shadow:0 0 24px #ff9a3c55,0 2px 0 #3a0a0a}
+#card p.sub{margin:0 0 22px;color:var(--dim);font-size:16px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.mode{background:#1a0b08cc;border:1px solid #5a4422;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.mode h2{font:400 26px/1.1 "IM Fell English SC",serif;margin:0;color:#f4dfae}
+.mode p{margin:0;font-size:13px;color:var(--dim)}
+.mode label{font-size:13px;color:#d9c7a4;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mode select{font:14px Cinzel,serif;background:#0d0605;color:var(--ink);border:1px solid #5a4422;border-radius:6px;padding:6px 8px;min-height:40px;max-width:62%}
+.mode .btn.main{font-size:18px;padding:12px;margin-top:auto}
+#resumeBtn{margin:0 0 14px;width:100%;display:none}
+#opts{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:18px;font-size:14px;color:#d9c7a4}
+#opts label{display:flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}
+#opts input{width:20px;height:20px;accent-color:#d8b25a}
+#loadt{font-size:13px;color:var(--dim);min-height:20px;margin-top:12px}
+
+/* in-game bar */
+#bar{position:fixed;left:0;right:0;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left));pointer-events:none;opacity:0;transition:opacity .5s}
+body.playing #bar{opacity:1}
+#bar>*{pointer-events:auto}
+#status{flex:1;text-align:center;font:700 clamp(14px,2.6vw,19px)/1.2 Cinzel,serif;color:#f4dfae;text-shadow:0 2px 6px #000;pointer-events:none}
+#status small{display:block;font-weight:500;font-size:.75em;color:var(--dim)}
+#moves{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:3;max-width:min(60vw,420px);font:13px/1.4 Cinzel,serif;color:#d9c7a4;background:#0008;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+body.playing #moves:not(:empty){opacity:1}
+#banner{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.6);z-index:4;font:400 clamp(40px,9vw,84px)/1 "IM Fell English SC",serif;color:#ffd77a;text-shadow:0 0 30px #ff7a2a,0 4px 0 #4a0a0a;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1);white-space:nowrap}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#skip{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;font-size:13px;color:#f4dfae;background:#000a;border-radius:20px;padding:6px 16px;opacity:0;pointer-events:none;transition:opacity .3s}
+body.finisher #skip{opacity:.9}
+#finName{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:4;font:400 clamp(20px,4vw,32px)/1.1 "IM Fell English SC",serif;color:#f4dfae;text-shadow:0 2px 8px #000,0 0 20px #ff6a2a88;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;white-space:nowrap}
+body.finisher #finName{opacity:1}
+#think{display:inline-block;width:.9em}
+
+/* pause menu, promotion, end card */
+.panel{position:fixed;inset:0;z-index:6;display:none;place-items:center;background:#000a;padding:24px}
+.panel.open{display:grid}
+.panel .box{width:min(440px,100%);text-align:center;background:#1a0b08;border:1px solid #d8b25a;border-radius:12px;padding:24px 20px;box-shadow:0 0 60px #ffb34a33}
+.panel h2{font:400 34px/1.1 "IM Fell English SC",serif;color:#f4dfae;margin:0 0 14px}
+.panel .col{display:flex;flex-direction:column;gap:10px}
+#promoRow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#promoRow button{font-size:14px;padding:10px 4px;min-height:72px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#promoRow button span{font-size:30px;line-height:1}
+#endCard{background:none;padding:0}
+.curtain{position:fixed;top:0;bottom:0;width:51%;z-index:0;background:repeating-linear-gradient(90deg,#5a0a14 0,#8e1420 3%,#b02032 5%,#7a1018 7%,#4a0810 9%);box-shadow:inset 0 -40px 80px #000a;transition:transform 1.1s cubic-bezier(.5,0,.3,1)}
+.curtain.l{left:0;transform:translateX(-101%)}.curtain.r{right:0;transform:translateX(101%)}
+#endCard.open .curtain{transform:none}
+#endCard .box{position:relative;z-index:1;opacity:0;transition:opacity .5s .9s}
+#endCard.open .box{opacity:1}
+#endSub{color:var(--dim);margin:-6px 0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="start"><a id="arcadeLink" href="../">‹ All games</a><div id="card">
+<h1>Puppet Chess</h1>
+<p class="sub">Chess in a marionette theatre. Every capture is a show.</p>
+<button id="resumeBtn" class="btn">Continue the last game</button>
+<div class="modes">
+ <div class="mode"><h2>Vs the computer</h2>
+  <label for="lvl">Level <select id="lvl"><option value="0">1 · Apprentice</option><option value="1" selected>2 · Understudy</option><option value="2">3 · Performer</option><option value="3">4 · Star</option><option value="4">5 · Maestro</option></select></label>
+  <label for="col">You play <select id="col"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
+  <button id="playAI" class="btn main" disabled>Raise the curtain</button></div>
+ <div class="mode"><h2>Two players</h2><p>Take turns on the same screen.</p>
+  <label for="turnOpt">Turn the board <select id="turnOpt"><option value="1">Every move</option><option value="0">Never</option></select></label>
+  <button id="play2" class="btn main" disabled>Raise the curtain</button></div>
+</div>
+<div id="opts">
+ <label><input type="checkbox" id="optFin" checked>Capture finishers</label>
+ <label><input type="checkbox" id="optSnd" checked>Sound</label>
+ <label><input type="checkbox" id="optMus" checked>Music</label>
+ <label><input type="checkbox" id="optHelp" checked>Show moves</label>
+</div>
+<div id="loadt">Building the stage…</div>
+</div></div>
+
+<div id="bar">
+ <button id="menuBtn" class="btn">Menu</button>
+ <div id="status"></div>
+ <button id="undoBtn" class="btn" title="Take back a move">Undo</button>
+ <button id="hintBtn" class="btn" title="Ask the coach for a move">Hint</button>
+ <button id="viewBtn" class="btn" title="Change the camera">View</button>
+</div>
+<div id="moves"></div>
+<div id="banner"></div>
+<div id="finName"></div>
+<div id="skip">Tap to skip</div>
+
+<div id="pause" class="panel" role="dialog" aria-modal="true" aria-labelledby="pauseT"><div class="box"><h2 id="pauseT">Intermission</h2><div class="col">
+ <button id="pResume" class="btn main">Back to the game</button>
+ <button id="pNew" class="btn">New game (same settings)</button>
+ <button id="pQuit" class="btn">Main menu</button>
+ <button id="pGallery" class="btn">Finisher gallery</button>
+</div></div></div>
+<div id="promo" class="panel" role="dialog" aria-modal="true" aria-labelledby="promoT"><div class="box"><h2 id="promoT">The pawn becomes…</h2><div id="promoRow">
+ <button class="btn" data-p="5"><span>♛</span>Queen</button><button class="btn" data-p="4"><span>♜</span>Rook</button><button class="btn" data-p="3"><span>♝</span>Bishop</button><button class="btn" data-p="2"><span>♞</span>Knight</button>
+</div></div></div>
+<div id="gallery" class="panel" role="dialog" aria-modal="true" aria-labelledby="galT"><div class="box" style="width:min(560px,100%)"><h2 id="galT">Finisher gallery</h2>
+ <p style="margin:-6px 0 12px;font-size:13px;color:#a8957a">Watch any attacker take any piece.</p>
+ <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;font-size:14px">
+  <label>Attacker <select id="gA" class="btn"></select></label><label>takes <select id="gV" class="btn"></select></label>
+ </div>
+ <div class="col" style="margin-top:14px"><button id="gPlay" class="btn main">Show it</button><button id="gAll" class="btn">Play all 30</button><button id="gClose" class="btn">Close</button></div>
+</div></div>
+<div id="endCard" class="panel"><div class="curtain l"></div><div class="curtain r"></div><div class="box"><h2 id="endT"></h2><div id="endSub"></div><div class="col">
+ <button id="eNew" class="btn main">Play again</button><button id="eLook" class="btn">Look at the board</button><button id="eMenu" class="btn">Main menu</button>
+</div></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+{
