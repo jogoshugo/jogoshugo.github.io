@@ -376,7 +376,7 @@ const GAMES=[
   {id:'pinball',name:'Pinball',text:'Mesas de pinball em 3D. Um teatro de marionetas assombrado e o Centre Court, um jogo de ténis contra o Bot: serve um ás, ganha o ponto e leva o troféu.',tag:'2 mesas',scores:'pinball-puppet-theatre'},
   {id:'chess',name:'Xadrez de Marionetas',text:'Xadrez em 3D num teatro de marionetas. Joga contra o computador ou a dois, e cada captura é um espetáculo diferente.',tag:'Novo'},
   {id:'cluck',name:'Captain Cluck',text:'Toca para voar e passa entre as torres do castelo, em pixel art como nos jogos antigos. Escolhe a galinha de bigode, o gatinho, o patinho de borracha, o porquinho ou o dragão, e apanha as maçarocas douradas.',tag:'Novo',scores:'captain-cluck'},
-  {id:'sandrider',name:'Sandrider',text:'Um corredor no deserto: salta fendas, escorrega sob as rochas e apanha a especiaria. Com 40 cristais, toca o tambor e monta o verme gigante. Cuidado com o sinal de verme!',tag:'Novo',scores:'sandrider'}
+  {id:'sandrider',name:'Sandrider',text:'Um corredor no deserto: salta fendas, escorrega sob as rochas e apanha a especiaria. Com 40 cristais, toca o tambor e monta o verme gigante. No modo Batalha enfrentas seis bosses com facas e a Mega Bomba!',tag:'Novo',scores:'sandrider'}
 ];
 const fmt=n=>Number(n).toLocaleString('pt-PT');
 const box=document.getElementById('games');
@@ -426,7 +426,7 @@ window.__showSlide=show;
 {
 const TROPHY='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 6h16v8a8 8 0 0 1-16 0z" fill="#ffcc2e" stroke="#1d1a2e" stroke-width="3" stroke-linejoin="round"/><path d="M12 9H6q0 8 7 9M28 9h6q0 8-7 9" fill="none" stroke="#1d1a2e" stroke-width="3" stroke-linecap="round"/><path d="M17 22h6l1 7h-8z" fill="#ffcc2e" stroke="#1d1a2e" stroke-width="3" stroke-linejoin="round"/><rect x="11" y="29" width="18" height="6" rx="2" fill="#ff3d7f" stroke="#1d1a2e" stroke-width="3"/><path d="M16 9v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
 // which Top 10 lists each slide shows (label, id); a game without scores gets a note instead
-const CHAMPS={pinball:[['Teatro de Marionetas','pinball-puppet-theatre'],['Centre Court','pinball-centre-court']],cluck:[['Recorde','captain-cluck']],sandrider:[['Recorde','sandrider']],chess:[]};
+const CHAMPS={pinball:[['Teatro de Marionetas','pinball-puppet-theatre'],['Centre Court','pinball-centre-court']],cluck:[['Recorde','captain-cluck']],sandrider:[['Corrida','sandrider'],['Batalha','sandrider-battle']],chess:[]};
 const c=window.ARCADE_CONFIG||{};const url=String(c.supabaseUrl||'').replace(/\/+$/,'');
 const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=n=>Number(n).toLocaleString('pt-PT');
