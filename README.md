@@ -6,6 +6,7 @@ Site: https://jogoshugo.github.io/
 
 ## Jogos
 
+- **Sandrider** (`sandrider/`): corredor no deserto com especiaria e um verme gigante para montar.
 - **Pinball** (`pinball/`): mesas de pinball 3D feitas em código com [three.js](https://threejs.org/). A primeira é "The Puppet Theatre".
 
 ## Acrescentar um jogo
