@@ -6,6 +6,7 @@ Site: https://jogoshugo.github.io/
 
 ## Jogos
 
+- **Road to the Belt** (`boxing/`): carreira de boxe com treino no ginásio, torneios até ao título mundial e uma pequena simulação de vida (em português e inglês). Código em `boxing/src`, junta-se com `sh boxing/build.sh`.
 - **Sandrider** (`sandrider/`): corredor no deserto com especiaria e um verme gigante para montar.
 - **Pinball** (`pinball/`): mesas de pinball 3D feitas em código com [three.js](https://threejs.org/). A primeira é "The Puppet Theatre".
 
