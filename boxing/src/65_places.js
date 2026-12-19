@@ -1,6 +1,7 @@
 // ===================== PLACES: a background (and music) for each place in town =====================
 const PLACE_MUSIC={market:'market',park:'park',alley:'alley',arena:'arena'};
 function enterPlace(id){if(TOWN.place!==id)TOWN.pt=0;TOWN.place=id;startMusic(PLACE_MUSIC[id]||'town')}
+function reopenPlace(){const f={market:openMarket,park:openPark,alley:openAlley,arena:openArena}[TOWN.place];if(f)f();else TOWN.reopen()}
 function heroLook(){const L=S.look;return{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#d1262e',pants:'#2a2a3a',beard:L.beard}}
 function partTint(c,part){if(part===2){c.fillStyle='rgba(255,120,40,.12)';c.fillRect(0,0,W,H)}else if(part>=3){c.fillStyle='rgba(5,8,30,.45)';c.fillRect(0,0,W,H)}}
 function drawPlace(c,id,t,part){

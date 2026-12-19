@@ -54,7 +54,7 @@ function showStats(back){const st=S.stats;const fam=familyPct();
   ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?tl(' (together)',' (namorados)'):''}</span>`:''}</div>
   <p class="sub">${tl('Heart (how fast you get up after a knockdown)','Coração (a rapidez com que te levantas depois de cair)')}: <b>${heart().toFixed(2)}×</b></p>
   <button class="b" data-a="ok">OK</button><button class="b dark small" data-a="lang">${tl('🇵🇹 Português','🇬🇧 English')}</button><button class="b dark small" data-a="menu">${tl('Save & quit to menu','Guardar e voltar ao menu')}</button>`,
-  {ok:()=>{closePanel();if(back)back();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
+  {ok:()=>{closePanel();if(back)back();else if(scene===TOWN&&TOWN.place)reopenPlace();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
 function heart(){return 1+familyPct()/120+S.rel.nico/300+(S.partner?S.rel[S.partner]/250:0)}
 function familyPct(){if(!S)return 0;let p=0;for(const g of FAMILY_GOALS)if(S.family.bought.includes(g.id))p+=g.pct;
   p+=Math.min(10,S.family.time)+Math.min(10,S.family.bills);return Math.min(100,p)}

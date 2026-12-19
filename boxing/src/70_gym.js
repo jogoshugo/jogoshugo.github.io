@@ -225,7 +225,7 @@ const LESSON_SCENE={hud:false,
     if(L.msg)textC(c,T(L.msg),480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
 let LS=null;
 function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
-function startLesson(id){const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
+function startLesson(id){closePanel();const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
   say([{who:'sal',text:L.teach},{who:'sal',text:"Watch my pads, then copy the combo. Three clean combos and it's yours. Two mistakes and we try another day."}],()=>{setScene(LESSON_SCENE);lessonNext(true)})}
 function lessonNext(first){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.msg='';if(!first&&L.ok>=3){lessonPass();return}
   const pool=lessonKeys();const len=les.len;const combo=les.combo.slice();while(combo.length<len)combo.push(pick(pool));if(L.ok>0)for(let i=0;i<L.ok;i++){const j=Math.floor(Math.random()*combo.length);combo[j]=pick(pool)}

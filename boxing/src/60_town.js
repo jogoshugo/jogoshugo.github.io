@@ -9,7 +9,7 @@ const PLACES=[
 function partSky(p){return[['#6ab0e8','#f8e0b0'],['#4a90d8','#c8e0f0'],['#2a2a5a','#f08a5a'],['#0a0c1c','#2a2a48']][p]}
 function placeOpen(id){if(S.part>=3)return id==='home';if(id==='alley')return S.part===2;return true}
 const TOWN={hud:true,t:0,hover:null,place:null,pt:0,
-  enter(first){this.t=0;this.place=null;startMusic('town');closePanel();checkStoryEvents();this.reopen()},
+  enter(first){this.t=0;this.place=null;startMusic('town');closePanel();if(first!=='quiet')checkStoryEvents();this.reopen()},
   reopen(){closePanel();updateHud();if(this.place){this.place=null;startMusic('town')}
     const btns=PLACES.map(p=>`<button class="b small ${placeOpen(p.id)?'':'dark'}" data-a="go" data-v="${p.id}" ${placeOpen(p.id)?'':'disabled'}>${p.name}</button>`).join('');
     view.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:6px;text-align:center">${btns}</div>`;
@@ -64,15 +64,16 @@ function newDay(){S.day++;S.part=0;const hungry=S.food<25;S.energy=hungry?65:max
   saveGame();return msgs}
 
 // ---------- story events that trigger in town ----------
+function hereReopen(){if(scene&&scene.reopen&&!dlg.open)scene.reopen()}
 function checkStoryEvents(){if(dlg.open)return;
-  if(S.flags.intro&&!S.flags.meet&&S.day>=3){S.flags.meet=true;saveGame();
+  if(S.flags.intro&&!S.flags.meet&&S.day>=3&&scene===TOWN){S.flags.meet=true;saveGame();
     say([{who:'none',text:'On your way through the park, a book falls at your feet. Two people come running...'},
       {who:'lena',text:"Oh, sorry! That's mine. Hey... aren't you the one who trains at Sal's gym?"},
       {who:'leo',text:"Ha! I told you it was. We saw you jogging every morning."},
       {who:'none',text:'Lena and Leo study at the school nearby. You could get to know one of them better...',choices:[
-        {t:'Talk more with Lena',f:()=>{S.partner='lena';S.rel.lena=10;saveGame();say([{who:'lena',text:"I'm Lena. Come by the park sometime, {name}. I'd like that."}],()=>TOWN.reopen())}},
-        {t:'Talk more with Leo',f:()=>{S.partner='leo';S.rel.leo=10;saveGame();say([{who:'leo',text:"I'm Leo. Come find me at the park sometime, {name}!"}],()=>TOWN.reopen())}},
-        {t:'Just be friends with both',f:()=>{S.partner=null;S.flags.single=true;saveGame();say([{who:'lena',text:'Good luck with the boxing, {name}!'}],()=>TOWN.reopen())}}]}]);return}
+        {t:'Talk more with Lena',f:()=>{S.partner='lena';S.rel.lena=10;saveGame();say([{who:'lena',text:"I'm Lena. Come by the park sometime, {name}. I'd like that."}],hereReopen)}},
+        {t:'Talk more with Leo',f:()=>{S.partner='leo';S.rel.leo=10;saveGame();say([{who:'leo',text:"I'm Leo. Come find me at the park sometime, {name}!"}],hereReopen)}},
+        {t:'Just be friends with both',f:()=>{S.partner=null;S.flags.single=true;saveGame();say([{who:'lena',text:'Good luck with the boxing, {name}!'}],hereReopen)}}]}]);return}
   if(S.toursWon.includes('world')&&!S.ended&&familyPct()>=100){ending();return}
   if(S.toursWon.includes('world')&&!S.flags.worldFamilyHint&&familyPct()<100){S.flags.worldFamilyHint=true;saveGame();
     say([{who:'sal',text:'World Champion. I always knew it, kid.'},{who:'sal',text:"But you didn't start this for a belt. Go finish what you started: help your family all the way. Then your story is complete."}])}}
@@ -182,7 +183,7 @@ function openArena(){enterPlace('arena');const nt=nextTour(),cur=S.tour,ov=overa
   let main='';
   if(cur){const t=TOURS.find(x=>x.id===cur.id),o=OPP[t.fights[cur.idx]];
     main=`<h3>${t.name} — ${roundName(cur.idx)}</h3><p>${tl('Opponent','Adversário')}: <b>${o.name}</b> "${o.nick}" · ${STYLE_INFO[o.style]}</p>
-      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Fight now','Lutar agora')}</button><p class="sub">${tl('Needs 30 energy. One fight per day.','Precisa de 30 de energia. Uma luta por dia.')}</p>`}
+      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30&&S.flags.tourDay!==S.day?'':'disabled'}>🥊 ${tl('Fight now','Lutar agora')}</button><p class="sub">${tl('Needs 30 energy. One fight per day.','Precisa de 30 de energia. Uma luta por dia.')}</p>`}
   else if(nt){main=`<button class="b red" data-a="enter" ${ov>=nt.req&&S.money>=nt.fee?'':'disabled'}>📝 ${tl('Enter the','Inscrever no')} ${nt.name}${nt.fee?` ($${nt.fee})`:''}</button>${ov<nt.req?`<p class="sub">${tl(`Coach Sal: "Not yet, kid. Get your overall to ${nt.req} first." (now ${ov})`,`Treinador Sal: "Ainda não, miúdo. Primeiro chega a ${nt.req} de geral." (agora ${ov})`)}</p>`:''}`}
   if(S.legend)main+=`<h3>👑 ${tl('Title defense','Defesa do título')} #${S.defenses+1}</h3><button class="b red" data-a="defend" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Defend the belt','Defender o cinturão')} ($${1500+S.defenses*250})</button>`;
   panel(`<h2>${tl('The Arena','A Arena')}</h2><p class="sub">${tl('Your rank','O teu ranking')}: <b>${rankText(S.rank)}</b> · ${tl('Overall','Geral')} ${ov}</p>${main}
@@ -195,7 +196,7 @@ function enterTour(){const t=nextTour();if(!t||overall()<t.req||S.money<t.fee)re
   if(t.id==='regional')lines.push({who:'dante',text:"So you're Sal's new pet? Diamond Gym fighters eat alley rats like you for breakfast."},{who:'sal',text:"Ignore him, kid. Let your fists do the talking."});
   if(t.id==='world')lines.push({who:'kane',text:"Twelve years undefeated. Enjoy the view from the bottom, little one."},{who:'sal',text:"Every giant falls, {name}. Every single one."});
   say(lines,()=>openArena())}
-function tourFight(){const t=TOURS.find(x=>x.id===S.tour.id);startFight({opp:t.fights[S.tour.idx],kind:'tour',tour:t.id,idx:S.tour.idx,prize:t.prize[S.tour.idx],rounds:S.tour.idx===2?t.rounds:3,arena:t.arena})}
+function tourFight(){if(S.flags.tourDay===S.day)return;S.flags.tourDay=S.day;const t=TOURS.find(x=>x.id===S.tour.id);startFight({opp:t.fights[S.tour.idx],kind:'tour',tour:t.id,idx:S.tour.idx,prize:t.prize[S.tour.idx],rounds:S.tour.idx===2?t.rounds:3,arena:t.arena})}
 function exhibition(){const ov=overall();let best='tony',bd=99;for(const k in OPP){const d=Math.abs(OPP[k].lvl*4-ov+2);if(d<bd&&!OPP[k].champ){bd=d;best=k}}
   startFight({opp:best,kind:'exh',prize:15+OPP[best].lvl*6,rounds:2,arena:Math.min(4,Math.floor(OPP[best].lvl/4))})}
 function titleDefense(){const pool=['akande','dante3','bruno','hector','wall','kenji','snake'];const o=pool[S.defenses%pool.length];
@@ -218,4 +219,4 @@ function ending(){S.ended=true;S.legend=true;saveGame();startMusic('champ');sfx(
     S.partner&&S.couple?{who:S.partner,text:"I told you I'd be in the front row. Always."}:null,
     {who:'nico',text:"Best friend of the World Champion! I'm putting that on my business cards."},
     {who:'none',text:'🏆 THE END... of the beginning! You are the #1 fighter in the world and your family is safe and happy.'},
-    {who:'none',text:'👑 Champion mode unlocked: defend your belt at the Arena and enjoy new things at home. You can also create a new fighter from the menu: this champion stays saved.'}],()=>TOWN.reopen())}
+    {who:'none',text:'👑 Champion mode unlocked: defend your belt at the Arena and enjoy new things at home. You can also create a new fighter from the menu: this champion stays saved.'}],hereReopen)}

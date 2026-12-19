@@ -148,7 +148,7 @@ function fightOver(win,how){if(F.phase==='over')return;F.phase='over';F.result={
     <p class="sub">${tl('−35 energy. Every fight makes you a little better at everything.','−35 de energia. Cada luta torna-te um pouco melhor em tudo.')}</p><button class="b" data-a="ok">${tl('Continue','Continuar')}</button>`,
     {ok:()=>{closePanel();const go=()=>{if(after)after();else setScene(TOWN)};if(lines.length)say(lines,go);else go()}})},2200)}
 function lastTourRank(){let r=1000;for(const t of TOURS)if(S.toursWon.includes(t.id))r=t.rank;return r}
-function trophy(t){setScene(TOWN);sfx('fanfare');
+function trophy(t){setScene(TOWN,'quiet');sfx('fanfare');
   const lines=[{who:'ann',text:tl(`Ladies and gentlemen... the winner of the ${t.name}... {name}!`,`Senhoras e senhores... o vencedor do ${t.name}... {name}!`)},{who:'none',text:tl(`🏆 You won the ${t.name}! You are now ranked #${t.rank} in the world.`,`🏆 Ganhaste o ${t.name}! Agora és o nº ${t.rank} do mundo.`)}];
   const extra={city:[{who:'sal',text:"Not bad for an alley kid. Now the real work starts."},{who:'mom',text:'Bia and Tito made a poster with your name! It is on the fridge... well, on the wall.'}],
     regional:[{who:'dante',text:"This isn't over. We'll meet again at the Nationals."},{who:'sal',text:"I think you're ready for the Comet Punch. Come see me at the gym."}],
