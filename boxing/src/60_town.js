@@ -8,20 +8,20 @@ const PLACES=[
   {id:'alley',name:'Alley',x:886,w:70,col:'#2a2228',alley:true}];
 function partSky(p){return[['#6ab0e8','#f8e0b0'],['#4a90d8','#c8e0f0'],['#2a2a5a','#f08a5a'],['#0a0c1c','#2a2a48']][p]}
 function placeOpen(id){if(S.part>=3)return id==='home';if(id==='alley')return S.part===2;return true}
-const TOWN={hud:true,t:0,hover:null,
-  enter(first){this.t=0;startMusic('town');closePanel();checkStoryEvents();this.reopen()},
-  reopen(){closePanel();updateHud();
+const TOWN={hud:true,t:0,hover:null,place:null,pt:0,
+  enter(first){this.t=0;this.place=null;startMusic('town');closePanel();checkStoryEvents();this.reopen()},
+  reopen(){closePanel();updateHud();if(this.place){this.place=null;startMusic('town')}
     const btns=PLACES.map(p=>`<button class="b small ${placeOpen(p.id)?'':'dark'}" data-a="go" data-v="${p.id}" ${placeOpen(p.id)?'':'disabled'}>${p.name}</button>`).join('');
     view.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:6px;text-align:center">${btns}</div>`;
     panelActs={go:id=>this.go(id)};
     if(S.part>=3&&!dlg.open)toast(tl('🌙 It\'s night. Go home to sleep.','🌙 É noite. Vai para casa dormir.'))},
   go(id){if(!placeOpen(id))return;sfx('click');
     if(id==='home')setScene(HOME);else if(id==='gym')setScene(GYM);else if(id==='market')openMarket();else if(id==='park')openPark();else if(id==='arena')openArena();else if(id==='alley')openAlley()},
-  pointerMove(x,y){this.hover=null;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
-  pointerDown(x,y){if(dlg.open||view.querySelector('.panel'))return;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.go(p.id)},
+  pointerMove(x,y){this.hover=null;if(this.place){cv.style.cursor='default';return}for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
+  pointerDown(x,y){if(this.place||dlg.open||view.querySelector('.panel'))return;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.go(p.id)},
   leave(){cv.style.cursor='default'},
-  update(dt){this.t+=dt},
-  draw(c){drawTown(c,this.t,S.part,this.hover)}};
+  update(dt){this.t+=dt;this.pt+=dt},
+  draw(c){if(this.place)drawPlace(c,this.place,this.pt,S.part);else drawTown(c,this.t,S.part,this.hover)}};
 
 function drawTown(c,t,part,hover){const sk=partSky(part);sky(c,sk[0],sk[1],430);
   if(part<3){c.fillStyle=part===2?'#ffb060':'#fff4c0';c.beginPath();c.arc(part===0?140:part===1?480:820,part===2?300:90,34,0,7);c.fill()}
@@ -79,7 +79,7 @@ function checkStoryEvents(){if(dlg.open)return;
 
 // ---------- HOME ----------
 const HOME={hud:true,t:0,
-  enter(){this.t=0;startMusic('town');this.reopen()},
+  enter(){this.t=0;startMusic('home');this.reopen()},
   reopen(){updateHud();const F=S.family,eat=S.groceries>0&&S.food<100,ft=!F.timeToday&&S.part<3;
     const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · ${tl('Family','Família')} +${g.pct}%`}</div>`}).join('');
     const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?tl('Only when you are a couple','Só quando estiverem a namorar'):own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
@@ -114,7 +114,7 @@ function buyGoal(id){const g=FAMILY_GOALS.find(x=>x.id===id);if(S.family.bought.
     {who:'none',text:`🏠 ${tl('Family helped','Família ajudada')}: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 
 // ---------- MARKET: shop and a part-time job ----------
-function openMarket(){const pay=workPay();
+function openMarket(){enterPlace('market');const pay=workPay();
   const items=SHOP.map(it=>{const own=it.gear&&(S.gear[it.gear]||0)>=it.lvl,lock=it.need&&!S.gear.gloves,cant=S.money<it.cost||own||lock||(it.id==='shake'&&S.shakesToday>=2);
     return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · ${tl('you have','tens')} ${S.groceries}`:''}</div>`}).join('');
   panel(`<h2>${tl('Market','Mercado')}</h2><p class="sub">${tl('Nico works here. You have','O Nico trabalha aqui. Tens')} <b>$${S.money}</b>.</p>
@@ -136,7 +136,7 @@ function workShift(){useEnergy(20);earn(workPay());S.workShifts++;S.rel.nico=Mat
 
 // ---------- PARK: friends and love ----------
 const DATES=[{id:'walk',name:'Walk in the park',cost:0,rel:5},{id:'ice',name:'Ice cream',cost:6,rel:8},{id:'movie',name:'Go to the movies',cost:15,rel:12},{id:'dinner',name:'Dinner out',cost:25,rel:16}];
-function openPark(){const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
+function openPark(){enterPlace('park');const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
   panel(`<h2>${tl('The Park','O Parque')}</h2><p class="sub">${tl('A quiet place with trees, a pond and a basketball court.','Um sítio calmo com árvores, um lago e um campo de basquete.')}</p>
     <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 ${tl('Hang out with Nico','Estar com o Nico')}</button>
     <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 ${tl('Morning run (Stamina +, −15 energy)','Corrida (Resistência +, −15 energia)')}</button>
@@ -167,7 +167,7 @@ function friendEvents(){if(S.rel.nico>=30&&!S.flags.nico30){S.flags.nico30=true;
   if(S.rel.nico>=100&&!S.flags.nico100){S.flags.nico100=true;saveGame();say([{who:'nico',text:"Brothers forever, {name}. Whatever you need, I'm there."},{who:'none',text:'🧢 Nico is your best friend for life!'}])}}
 
 // ---------- ALLEY: street fights for cash ----------
-function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
+function openAlley(){enterPlace('alley');const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
   panel(`<h2>${tl('The Back Alley','O Beco')}</h2><p class="sub">${tl('Street fights for cash. No rules, no referee... well, almost.','Lutas de rua a dinheiro. Sem regras, sem árbitro... bem, quase.')}</p>
     <p>${tl('Tonight','Esta noite')}: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>${tl('Prize','Prémio')}: <b>$${prize}</b> · ${tl('Needs 30 energy','Precisa de 30 de energia')}</p>
     ${S.toursWon.length?`<p class="sub">${tl("Coach Sal won't like it if he hears you still fight in the streets...",'O treinador Sal não vai gostar se souber que ainda lutas na rua...')}</p>`:''}
@@ -176,7 +176,7 @@ function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.street
 
 // ---------- ARENA: tournaments and exhibitions ----------
 function nextTour(){return TOURS.find(t=>!S.toursWon.includes(t.id))}
-function openArena(){const nt=nextTour(),cur=S.tour,ov=overall();
+function openArena(){enterPlace('arena');const nt=nextTour(),cur=S.tour,ov=overall();
   const cards=TOURS.map(t=>{const won=S.toursWon.includes(t.id),isNext=nt&&nt.id===t.id;
     return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>${tl('Needs overall','Precisa de geral')} ${t.req} · ${tl('Rank after','Ranking depois')}: #${t.rank}<br>${tl('Prizes','Prémios')} $${t.prize.join(' / $')}</div>`}).join('');
   let main='';
@@ -210,7 +210,7 @@ const LEGEND_BUYS=[
   {id:'wedding',name:'A wedding party',cost:1500,couple:true,say:'Everyone dances until sunrise.'}];
 function legendBuy(id){const g=LEGEND_BUYS.find(x=>x.id===id);if(S.flags['lb_'+id]||S.money<g.cost)return;S.money-=g.cost;S.flags['lb_'+id]=true;sfx('fanfare');saveGame();
   say([{who:id==='shop'?'nico':id==='club'?'sal':id==='wedding'?S.partner:'mom',text:g.say}],()=>HOME.reopen())}
-function ending(){S.ended=true;S.legend=true;saveGame();startMusic('town');sfx('fanfare');
+function ending(){S.ended=true;S.legend=true;saveGame();startMusic('champ');sfx('fanfare');
   say([{who:'none',text:'One year ago you were fighting in an alley for a few coins.'},
     {who:'mom',text:'Look at us now. A real home. The kids in a good school. And my son, the champion of the world.'},
     {who:'bia',text:"You kept your promise, {name}!"},{who:'tito',text:"When I grow up I'm going to be just like you!"},

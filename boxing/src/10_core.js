@@ -83,27 +83,53 @@ function sfx(n,p=1){if(!AC||!soundOn)return;
   case'sad':tone(392,.25,'triangle',.12);tone(330,.25,'triangle',.12,.22);tone(262,.5,'triangle',.12,.44);break;
   }}
 
-// ---------- music: three short original loops ----------
+// ---------- music: one short original loop for each mood ----------
 let wantTrack=null,curTrack=null,musTimer=null,musStep=0,musNext=0;
 const N=s=>{const m={C:0,D:2,E:4,F:5,G:7,A:9,B:11};let n=m[s[0]],i=1;if(s[i]==='#'){n++;i++}else if(s[i]==='b'){n--;i++}return 440*Math.pow(2,(n-9+12*(parseInt(s.slice(i))-4))/12)};
+const _=null;
 const TRACKS={
+  // calm and sad: the opening story (soft piano arpeggios, no drums)
+  sad:{bpm:66,bass:['A2',_,_,_,_,_,_,_,'F2',_,_,_,_,_,_,_,'C2',_,_,_,_,_,_,_,'E2',_,_,_,_,_,_,_],chords:[['A3','C4','E4'],['F3','A3','C4'],['C3','E3','G3'],['E3','G#3','B3']],arp:1,pad:.03,bassVol:.22,bassType:'sine',
+    lead:['E5',_,_,'D5','C5',_,'B4',_,'A4',_,_,_,'C5',_,_,_,'G4',_,_,'E4','G4',_,'C5',_,'B4',_,_,_,'G#4',_,_,_,'A4',_,'C5',_,'E5',_,_,_,'F5',_,'E5',_,'D5',_,'C5',_,'E5',_,_,_,'G4',_,'C5',_,'B4',_,_,_,_,_,_,_],leadFrom:16,leadVol:.07,leadType:'sine',kick:[0],snare:[0],hat:0},
+  // happy, bouncy town street
   town:{bpm:96,bass:['C2','','C2','E2','F2','','F2','A2','G2','','G2','B2','C3','','G2','E2'],chords:[['E4','G4','C5'],['F4','A4','C5'],['G4','B4','D5'],['E4','G4','C5']],
     lead:['G5','','E5','','C5','','D5','E5','F5','','A5','','G5','','','','B5','','G5','','D5','','E5','F5','E5','','C5','','D5','','',''],kick:[1,0,0,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:1,leadType:'triangle'},
+  // warm and cosy at home
+  home:{bpm:78,bass:['F2',_,_,_,'C3',_,_,_,'D2',_,_,_,'A2',_,_,_,'Bb1',_,_,_,'F2',_,_,_,'C2',_,_,_,'G2',_,_,_],chords:[['A3','C4','F4'],['F3','A3','D4'],['F3','Bb3','D4'],['E3','G3','C4']],arp:1,pad:.035,bassVol:.22,bassType:'sine',
+    lead:['C5',_,'A4',_,'F4',_,'A4','C5','D5',_,_,_,'A4',_,_,_,'Bb4',_,'D5',_,'F5',_,'D5',_,'C5',_,_,'E5','G5',_,_,_],leadFrom:16,leadVol:.06,leadType:'triangle',kick:[0],snare:[0],hat:0},
+  // happy and calm in the park (gentle whistle tune, soft shaker)
+  park:{bpm:88,bass:['D2',_,'A2',_,'D2',_,'A2',_,'G2',_,'D3',_,'G2',_,'D3',_,'B1',_,'F#2',_,'B1',_,'F#2',_,'A1',_,'E2',_,'A1',_,'C#2',_],chords:[['D4','F#4','A4'],['G3','B3','D4'],['F#3','B3','D4'],['E3','A3','C#4']],arp:1,pad:.03,bassVol:.2,bassType:'sine',
+    lead:['F#5',_,'A5',_,'B5','A5','F#5',_,'G5',_,'B5',_,'D6',_,'B5',_,'B5',_,'A5','F#5','D5',_,'F#5',_,'E5',_,_,_,'C#5',_,_,_],leadFrom:16,leadVol:.05,leadType:'sine',kick:[1,0,0,0,0,0,0,0],snare:[0],hat:3},
+  // busy, cheerful supermarket
+  market:{bpm:112,bass:['G2','','D2','','G2','','D2','','C2','','G2','','C2','','E2','','D2','','A2','','D2','','F#2','','G2','','D2','','G2','A2','B2',''],chords:[['B3','D4','G4'],['C4','E4','G4'],['A3','D4','F#4'],['B3','D4','G4']],
+    lead:['D5','G5','','B5','','G5','A5','','C6','','A5','','G5','E5','','','F#5','','A5','','D6','C6','B5','A5','G5','','D5','','G5','',''],kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,0],hat:1,leadType:'square',leadVol:.035},
+  // dark and tense in the back alley
+  alley:{bpm:100,bass:['E1','E1',_,'E1',_,'E1','G1',_,'E1','E1',_,'E1',_,'D1','D#1',_],chords:[['E3','G3','B3'],['E3','G3','B3'],['C3','E3','G3'],['B2','D#3','F#3']],pad:.04,bassType:'sawtooth',bassVol:.22,
+    lead:[_,_,_,_,'B4',_,_,'C5','B4',_,_,_,_,_,_,_,_,_,_,_,'G4',_,'F#4',_,'D#4',_,_,_,_,_,_,_],leadVol:.035,leadType:'sawtooth',kick:[1,0,0,0,0,0,1,0],snare:[0,0,0,0,1,0,0,0],hat:2},
+  // big and proud at the arena
+  arena:{bpm:108,bass:['C2','C2','C3','C2','C2','C2','C3','C2','Ab1','Ab1','Ab2','Ab1','Bb1','Bb1','Bb2','Bb1'],chords:[['C4','Eb4','G4'],['Ab3','C4','Eb4'],['Eb4','G4','Bb4'],['Bb3','D4','F4']],
+    lead:['G4',_,_,'C5',_,_,'Eb5',_,'D5',_,'C5',_,'Bb4',_,'C5',_,'G5',_,_,'F5',_,'Eb5','D5',_,'Eb5',_,_,_,_,_,_,_],leadType:'sawtooth',leadVol:.045,kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:1},
   gym:{bpm:118,bass:['A1','A2','A1','A2','G1','G2','G1','G2','F1','F2','F1','F2','E1','E2','G1','G#1'],chords:[['A3','C4','E4'],['G3','B3','D4'],['F3','A3','C4'],['E3','G#3','B3']],
-    lead:['A4','','C5','','E5','','D5','C5','B4','','D5','','G5','','',''],kick:[1,0,0,1,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:2,leadType:'square'},
+    lead:['A4','','C5','','E5','','D5','C5','B4','','D5','','G5','','',''],kick:[1,0,0,1,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:2,leadType:'square',stabs:1},
   fight:{bpm:132,bass:['D2','D2','','D2','F2','','D2','C2','D2','D2','','D2','A1','','C2','',],chords:[['D3','F3','A3'],['D3','F3','A3'],['Bb2','D3','F3'],['C3','E3','G3']],
-    lead:['','','','','A4','','','G4','F4','','E4','','D4','','',''],kick:[1,0,1,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:2,leadType:'sawtooth'}};
+    lead:['','','','','A4','','','G4','F4','','E4','','D4','','',''],kick:[1,0,1,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:2,leadType:'sawtooth',leadVol:.04},
+  // the happy ending
+  champ:{bpm:100,bass:['C2',_,'C3',_,'G1',_,'G2',_,'A1',_,'A2',_,'F1',_,'F2',_],chords:[['E4','G4','C5'],['D4','G4','B4'],['C4','E4','A4'],['C4','F4','A4']],arp:1,pad:.04,
+    lead:['G5',_,'E5','G5','C6',_,_,_,'B5',_,'G5',_,'D5',_,_,_,'C5',_,'E5',_,'A5',_,'G5',_,'F5',_,'A5',_,'C6',_,_,_],leadFrom:16,leadVol:.06,leadType:'triangle',kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,0],hat:1}};
 function startMusic(name,force){wantTrack=name;if(!AC)return;if(curTrack===name&&!force)return;curTrack=name;musStep=0;musNext=AC.currentTime+.08;
   if(!musTimer)musTimer=setInterval(musTick,50)}
 function stopMusic(){wantTrack=null;curTrack=null}
-function musTick(){if(!AC||!curTrack)return;const T=TRACKS[curTrack],sp=60/T.bpm/2;
+function musTick(){if(!AC||!curTrack)return;const T=TRACKS[curTrack],sp=60/T.bpm/2,ce=T.chordEvery||8;
   while(musNext<AC.currentTime+.2){const s=musStep,t=musNext-AC.currentTime;
-    const b=T.bass[s%T.bass.length];if(b){tone(N(b),sp*.9,'triangle',.3,t,musBus);tone(N(b)*2,sp*.5,'sawtooth',.04,t,musBus)}
-    if(s%8===0){const ch=T.chords[Math.floor(s/8)%T.chords.length];ch.forEach(n=>tone(N(n),sp*3.2,'triangle',.045,t,musBus));if(curTrack==='gym'&&s%16===8)ch.forEach(n=>tone(N(n)*2,sp*.4,'square',.02,t+sp*3,musBus))}
-    const l=T.lead[s%T.lead.length];if(l&&s>=32)tone(N(l),sp*1.6,T.leadType,curTrack==='fight'?.04:.06,t,musBus);
-    if(T.kick[s%8]){tone(120,.14,'sine',.45,t,musBus,40)}
-    if(T.snare[s%8])noise(.12,.16,1800,.7,t,'bandpass',musBus);
-    if(T.hat&&(T.hat===2||s%2===0))noise(.03,.05,7000,1,t,'highpass',musBus);
+    const b=T.bass[s%T.bass.length];if(b){tone(N(b),sp*(T.bassType==='sine'?3:.9),T.bassType==='sine'?'sine':'triangle',T.bassVol||.3,t,musBus);if(T.bassType!=='sine')tone(N(b)*2,sp*.5,'sawtooth',T.bassType==='sawtooth'?.05:.04,t,musBus)}
+    const ch=T.chords[Math.floor(s/ce)%T.chords.length];
+    if(s%ce===0){ch.forEach(n=>tone(N(n),sp*(T.arp?7:3.2),'triangle',T.pad||.045,t,musBus));if(T.stabs&&s%16===8)ch.forEach(n=>tone(N(n)*2,sp*.4,'square',.02,t+sp*3,musBus))}
+    if(T.arp){const seq=[0,1,2,1,0,2,1,2],n=ch[seq[s%8]];tone(N(n)*2,sp*2.2,'sine',.045,t,musBus);if(s%8===4)tone(N(ch[2])*4,sp*1.2,'sine',.012,t,musBus)}
+    const l=T.lead[s%T.lead.length];if(l&&s>=(T.leadFrom==null?32:T.leadFrom))tone(N(l),sp*(T.arp?2.4:1.6),T.leadType,T.leadVol||.06,t,musBus);
+    if(T.kick[s%T.kick.length]){tone(120,.14,'sine',T.arp?.3:.45,t,musBus,40)}
+    if(T.snare[s%T.snare.length])noise(.12,.16,1800,.7,t,'bandpass',musBus);
+    if(T.hat===3){if(s%2===1)noise(.05,.03,6000,1,t,'highpass',musBus)}
+    else if(T.hat&&(T.hat===2||s%2===0))noise(.03,.05,7000,1,t,'highpass',musBus);
     musStep++;musNext+=sp}}
 
 // ---------- saves: many fighters, a new one never erases another ----------

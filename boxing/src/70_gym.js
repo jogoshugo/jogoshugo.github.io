@@ -77,7 +77,7 @@ function drawLying(c,x,y,L,torsoAng,armUp,o={}){const skin=L.skin,sd=shade(skin,
   c.fillStyle=L.shoes||'#222';rr(c,80,0,32,12,6);c.fill();
   c.fillStyle=L.trunks;rr(c,-18,-16,40,30,8);c.fill();
   // torso pivots at the hips
-  c.rotate(-torsoAng);
+  c.rotate(torsoAng);
   c.fillStyle=skin;rr(c,-110,-20,110,40,18);c.fill();c.fillStyle=L.trunks;c.fillRect(-12,-18,16,36);c.fillStyle=L.trim||'#fff';c.fillRect(-14,-18,5,36);
   // head
   c.save();c.translate(-128,-6);c.rotate(-Math.PI/2);drawHead(c,0,0,L,{eyes:o.eyes||'open',mouth:o.mouth||'grit',headX:0,headY:0},{sweat:o.sweat});c.restore();

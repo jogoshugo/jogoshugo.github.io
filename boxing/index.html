@@ -25,6 +25,7 @@ canvas{display:block}
 .panel{position:absolute;left:50%;top:calc(50% + 20px);transform:translate(-50%,-50%);background:rgba(22,18,32,.95);border:3px solid #f0a430;border-radius:14px;
   box-shadow:0 12px 50px rgba(0,0,0,.7);padding:14px 18px;max-width:min(880px,94%);max-height:calc(100% - 64px);overflow:auto;text-align:center;box-sizing:border-box}
 .panel.wide{width:min(860px,96%)}
+.panel.inplace{background:rgba(22,18,32,.8)}
 .panel.title{top:auto;bottom:4%;transform:translate(-50%,0);left:66%;max-width:560px;max-height:70%}
 .panel h2{margin:0 0 8px;color:#ffd56a;font:900 26px/1.1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 3px 0 #7a1016}
 .panel h3{margin:10px 0 4px;color:#ffb14a;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
@@ -185,27 +186,53 @@ function sfx(n,p=1){if(!AC||!soundOn)return;
   case'sad':tone(392,.25,'triangle',.12);tone(330,.25,'triangle',.12,.22);tone(262,.5,'triangle',.12,.44);break;
   }}
 
-// ---------- music: three short original loops ----------
+// ---------- music: one short original loop for each mood ----------
 let wantTrack=null,curTrack=null,musTimer=null,musStep=0,musNext=0;
 const N=s=>{const m={C:0,D:2,E:4,F:5,G:7,A:9,B:11};let n=m[s[0]],i=1;if(s[i]==='#'){n++;i++}else if(s[i]==='b'){n--;i++}return 440*Math.pow(2,(n-9+12*(parseInt(s.slice(i))-4))/12)};
+const _=null;
 const TRACKS={
+  // calm and sad: the opening story (soft piano arpeggios, no drums)
+  sad:{bpm:66,bass:['A2',_,_,_,_,_,_,_,'F2',_,_,_,_,_,_,_,'C2',_,_,_,_,_,_,_,'E2',_,_,_,_,_,_,_],chords:[['A3','C4','E4'],['F3','A3','C4'],['C3','E3','G3'],['E3','G#3','B3']],arp:1,pad:.03,bassVol:.22,bassType:'sine',
+    lead:['E5',_,_,'D5','C5',_,'B4',_,'A4',_,_,_,'C5',_,_,_,'G4',_,_,'E4','G4',_,'C5',_,'B4',_,_,_,'G#4',_,_,_,'A4',_,'C5',_,'E5',_,_,_,'F5',_,'E5',_,'D5',_,'C5',_,'E5',_,_,_,'G4',_,'C5',_,'B4',_,_,_,_,_,_,_],leadFrom:16,leadVol:.07,leadType:'sine',kick:[0],snare:[0],hat:0},
+  // happy, bouncy town street
   town:{bpm:96,bass:['C2','','C2','E2','F2','','F2','A2','G2','','G2','B2','C3','','G2','E2'],chords:[['E4','G4','C5'],['F4','A4','C5'],['G4','B4','D5'],['E4','G4','C5']],
     lead:['G5','','E5','','C5','','D5','E5','F5','','A5','','G5','','','','B5','','G5','','D5','','E5','F5','E5','','C5','','D5','','',''],kick:[1,0,0,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:1,leadType:'triangle'},
+  // warm and cosy at home
+  home:{bpm:78,bass:['F2',_,_,_,'C3',_,_,_,'D2',_,_,_,'A2',_,_,_,'Bb1',_,_,_,'F2',_,_,_,'C2',_,_,_,'G2',_,_,_],chords:[['A3','C4','F4'],['F3','A3','D4'],['F3','Bb3','D4'],['E3','G3','C4']],arp:1,pad:.035,bassVol:.22,bassType:'sine',
+    lead:['C5',_,'A4',_,'F4',_,'A4','C5','D5',_,_,_,'A4',_,_,_,'Bb4',_,'D5',_,'F5',_,'D5',_,'C5',_,_,'E5','G5',_,_,_],leadFrom:16,leadVol:.06,leadType:'triangle',kick:[0],snare:[0],hat:0},
+  // happy and calm in the park (gentle whistle tune, soft shaker)
+  park:{bpm:88,bass:['D2',_,'A2',_,'D2',_,'A2',_,'G2',_,'D3',_,'G2',_,'D3',_,'B1',_,'F#2',_,'B1',_,'F#2',_,'A1',_,'E2',_,'A1',_,'C#2',_],chords:[['D4','F#4','A4'],['G3','B3','D4'],['F#3','B3','D4'],['E3','A3','C#4']],arp:1,pad:.03,bassVol:.2,bassType:'sine',
+    lead:['F#5',_,'A5',_,'B5','A5','F#5',_,'G5',_,'B5',_,'D6',_,'B5',_,'B5',_,'A5','F#5','D5',_,'F#5',_,'E5',_,_,_,'C#5',_,_,_],leadFrom:16,leadVol:.05,leadType:'sine',kick:[1,0,0,0,0,0,0,0],snare:[0],hat:3},
+  // busy, cheerful supermarket
+  market:{bpm:112,bass:['G2','','D2','','G2','','D2','','C2','','G2','','C2','','E2','','D2','','A2','','D2','','F#2','','G2','','D2','','G2','A2','B2',''],chords:[['B3','D4','G4'],['C4','E4','G4'],['A3','D4','F#4'],['B3','D4','G4']],
+    lead:['D5','G5','','B5','','G5','A5','','C6','','A5','','G5','E5','','','F#5','','A5','','D6','C6','B5','A5','G5','','D5','','G5','',''],kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,0],hat:1,leadType:'square',leadVol:.035},
+  // dark and tense in the back alley
+  alley:{bpm:100,bass:['E1','E1',_,'E1',_,'E1','G1',_,'E1','E1',_,'E1',_,'D1','D#1',_],chords:[['E3','G3','B3'],['E3','G3','B3'],['C3','E3','G3'],['B2','D#3','F#3']],pad:.04,bassType:'sawtooth',bassVol:.22,
+    lead:[_,_,_,_,'B4',_,_,'C5','B4',_,_,_,_,_,_,_,_,_,_,_,'G4',_,'F#4',_,'D#4',_,_,_,_,_,_,_],leadVol:.035,leadType:'sawtooth',kick:[1,0,0,0,0,0,1,0],snare:[0,0,0,0,1,0,0,0],hat:2},
+  // big and proud at the arena
+  arena:{bpm:108,bass:['C2','C2','C3','C2','C2','C2','C3','C2','Ab1','Ab1','Ab2','Ab1','Bb1','Bb1','Bb2','Bb1'],chords:[['C4','Eb4','G4'],['Ab3','C4','Eb4'],['Eb4','G4','Bb4'],['Bb3','D4','F4']],
+    lead:['G4',_,_,'C5',_,_,'Eb5',_,'D5',_,'C5',_,'Bb4',_,'C5',_,'G5',_,_,'F5',_,'Eb5','D5',_,'Eb5',_,_,_,_,_,_,_],leadType:'sawtooth',leadVol:.045,kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:1},
   gym:{bpm:118,bass:['A1','A2','A1','A2','G1','G2','G1','G2','F1','F2','F1','F2','E1','E2','G1','G#1'],chords:[['A3','C4','E4'],['G3','B3','D4'],['F3','A3','C4'],['E3','G#3','B3']],
-    lead:['A4','','C5','','E5','','D5','C5','B4','','D5','','G5','','',''],kick:[1,0,0,1,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:2,leadType:'square'},
+    lead:['A4','','C5','','E5','','D5','C5','B4','','D5','','G5','','',''],kick:[1,0,0,1,1,0,0,0],snare:[0,0,1,0,0,0,1,1],hat:2,leadType:'square',stabs:1},
   fight:{bpm:132,bass:['D2','D2','','D2','F2','','D2','C2','D2','D2','','D2','A1','','C2','',],chords:[['D3','F3','A3'],['D3','F3','A3'],['Bb2','D3','F3'],['C3','E3','G3']],
-    lead:['','','','','A4','','','G4','F4','','E4','','D4','','',''],kick:[1,0,1,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:2,leadType:'sawtooth'}};
+    lead:['','','','','A4','','','G4','F4','','E4','','D4','','',''],kick:[1,0,1,0,1,0,1,0],snare:[0,0,1,0,0,0,1,0],hat:2,leadType:'sawtooth',leadVol:.04},
+  // the happy ending
+  champ:{bpm:100,bass:['C2',_,'C3',_,'G1',_,'G2',_,'A1',_,'A2',_,'F1',_,'F2',_],chords:[['E4','G4','C5'],['D4','G4','B4'],['C4','E4','A4'],['C4','F4','A4']],arp:1,pad:.04,
+    lead:['G5',_,'E5','G5','C6',_,_,_,'B5',_,'G5',_,'D5',_,_,_,'C5',_,'E5',_,'A5',_,'G5',_,'F5',_,'A5',_,'C6',_,_,_],leadFrom:16,leadVol:.06,leadType:'triangle',kick:[1,0,0,0,1,0,0,0],snare:[0,0,1,0,0,0,1,0],hat:1}};
 function startMusic(name,force){wantTrack=name;if(!AC)return;if(curTrack===name&&!force)return;curTrack=name;musStep=0;musNext=AC.currentTime+.08;
   if(!musTimer)musTimer=setInterval(musTick,50)}
 function stopMusic(){wantTrack=null;curTrack=null}
-function musTick(){if(!AC||!curTrack)return;const T=TRACKS[curTrack],sp=60/T.bpm/2;
+function musTick(){if(!AC||!curTrack)return;const T=TRACKS[curTrack],sp=60/T.bpm/2,ce=T.chordEvery||8;
   while(musNext<AC.currentTime+.2){const s=musStep,t=musNext-AC.currentTime;
-    const b=T.bass[s%T.bass.length];if(b){tone(N(b),sp*.9,'triangle',.3,t,musBus);tone(N(b)*2,sp*.5,'sawtooth',.04,t,musBus)}
-    if(s%8===0){const ch=T.chords[Math.floor(s/8)%T.chords.length];ch.forEach(n=>tone(N(n),sp*3.2,'triangle',.045,t,musBus));if(curTrack==='gym'&&s%16===8)ch.forEach(n=>tone(N(n)*2,sp*.4,'square',.02,t+sp*3,musBus))}
-    const l=T.lead[s%T.lead.length];if(l&&s>=32)tone(N(l),sp*1.6,T.leadType,curTrack==='fight'?.04:.06,t,musBus);
-    if(T.kick[s%8]){tone(120,.14,'sine',.45,t,musBus,40)}
-    if(T.snare[s%8])noise(.12,.16,1800,.7,t,'bandpass',musBus);
-    if(T.hat&&(T.hat===2||s%2===0))noise(.03,.05,7000,1,t,'highpass',musBus);
+    const b=T.bass[s%T.bass.length];if(b){tone(N(b),sp*(T.bassType==='sine'?3:.9),T.bassType==='sine'?'sine':'triangle',T.bassVol||.3,t,musBus);if(T.bassType!=='sine')tone(N(b)*2,sp*.5,'sawtooth',T.bassType==='sawtooth'?.05:.04,t,musBus)}
+    const ch=T.chords[Math.floor(s/ce)%T.chords.length];
+    if(s%ce===0){ch.forEach(n=>tone(N(n),sp*(T.arp?7:3.2),'triangle',T.pad||.045,t,musBus));if(T.stabs&&s%16===8)ch.forEach(n=>tone(N(n)*2,sp*.4,'square',.02,t+sp*3,musBus))}
+    if(T.arp){const seq=[0,1,2,1,0,2,1,2],n=ch[seq[s%8]];tone(N(n)*2,sp*2.2,'sine',.045,t,musBus);if(s%8===4)tone(N(ch[2])*4,sp*1.2,'sine',.012,t,musBus)}
+    const l=T.lead[s%T.lead.length];if(l&&s>=(T.leadFrom==null?32:T.leadFrom))tone(N(l),sp*(T.arp?2.4:1.6),T.leadType,T.leadVol||.06,t,musBus);
+    if(T.kick[s%T.kick.length]){tone(120,.14,'sine',T.arp?.3:.45,t,musBus,40)}
+    if(T.snare[s%T.snare.length])noise(.12,.16,1800,.7,t,'bandpass',musBus);
+    if(T.hat===3){if(s%2===1)noise(.05,.03,6000,1,t,'highpass',musBus)}
+    else if(T.hat&&(T.hat===2||s%2===0))noise(.03,.05,7000,1,t,'highpass',musBus);
     musStep++;musNext+=sp}}
 
 // ---------- saves: many fighters, a new one never erases another ----------
@@ -692,7 +719,7 @@ function setScene(s,...args){if(scene&&scene.leave)scene.leave();scene=s;closePa
 
 // panels: buttons carry data-a="action" and handlers are passed in a map
 let panelActs={};
-function panel(html,acts,cls=''){if(!cls&&html.includes('class="grid"'))cls='wide';view.innerHTML=`<div class="panel ${cls}">${html}</div>`;panelActs=acts||{};}
+function panel(html,acts,cls=''){if(!cls&&html.includes('class="grid"'))cls='wide';if(typeof TOWN!=='undefined'&&scene===TOWN&&TOWN.place)cls+=' inplace';view.innerHTML=`<div class="panel ${cls}">${html}</div>`;panelActs=acts||{};}
 function closePanel(){view.innerHTML='';panelActs={}}
 view.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled||t.classList.contains('off'))return;audioUnlock();
   const f=panelActs[t.dataset.a];if(f){sfx('click');f(t.dataset.v,t)}});
@@ -832,7 +859,7 @@ function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
 
 // ---------- the title screen: saved fighters ----------
 const TITLE={hud:false,t:0,
-  enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
+  enter(){this.t=0;loadDB();S=null;startMusic('sad');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
   leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
     const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>${tl('Overall','Geral')} ${overall(f.stats)} · ${rankText(f.rank)}<br>${tl('Day','Dia')} ${f.day} · ${f.wins} ${tl('wins','vitórias')} · ${tl('Family','Família')} ${familyPctOf(f)}%<br><span class="sub">${f.legend?tl('World Champion','Campeão do Mundo'):TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
@@ -897,7 +924,7 @@ const STORY_PANELS=[
      {who:'sal',text:"Heart I can't teach. Technique I can. Be here tomorrow at six. Don't be late."},
      {who:'sal',text:"What's your name, kid?"}]}];
 const STORY={hud:false,t:0,i:0,
-  enter(){this.i=0;this.t=0;startMusic('town');this.show();
+  enter(){this.i=0;this.t=0;startMusic('sad');this.show();
     view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
   show(){const P=STORY_PANELS[this.i];this.t=0;const next=()=>{this.i++;if(this.i>=STORY_PANELS.length)setScene(CREATE);else this.show()};
     if(P.talk)say(P.talk,next);else say([{who:'none',text:P.text}],next)},
@@ -944,20 +971,20 @@ const PLACES=[
   {id:'alley',name:'Alley',x:886,w:70,col:'#2a2228',alley:true}];
 function partSky(p){return[['#6ab0e8','#f8e0b0'],['#4a90d8','#c8e0f0'],['#2a2a5a','#f08a5a'],['#0a0c1c','#2a2a48']][p]}
 function placeOpen(id){if(S.part>=3)return id==='home';if(id==='alley')return S.part===2;return true}
-const TOWN={hud:true,t:0,hover:null,
-  enter(first){this.t=0;startMusic('town');closePanel();checkStoryEvents();this.reopen()},
-  reopen(){closePanel();updateHud();
+const TOWN={hud:true,t:0,hover:null,place:null,pt:0,
+  enter(first){this.t=0;this.place=null;startMusic('town');closePanel();checkStoryEvents();this.reopen()},
+  reopen(){closePanel();updateHud();if(this.place){this.place=null;startMusic('town')}
     const btns=PLACES.map(p=>`<button class="b small ${placeOpen(p.id)?'':'dark'}" data-a="go" data-v="${p.id}" ${placeOpen(p.id)?'':'disabled'}>${p.name}</button>`).join('');
     view.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:6px;text-align:center">${btns}</div>`;
     panelActs={go:id=>this.go(id)};
     if(S.part>=3&&!dlg.open)toast(tl('🌙 It\'s night. Go home to sleep.','🌙 É noite. Vai para casa dormir.'))},
   go(id){if(!placeOpen(id))return;sfx('click');
     if(id==='home')setScene(HOME);else if(id==='gym')setScene(GYM);else if(id==='market')openMarket();else if(id==='park')openPark();else if(id==='arena')openArena();else if(id==='alley')openAlley()},
-  pointerMove(x,y){this.hover=null;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
-  pointerDown(x,y){if(dlg.open||view.querySelector('.panel'))return;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.go(p.id)},
+  pointerMove(x,y){this.hover=null;if(this.place){cv.style.cursor='default';return}for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
+  pointerDown(x,y){if(this.place||dlg.open||view.querySelector('.panel'))return;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.go(p.id)},
   leave(){cv.style.cursor='default'},
-  update(dt){this.t+=dt},
-  draw(c){drawTown(c,this.t,S.part,this.hover)}};
+  update(dt){this.t+=dt;this.pt+=dt},
+  draw(c){if(this.place)drawPlace(c,this.place,this.pt,S.part);else drawTown(c,this.t,S.part,this.hover)}};
 
 function drawTown(c,t,part,hover){const sk=partSky(part);sky(c,sk[0],sk[1],430);
   if(part<3){c.fillStyle=part===2?'#ffb060':'#fff4c0';c.beginPath();c.arc(part===0?140:part===1?480:820,part===2?300:90,34,0,7);c.fill()}
@@ -1015,7 +1042,7 @@ function checkStoryEvents(){if(dlg.open)return;
 
 // ---------- HOME ----------
 const HOME={hud:true,t:0,
-  enter(){this.t=0;startMusic('town');this.reopen()},
+  enter(){this.t=0;startMusic('home');this.reopen()},
   reopen(){updateHud();const F=S.family,eat=S.groceries>0&&S.food<100,ft=!F.timeToday&&S.part<3;
     const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · ${tl('Family','Família')} +${g.pct}%`}</div>`}).join('');
     const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?tl('Only when you are a couple','Só quando estiverem a namorar'):own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
@@ -1050,7 +1077,7 @@ function buyGoal(id){const g=FAMILY_GOALS.find(x=>x.id===id);if(S.family.bought.
     {who:'none',text:`🏠 ${tl('Family helped','Família ajudada')}: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 
 // ---------- MARKET: shop and a part-time job ----------
-function openMarket(){const pay=workPay();
+function openMarket(){enterPlace('market');const pay=workPay();
   const items=SHOP.map(it=>{const own=it.gear&&(S.gear[it.gear]||0)>=it.lvl,lock=it.need&&!S.gear.gloves,cant=S.money<it.cost||own||lock||(it.id==='shake'&&S.shakesToday>=2);
     return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · ${tl('you have','tens')} ${S.groceries}`:''}</div>`}).join('');
   panel(`<h2>${tl('Market','Mercado')}</h2><p class="sub">${tl('Nico works here. You have','O Nico trabalha aqui. Tens')} <b>$${S.money}</b>.</p>
@@ -1072,7 +1099,7 @@ function workShift(){useEnergy(20);earn(workPay());S.workShifts++;S.rel.nico=Mat
 
 // ---------- PARK: friends and love ----------
 const DATES=[{id:'walk',name:'Walk in the park',cost:0,rel:5},{id:'ice',name:'Ice cream',cost:6,rel:8},{id:'movie',name:'Go to the movies',cost:15,rel:12},{id:'dinner',name:'Dinner out',cost:25,rel:16}];
-function openPark(){const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
+function openPark(){enterPlace('park');const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
   panel(`<h2>${tl('The Park','O Parque')}</h2><p class="sub">${tl('A quiet place with trees, a pond and a basketball court.','Um sítio calmo com árvores, um lago e um campo de basquete.')}</p>
     <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 ${tl('Hang out with Nico','Estar com o Nico')}</button>
     <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 ${tl('Morning run (Stamina +, −15 energy)','Corrida (Resistência +, −15 energia)')}</button>
@@ -1103,7 +1130,7 @@ function friendEvents(){if(S.rel.nico>=30&&!S.flags.nico30){S.flags.nico30=true;
   if(S.rel.nico>=100&&!S.flags.nico100){S.flags.nico100=true;saveGame();say([{who:'nico',text:"Brothers forever, {name}. Whatever you need, I'm there."},{who:'none',text:'🧢 Nico is your best friend for life!'}])}}
 
 // ---------- ALLEY: street fights for cash ----------
-function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
+function openAlley(){enterPlace('alley');const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
   panel(`<h2>${tl('The Back Alley','O Beco')}</h2><p class="sub">${tl('Street fights for cash. No rules, no referee... well, almost.','Lutas de rua a dinheiro. Sem regras, sem árbitro... bem, quase.')}</p>
     <p>${tl('Tonight','Esta noite')}: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>${tl('Prize','Prémio')}: <b>$${prize}</b> · ${tl('Needs 30 energy','Precisa de 30 de energia')}</p>
     ${S.toursWon.length?`<p class="sub">${tl("Coach Sal won't like it if he hears you still fight in the streets...",'O treinador Sal não vai gostar se souber que ainda lutas na rua...')}</p>`:''}
@@ -1112,7 +1139,7 @@ function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.street
 
 // ---------- ARENA: tournaments and exhibitions ----------
 function nextTour(){return TOURS.find(t=>!S.toursWon.includes(t.id))}
-function openArena(){const nt=nextTour(),cur=S.tour,ov=overall();
+function openArena(){enterPlace('arena');const nt=nextTour(),cur=S.tour,ov=overall();
   const cards=TOURS.map(t=>{const won=S.toursWon.includes(t.id),isNext=nt&&nt.id===t.id;
     return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>${tl('Needs overall','Precisa de geral')} ${t.req} · ${tl('Rank after','Ranking depois')}: #${t.rank}<br>${tl('Prizes','Prémios')} $${t.prize.join(' / $')}</div>`}).join('');
   let main='';
@@ -1146,7 +1173,7 @@ const LEGEND_BUYS=[
   {id:'wedding',name:'A wedding party',cost:1500,couple:true,say:'Everyone dances until sunrise.'}];
 function legendBuy(id){const g=LEGEND_BUYS.find(x=>x.id===id);if(S.flags['lb_'+id]||S.money<g.cost)return;S.money-=g.cost;S.flags['lb_'+id]=true;sfx('fanfare');saveGame();
   say([{who:id==='shop'?'nico':id==='club'?'sal':id==='wedding'?S.partner:'mom',text:g.say}],()=>HOME.reopen())}
-function ending(){S.ended=true;S.legend=true;saveGame();startMusic('town');sfx('fanfare');
+function ending(){S.ended=true;S.legend=true;saveGame();startMusic('champ');sfx('fanfare');
   say([{who:'none',text:'One year ago you were fighting in an alley for a few coins.'},
     {who:'mom',text:'Look at us now. A real home. The kids in a good school. And my son, the champion of the world.'},
     {who:'bia',text:"You kept your promise, {name}!"},{who:'tito',text:"When I grow up I'm going to be just like you!"},
@@ -1155,6 +1182,91 @@ function ending(){S.ended=true;S.legend=true;saveGame();startMusic('town');sfx('
     {who:'nico',text:"Best friend of the World Champion! I'm putting that on my business cards."},
     {who:'none',text:'🏆 THE END... of the beginning! You are the #1 fighter in the world and your family is safe and happy.'},
     {who:'none',text:'👑 Champion mode unlocked: defend your belt at the Arena and enjoy new things at home. You can also create a new fighter from the menu: this champion stays saved.'}],()=>TOWN.reopen())}
+
+// ===================== PLACES: a background (and music) for each place in town =====================
+const PLACE_MUSIC={market:'market',park:'park',alley:'alley',arena:'arena'};
+function enterPlace(id){if(TOWN.place!==id)TOWN.pt=0;TOWN.place=id;startMusic(PLACE_MUSIC[id]||'town')}
+function heroLook(){const L=S.look;return{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#d1262e',pants:'#2a2a3a',beard:L.beard}}
+function partTint(c,part){if(part===2){c.fillStyle='rgba(255,120,40,.12)';c.fillRect(0,0,W,H)}else if(part>=3){c.fillStyle='rgba(5,8,30,.45)';c.fillRect(0,0,W,H)}}
+function drawPlace(c,id,t,part){
+  if(id==='market')drawMarketBg(c,t,part);else if(id==='park')drawParkBg(c,t,part);else if(id==='alley')drawAlleyPlace(c,t);else if(id==='arena')drawArenaPlace(c,t)}
+
+// ---- the supermarket where Nico works ----
+function drawMarketBg(c,t,part){
+  c.fillStyle='#f2ead8';c.fillRect(0,0,W,400);
+  // ceiling lights
+  c.fillStyle='#d8d0bc';c.fillRect(0,0,W,26);for(let i=0;i<5;i++){c.fillStyle='#fffbe8';rr(c,60+i*190,22,120,10,5);c.fill()}
+  // sign
+  c.fillStyle='#d1262e';rr(c,330,44,300,54,12);c.fill();c.fillStyle='#fff';rr(c,338,50,284,42,9);c.fill();
+  textC(c,tl('SUPERMARKET','SUPERMERCADO'),480,72,30,'#d1262e','900','center',false);
+  // shelves with products
+  const prod=['#d1262e','#2a8ad0','#f0a430','#3fa65a','#e05aa0','#8a5ad0','#f4e04a','#ff7a3a'];
+  for(let s=0;s<3;s++){const x=40+s*300,w=260;
+    c.fillStyle='#8a5a3a';c.fillRect(x,120,w,280);c.fillStyle='#6a4028';c.fillRect(x+w-6,120,6,280);
+    for(let r=0;r<4;r++){const y=130+r*68;c.fillStyle='#c8c0b0';c.fillRect(x+6,y+54,w-12,8);
+      for(let i=0;i<9;i++){const k=(s*31+r*7+i*5)%prod.length,h=26+((i*13+r*5+s)%4)*6,bw=22;c.fillStyle=prod[k];
+        if((i+r+s)%3===0){c.beginPath();c.arc(x+18+i*27,y+54-12,12,0,7);c.fill()}else{rr(c,x+8+i*27,y+54-h,bw,h,4);c.fill();c.fillStyle='rgba(255,255,255,.55)';c.fillRect(x+12+i*27,y+54-h+8,bw-8,5)}}}}
+  // tiled floor
+  for(let y=400;y<H;y+=28)for(let x=0;x<W;x+=56){c.fillStyle=((x/56+(y-400)/28)%2)?'#e8e0d0':'#c8bca8';c.fillRect(x,y,56,28)}
+  // fruit stand
+  c.fillStyle='#6a4a2a';c.fillRect(70,410,220,60);c.fillStyle='#8a6a40';c.fillRect(64,400,232,14);
+  [['#d1262e',0],['#f0a430',1],['#3fa65a',2],['#f4e04a',3]].forEach(([col,j])=>{c.fillStyle=col;for(let i=0;i<5;i++){c.beginPath();c.arc(88+j*54+(i%3)*12,396-Math.floor(i/3)*10,8,0,7);c.fill()}});
+  // checkout with Nico
+  drawPerson(c,740,380,1,-1,PEOPLE.nico.look,{t,mouth:'smile',wave:Math.sin(t*1.3)>.6});
+  c.fillStyle='#3a3a48';c.fillRect(640,380,240,90);c.fillStyle='#5a5a6a';c.fillRect(632,372,256,14);c.fillStyle='#222';rr(c,820,336,50,36,6);c.fill();c.fillStyle='#8fe36a';c.fillRect(828,344,34,14);
+  // a shopping cart
+  c.strokeStyle='#9aa0a8';c.lineWidth=4;c.strokeRect(470,450,80,40);c.beginPath();c.moveTo(550,450);c.lineTo(566,432);c.stroke();c.fillStyle='#333';c.beginPath();c.arc(482,500,7,0,7);c.arc(540,500,7,0,7);c.fill();
+  drawPerson(c,380,500,1,1,heroLook(),{t});
+  partTint(c,part===3?2:0)}
+
+// ---- the park: trees, pond, ducks, bench, basketball hoop ----
+function drawParkBg(c,t,part){const sk=partSky(part);sky(c,sk[0],sk[1],360);
+  if(part<3){c.fillStyle=part===2?'#ffb060':'#fff4c0';c.beginPath();c.arc(part===2?820:760,part===2?250:80,36,0,7);c.fill()}
+  // clouds
+  if(part<2){c.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<3;i++){const x=((i*330+t*8)%(W+200))-100,y=60+i*30;c.beginPath();c.arc(x,y,22,0,7);c.arc(x+26,y-10,28,0,7);c.arc(x+56,y,22,0,7);c.fill()}}
+  // hills and grass
+  c.fillStyle='#5aa84a';c.beginPath();c.ellipse(220,380,360,90,0,Math.PI,0);c.ellipse(760,390,380,100,0,Math.PI,0);c.fill();
+  c.fillStyle='#6ab85a';c.fillRect(0,360,W,H-360);
+  // path
+  c.fillStyle='#d8c49a';c.beginPath();c.moveTo(0,470);c.quadraticCurveTo(480,420,W,470);c.lineTo(W,510);c.quadraticCurveTo(480,460,0,510);c.fill();
+  // trees
+  [[60,1.1],[180,.9],[560,1],[880,1.15]].forEach(([x,s],i)=>{c.fillStyle='#6a4626';c.fillRect(x-8*s,250,16*s,130);
+    c.fillStyle=['#3a8a3a','#4aa04a','#2f7a3a','#3f943f'][i];const sw=Math.sin(t*.8+i)*3;c.beginPath();c.arc(x+sw,230,52*s,0,7);c.arc(x-34*s+sw,262,36*s,0,7);c.arc(x+36*s+sw,260,38*s,0,7);c.fill()});
+  // pond with ducks
+  c.fillStyle='#4a9ad8';c.beginPath();c.ellipse(370,405,120,26,0,0,7);c.fill();c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=2;
+  for(let i=0;i<3;i++){c.beginPath();c.ellipse(370,405,40+i*28+(t*10%28),6+i*5,0,0,Math.PI);c.stroke()}
+  for(let i=0;i<2;i++){const x=320+i*80+Math.sin(t*.6+i*2)*24,y=400+i*6;c.fillStyle='#f4f1ea';c.beginPath();c.ellipse(x,y,12,7,0,0,7);c.fill();c.beginPath();c.arc(x+9,y-8,6,0,7);c.fill();c.fillStyle='#f0a430';c.fillRect(x+14,y-9,6,3)}
+  // basketball hoop
+  c.fillStyle='#777';c.fillRect(722,250,8,150);c.fillStyle='#f4f1ea';c.fillRect(696,240,60,40);c.strokeStyle='#d1262e';c.lineWidth=3;c.strokeRect(712,256,28,20);c.strokeStyle='#ff7a3a';c.beginPath();c.ellipse(726,284,14,4,0,0,7);c.stroke();
+  // bench
+  c.fillStyle='#8a5a2a';c.fillRect(500,420,140,10);c.fillRect(500,396,140,8);c.fillStyle='#333';c.fillRect(508,430,6,22);c.fillRect(626,430,6,22);
+  // people
+  if(S.flags.meet){if(S.partner){drawPerson(c,560,440,.95,-1,PEOPLE[S.partner].look,{t,mouth:'smile',wave:Math.sin(t*1.1)>.7})}
+    else{drawPerson(c,530,440,.9,1,PEOPLE.lena.look,{t,mouth:'smile'});drawPerson(c,600,440,.9,-1,PEOPLE.leo.look,{t,mouth:'smile',ph:1})}}
+  if(part<3)drawPerson(c,790,470,1,-1,Object.assign({},PEOPLE.nico.look,{apron:null}),{t,mouth:'smile',ph:2});
+  drawPerson(c,170,500,1,1,heroLook(),{t});
+  partTint(c,part)}
+
+// ---- the back alley: tonight's street opponent is waiting ----
+function drawAlleyPlace(c,t){drawAlley(c,t);
+  const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];
+  for(let i=0;i<4;i++)drawPerson(c,[90,150,810,870][i],470,.8,i<2?1:-1,{skin:SKINS[(i+2)%SKINS.length],hairStyle:i,hairCol:'#222',shirt:['#444','#553','#335','#533'][i],pants:'#222'},{t,ph:i,mouth:'grit'});
+  drawBoxer(c,650,480,.95,-1,OPP[o].look,POSES.guard,{t});
+  drawPerson(c,300,490,1,1,heroLook(),{t,mouth:'set'})}
+
+// ---- the arena: crowd, spotlights and the ring ----
+function drawArenaPlace(c,t){const nt=nextTour(),tier=nt?nt.arena:4;
+  const tops=[['#1a1a24','#3a2a30'],['#101830','#2a3050'],['#200a14','#4a1a2a'],['#0a0a20','#1a2a50'],['#140c00','#3a2a10']][tier];sky(c,tops[0],tops[1]);
+  for(let r=0;r<4;r++)for(let i=0;i<22;i++){const x=i*46+(r%2)*23-10,y=250+r*40+Math.sin(t*3+i*1.7+r)*2;c.fillStyle=['#5a4a6a','#4a5a7a','#7a4a4a','#3a4a3a','#6a6a4a'][(i*3+r)%5];c.beginPath();c.arc(x,y,13,0,7);c.fill();c.fillRect(x-15,y+9,30,36)}
+  for(let i=0;i<4;i++){const x=120+i*240;const g=c.createLinearGradient(x,0,480,400);g.addColorStop(0,'rgba(255,250,220,.16)');g.addColorStop(1,'rgba(255,250,220,0)');c.fillStyle=g;c.beginPath();c.moveTo(x-15,0);c.lineTo(x+15,0);c.lineTo(640,420);c.lineTo(320,420);c.fill()}
+  // banners
+  c.fillStyle='#d1262e';rr(c,300,40,360,70,10);c.fill();c.fillStyle='#ffd56a';c.fillRect(300,40,360,6);c.fillRect(300,104,360,6);
+  textC(c,(nt?nt.name:tl('Title defense','Defesa do título')).toUpperCase(),480,76,26,'#fff');
+  [[90,'#2a5fd0'],[870,'#f0a430']].forEach(([x,col])=>{c.fillStyle=col;c.fillRect(x-40,40,80,150);c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.moveTo(x-40,190);c.lineTo(x,170);c.lineTo(x+40,190);c.fill();textC(c,'★',x,100,40,'#fff','900','center',false)});
+  drawRing(c,t,tier);
+  // the announcer with a microphone
+  drawPerson(c,480,430,1,1,PEOPLE.ann.look,{t,mouth:Math.sin(t*6)>0?'pant':'smile'});c.fillStyle='#222';c.fillRect(500,380,4,18);c.beginPath();c.arc(502,378,6,0,7);c.fill();
+  drawPerson(c,190,520,1.05,1,heroLook(),{t})}
 
 // ===================== THE GYM: machines, mini-games and lessons =====================
 const TRAIN_COST=12,LESSON_COST=15;
@@ -1235,7 +1347,7 @@ function drawLying(c,x,y,L,torsoAng,armUp,o={}){const skin=L.skin,sd=shade(skin,
   c.fillStyle=L.shoes||'#222';rr(c,80,0,32,12,6);c.fill();
   c.fillStyle=L.trunks;rr(c,-18,-16,40,30,8);c.fill();
   // torso pivots at the hips
-  c.rotate(-torsoAng);
+  c.rotate(torsoAng);
   c.fillStyle=skin;rr(c,-110,-20,110,40,18);c.fill();c.fillStyle=L.trunks;c.fillRect(-12,-18,16,36);c.fillStyle=L.trim||'#fff';c.fillRect(-14,-18,5,36);
   // head
   c.save();c.translate(-128,-6);c.rotate(-Math.PI/2);drawHead(c,0,0,L,{eyes:o.eyes||'open',mouth:o.mouth||'grit',headX:0,headY:0},{sweat:o.sweat});c.restore();

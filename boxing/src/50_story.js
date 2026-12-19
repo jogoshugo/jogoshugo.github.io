@@ -72,7 +72,7 @@ function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
 
 // ---------- the title screen: saved fighters ----------
 const TITLE={hud:false,t:0,
-  enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
+  enter(){this.t=0;loadDB();S=null;startMusic('sad');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
   leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
     const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>${tl('Overall','Geral')} ${overall(f.stats)} · ${rankText(f.rank)}<br>${tl('Day','Dia')} ${f.day} · ${f.wins} ${tl('wins','vitórias')} · ${tl('Family','Família')} ${familyPctOf(f)}%<br><span class="sub">${f.legend?tl('World Champion','Campeão do Mundo'):TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
@@ -137,7 +137,7 @@ const STORY_PANELS=[
      {who:'sal',text:"Heart I can't teach. Technique I can. Be here tomorrow at six. Don't be late."},
      {who:'sal',text:"What's your name, kid?"}]}];
 const STORY={hud:false,t:0,i:0,
-  enter(){this.i=0;this.t=0;startMusic('town');this.show();
+  enter(){this.i=0;this.t=0;startMusic('sad');this.show();
     view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
   show(){const P=STORY_PANELS[this.i];this.t=0;const next=()=>{this.i++;if(this.i>=STORY_PANELS.length)setScene(CREATE);else this.show()};
     if(P.talk)say(P.talk,next);else say([{who:'none',text:P.text}],next)},

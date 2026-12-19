@@ -4,7 +4,7 @@ function setScene(s,...args){if(scene&&scene.leave)scene.leave();scene=s;closePa
 
 // panels: buttons carry data-a="action" and handlers are passed in a map
 let panelActs={};
-function panel(html,acts,cls=''){if(!cls&&html.includes('class="grid"'))cls='wide';view.innerHTML=`<div class="panel ${cls}">${html}</div>`;panelActs=acts||{};}
+function panel(html,acts,cls=''){if(!cls&&html.includes('class="grid"'))cls='wide';if(typeof TOWN!=='undefined'&&scene===TOWN&&TOWN.place)cls+=' inplace';view.innerHTML=`<div class="panel ${cls}">${html}</div>`;panelActs=acts||{};}
 function closePanel(){view.innerHTML='';panelActs={}}
 view.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled||t.classList.contains('off'))return;audioUnlock();
   const f=panelActs[t.dataset.a];if(f){sfx('click');f(t.dataset.v,t)}});
