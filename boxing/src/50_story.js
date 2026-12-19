@@ -27,6 +27,10 @@ function drawHome(c,t,S_,night){const b=S_?S_.family.bought:[];
   else{c.fillStyle='#9a8a6a';rr(c,300,370,200,30,6);c.fill();c.fillStyle='#c8b898';rr(c,306,360,50,16,6);c.fill()}
   if(b.includes('sewing')){c.fillStyle='#2a2a2a';rr(c,600,262,70,38,6);c.fill();c.fillStyle='#d1262e';c.fillRect(612,256,50,8)}
   if(b.includes('books')){const cols=['#d1262e','#2a8ad0'];cols.forEach((cl,i)=>{c.fillStyle=cl;rr(c,290+i*44,250,36,46,8);c.fill()})}
+  // the trophy shelf: one cup for each tournament won, and the belt once you are world champion
+  if(S_&&S_.toursWon&&S_.toursWon.length){c.fillStyle='#5a3a24';c.fillRect(300,200,230,10);const cols={city:'#c8c8c8',regional:'#d89a5a',national:'#ffd56a',continental:'#8fe3ff'};
+    let i=0;for(const id of S_.toursWon){if(id==='world')continue;drawCup(c,320+i*40,200,.55,cols[id]||'#ffd56a');i++}
+    if(S_.toursWon.includes('world')){c.save();c.translate(490,168);drawBeltBand(c,0,0,64);c.restore()}}
   if(b.includes('bikes')){c.strokeStyle='#d1262e';c.lineWidth=5;c.beginPath();c.arc(40,380,22,0,7);c.arc(110,380,22,0,7);c.stroke();c.beginPath();c.moveTo(40,380);c.lineTo(75,350);c.lineTo(110,380);c.stroke()}
   // lamp
   c.fillStyle='#3a2a1a';c.fillRect(480,0,3,60);c.fillStyle=night?'#ffe8a0':'#d8c080';c.beginPath();c.moveTo(462,60);c.lineTo(500,60);c.lineTo(490,44);c.lineTo(472,44);c.fill();
@@ -50,11 +54,11 @@ function drawGymBg(c,t){// old brick gym with machines along the wall
   c.fillStyle='rgba(255,255,255,.06)';c.fillRect(0,380,W,6);
   // banner
   c.fillStyle='#d1262e';c.fillRect(300,30,360,64);c.fillStyle='#f0a430';c.fillRect(300,30,360,6);c.fillRect(300,88,360,6);
-  textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DE BOXE DO SAL'),480,62,34,'#fff');
+  textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DO SAL'),480,62,34,'#fff');
   // posters
-  c.fillStyle='#e8d8b0';c.fillRect(70,90,90,120);c.fillStyle='#2a2a2a';c.font='900 14px Impact';c.textAlign='center';c.fillText('FIGHT',115,110);c.fillText('NIGHT',115,128);
+  c.fillStyle='#e8d8b0';c.fillRect(70,90,90,120);c.fillStyle='#2a2a2a';c.font='900 14px Impact';c.textAlign='center';c.fillText(tl('FIGHT','NOITE DE'),115,110);c.fillText(tl('NIGHT','LUTA'),115,128);
   c.fillStyle='#c0392b';c.beginPath();c.arc(115,170,24,0,7);c.fill();
-  c.fillStyle='#e8d8b0';c.fillRect(800,100,100,110);c.fillStyle='#2a2a2a';c.fillText('NEVER',850,125);c.fillText('GIVE UP',850,145);
+  c.fillStyle='#e8d8b0';c.fillRect(800,100,100,110);c.fillStyle='#2a2a2a';c.fillText(tl('NEVER','NUNCA'),850,125);c.fillText(tl('GIVE UP','DESISTAS'),850,145);
   // windows with light
   for(let i=0;i<2;i++){c.fillStyle='#9fc8e0';c.fillRect(190+i*540,110,80,90);c.strokeStyle='#3a2a20';c.lineWidth=6;c.strokeRect(190+i*540,110,80,90)}
   const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(255,230,180,.1)');g.addColorStop(1,'rgba(0,0,0,.25)');c.fillStyle=g;c.fillRect(0,0,W,H)}
@@ -84,7 +88,7 @@ const TITLE={hud:false,t:0,
     },
   delMenu(){panel(`<h2>${tl('Delete a fighter','Apagar um lutador')}</h2><p class="sub">${tl("This can't be undone.",'Isto não se pode desfazer.')}</p><div class="grid">${DB.chars.map(f=>`<button class="b dark small" data-a="d" data-v="${f.id}">🗑 ${esc(f.name)}</button>`).join('')}</div><button class="b" data-a="back">${tl('Back','Voltar')}</button>`,
     {back:()=>this.reopen(),d:id=>{const f=DB.chars.find(c=>c.id===id);panel(`<h2>${tl('Delete','Apagar')} ${esc(f.name)}?</h2><p>${tl(`All of ${esc(f.name)}'s progress will be gone forever.`,`Todo o progresso de ${esc(f.name)} desaparece para sempre.`)}</p><button class="b red" data-a="yes">${tl('Yes, delete','Sim, apagar')}</button><button class="b" data-a="no">${tl('No','Não')}</button>`,
-      {yes:()=>{DB.chars=DB.chars.filter(c=>c.id!==id);saveDB();this.reopen()},no:()=>this.reopen()})}})},
+      {yes:()=>{loadDB();DB.chars=DB.chars.filter(c=>c.id!==id);saveDB();this.reopen()},no:()=>this.reopen()})}})},
   update(dt){this.t+=dt},
   draw(c){const t=this.t;sky(c,'#120e1e','#3a1a2a');
     // spotlights
@@ -94,18 +98,20 @@ const TITLE={hud:false,t:0,
     const L=defaultLook();L.build=.6;drawBoxer(c,250,440,1.05,1,L,POSES.win,{});
     textC(c,tl('ROAD TO THE BELT','A ESTRADA DO CINTURÃO'),480,64,LANG==='pt'?54:64,'#ffd56a');}};
 function familyPctOf(f){const s=S;S=f;const p=familyPct();S=s;return p}
-function migrate(f){const d=newChar();for(const k in d)if(f[k]===undefined)f[k]=d[k];for(const k in d.rel)if(f.rel[k]===undefined)f.rel[k]=d.rel[k]}
+function migrate(f){const d=newChar();for(const k in d)if(f[k]==null&&d[k]!=null)f[k]=d[k];
+  for(const g of['rel','family','stats','look'])if(f[g]&&typeof f[g]==='object'){for(const k in d[g])if(f[g][k]==null)f[g][k]=d[g][k]}else f[g]=d[g];
+  if(!Array.isArray(f.family.bought))f.family.bought=[];if(!Array.isArray(f.moves))f.moves=d.moves;if(!Array.isArray(f.toursWon))f.toursWon=[]}
 
 function helpPanel(back){panel(LANG==='pt'?`<h2>Como jogar</h2>
   <p>📅 Cada dia tem <b>manhã, tarde e noite</b>. Cada sítio que visitas gasta tempo e energia. Dorme em casa para começar um novo dia.</p>
   <p>🏋️ No <b>ginásio</b>, treina nas máquinas para aumentar a Força, Velocidade, Resistência e Defesa. O treinador Sal ensina golpes novos quando estiveres pronto.</p>
-  <p>🥊 <b>Lutas:</b> J jab · K direto · L gancho · I uppercut · U corpo · O soco cometa · Espaço/S defender · A/↓ esquivar. Ou usa os botões. Atenção ao <b>!</b> por cima do adversário: defende ou esquiva!</p>
+  <p>🥊 <b>Lutas:</b> J jab · K direto · L gancho · I uppercut · U corpo · O soco cometa · Espaço/S defender · A/↓ esquivar. Ou usa os botões. Atenção ao <b>!</b> por cima do adversário: um <b style="color:#ffd56a">!</b> amarelo é um soco leve (podes defender ou bater primeiro); um <b style="color:#ff6a55">!</b> vermelho é um soco forte: defende ou esquiva! Carregar nos botões sem parar não resulta: ficas cansado e o adversário protege-se e contra-ataca.</p>
   <p>⬇️ Se caíres, <b>clica/toca/carrega no Espaço depressa</b> para te levantares antes do 10. A família, os amigos e o amor dão-te mais Coração.</p>
   <p>🏆 Ganha os cinco torneios para seres Campeão do Mundo e ajuda a tua família a 100% para acabar a história.</p>
   <button class="b" data-a="ok">OK</button>`:`<h2>How to play</h2>
   <p>📅 Every day has a <b>morning, afternoon and evening</b>. Each place you visit uses up time and energy. Sleep at home to start a new day.</p>
   <p>🏋️ At the <b>gym</b>, train on the machines to grow your Power, Speed, Stamina and Defense. Coach Sal teaches new punches when you are ready.</p>
-  <p>🥊 <b>Fights:</b> J jab · K cross · L hook · I uppercut · U body · O comet punch · Space/S block · A/↓ dodge. Or use the buttons. Watch for the <b>!</b> above your opponent: block or dodge!</p>
+  <p>🥊 <b>Fights:</b> J jab · K cross · L hook · I uppercut · U body · O comet punch · Space/S block · A/↓ dodge. Or use the buttons. Watch for the <b>!</b> above your opponent: a yellow <b style="color:#ffd56a">!</b> is a light punch (block it or hit first); a red <b style="color:#ff6a55">!</b> is a big punch: block or dodge it! Mashing the buttons doesn't work: you get tired, and your opponent covers up and hits back.</p>
   <p>⬇️ If you get knocked down, <b>click/tap/press Space fast</b> to get up before 10. Family, friends and love give you more Heart.</p>
   <p>🏆 Win the five tournaments to become World Champion, and help your family 100% to finish the story.</p>
   <button class="b" data-a="ok">OK</button>`,{ok:back})}
@@ -122,7 +128,7 @@ function drawRing(c,t,tier=0,title){const cols=[['#2a5fd0','#d1262e'],['#1f6a4a'
 const STORY_PANELS=[
   {draw:(c,t)=>{drawHome(c,t,null,true);const P=PEOPLE;drawPerson(c,640,440,1,-1,P.mom.look,{t,mouth:'set'});drawPerson(c,350,410,1,1,P.bia.look,{t,eyes:'shut'});drawPerson(c,430,410,1,1,P.tito.look,{t,eyes:'shut',ph:1})},
    text:'At the edge of the big city lived a family with very little money.'},
-  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,620,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,tl('BILLS','CONTAS'),700,200,48,'#ff6a55')},
+  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,470,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,tl('BILLS','CONTAS'),700,200,48,'#ff6a55')},
    text:'Mom worked two jobs, day and night, but the bills kept piling up on the table.'},
   {draw:(c,t)=>{drawAlley(c,t);const L=Object.assign(defaultLook(),{});const ph=Math.sin(t*3);
     drawBoxer(c,380,450,.95,1,Object.assign({},L,{gloves:L.skin,trunks:'#4a4a5a',trim:'#4a4a5a'}),ph>0?POSES.jab:POSES.guard,{});
@@ -138,7 +144,7 @@ const STORY_PANELS=[
      {who:'sal',text:"What's your name, kid?"}]}];
 const STORY={hud:false,t:0,i:0,
   enter(){this.i=0;this.t=0;startMusic('sad');this.show();
-    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
+    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;dlg.done=null;$('dialog').classList.remove('open');uiEl.classList.remove('talking');setScene(CREATE)}},
   show(){const P=STORY_PANELS[this.i];this.t=0;const next=()=>{this.i++;if(this.i>=STORY_PANELS.length)setScene(CREATE);else this.show()};
     if(P.talk)say(P.talk,next);else say([{who:'none',text:P.text}],next)},
   update(dt){this.t+=dt},

@@ -35,7 +35,7 @@ const POSES={
   hit:mkPose({lean:-.26,headX:-10,headY:-2,f:{x:40,y:-6},r:{x:26,y:-10},eyes:'shut',mouth:'ouch'}),
   hitBody:mkPose({lean:.28,crouch:20,f:{x:30,y:6},r:{x:22,y:8},eyes:'shut',mouth:'ouch'}),
   tired:mkPose({lean:.12,crouch:10,f:{x:40,y:4},r:{x:28,y:-4},mouth:'pant'}),
-  win:mkPose({f:{x:10,y:-120},r:{x:-6,y:-112},lean:-.06,mouth:'smile',fElb:-1,rElb:-1}),
+  win:mkPose({f:{x:66,y:-108},r:{x:-34,y:-108},lean:-.06,mouth:'smile',fElb:-1,rElb:-1}),
   stand:mkPose({f:{x:8,y:70},r:{x:-4,y:70},mouth:'smile'}),
   wave:mkPose({f:{x:30,y:-100},r:{x:-4,y:70},mouth:'smile',fElb:-1})};
 function blendPose(a,b,t){const o={};for(const k in a){const va=a[k],vb=b[k];
@@ -84,6 +84,7 @@ function drawBoxer(c,x,y,s,face,look,pose,o={}){
   c.save();c.translate(hipX,hipY);c.rotate(lean*.45);
   c.fillStyle=tr;rr(c,-ww-5,-12,ww*2+11,30,7);c.fill();
   c.fillStyle=look.trim||'#fff';c.fillRect(-ww-5,-14,ww*2+11,7);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(-1,4,2,14);
+  if(o.belt)drawBeltBand(c,0,-8,ww*2+15);
   c.restore();
   // neck: always joins the head to the shoulders
   c.strokeStyle=skinD;c.lineCap='round';c.lineWidth=17+b*4;c.beginPath();c.moveTo(neckX,neckY+8);c.lineTo(headX-2,headY+12);c.stroke();
@@ -144,6 +145,17 @@ function drawHead(c,x,y,look,p,o={}){const skin=look.skin,skinD=shade(skin,-.22)
 
 // ---------- other people (standing, side or front) ----------
 // look: {skin,hairStyle,hairCol,shirt,pants,kid,old,beard,glasses,dress,cap,apron}
+// the world title belt: a gold band with a big plate in the middle
+function drawBeltBand(c,cx,cy,w){c.fillStyle='#b8860b';rr(c,cx-w/2,cy-7,w,14,4);c.fill();c.fillStyle='#f0c030';rr(c,cx-w/2,cy-6,w,9,3);c.fill();
+  c.fillStyle='#ffd56a';c.beginPath();c.ellipse(cx,cy,15,12,0,0,7);c.fill();c.strokeStyle='#b8860b';c.lineWidth=2;c.stroke();c.fillStyle='#d1262e';c.beginPath();c.arc(cx,cy,4.5,0,7);c.fill()}
+// a trophy cup
+function drawCup(c,x,y,s,col='#ffd56a'){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#6a4a2a';c.fillRect(-14,-10,28,10);c.fillStyle=col;c.fillRect(-4,-24,8,14);
+  c.beginPath();c.moveTo(-16,-50);c.lineTo(16,-50);c.quadraticCurveTo(16,-24,0,-24);c.quadraticCurveTo(-16,-24,-16,-50);c.fill();
+  c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(-17,-42,6,Math.PI*.5,Math.PI*1.5);c.stroke();c.beginPath();c.arc(17,-42,6,-Math.PI*.5,Math.PI*.5);c.stroke();
+  c.fillStyle='rgba(255,255,255,.45)';c.fillRect(-10,-47,4,16);c.restore()}
+function isChamp(){return!!(S&&S.toursWon&&S.toursWon.includes('world'))}
+function confetti(c,t){const cols=['#ffd56a','#d1262e','#2a8ad0','#3fa65a','#e05aa0','#fff'];for(let i=0;i<70;i++){const x=(i*137+Math.sin(t+i)*30)%W,y=((i*53)+t*(60+i%5*14))%H;
+  c.fillStyle=cols[i%cols.length];c.save();c.translate(x,y);c.rotate(t*3+i);c.fillRect(-4,-2,8,4);c.restore()}}
 function drawPerson(c,x,y,s,face,look,o={}){c.save();c.translate(x,y);c.scale(face*s,s);
   const kid=look.kid?0.68:1,skin=look.skin,t=o.t||0,bob=Math.sin(t*2+(o.ph||0))*1.5;
   c.scale(kid,kid);
@@ -165,6 +177,7 @@ function drawPerson(c,x,y,s,face,look,o={}){c.save();c.translate(x,y);c.scale(fa
   else{rr(c,-bw,-142+bob,bw*2,70,10);c.fill()}
   if(look.apron){c.fillStyle=look.apron;rr(c,-14,-118+bob,30,60,4);c.fill()}
   if(look.belly){c.fillStyle=look.shirt;c.beginPath();c.ellipse(8,-100+bob,22,26,0,0,7);c.fill()}
+  if(o.belt)drawBeltBand(c,0,-76+bob,bw*2+6);
   // arms
   c.strokeStyle=look.shirt||'#c65';c.lineWidth=11;c.lineCap='round';
   const wave=o.wave?Math.sin(t*9)*.5:0;

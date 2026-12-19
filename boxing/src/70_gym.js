@@ -4,7 +4,7 @@ function trainGain(stat,perf){const st=S.stats[stat];let g=perf*3.0*(1-st/112);
   if(S.food<20)g*=.6;if(stat==='speed'&&S.gear.shoes)g*=1.1;if(S.legend)g*=.5;g=Math.max(.1,g);S.stats[stat]=Math.min(100,st+g);
   S.look.build=clamp((S.stats.power+S.stats.stamina-10)/120,0,1);return g}
 function todayChallenge(){if(!S.challenge||S.challenge.day!==S.day){const m=pick(MACHINES);const st=S.stats;
-  const tg={bench:Math.round(10+st.power/7),situps:Math.round(9+st.stamina/9),bag:Math.round(14+st.power/8),speedbag:Math.round(24+st.speed/4),rope:Math.round(12+st.defense/7),run:Math.round(7+st.stamina/12)}[m.id];
+  const tg={bench:Math.round(8+st.power/8),situps:Math.round(9+st.stamina/9),bag:Math.round(14+st.power/8),speedbag:Math.round(24+st.speed/4),rope:Math.round(12+st.defense/7),run:Math.round(7+st.stamina/12)}[m.id];
   S.challenge={day:S.day,m:m.id,target:tg,done:false}}return S.challenge}
 const SCORE_UNIT={bench:'reps',situps:'sit-ups',bag:'points',speedbag:'hits',rope:'jumps',run:'seconds in the zone'};
 
@@ -18,7 +18,7 @@ const GYM={hud:true,t:0,sessions:0,
     panel(`<h2>${tl("Sal's Gym",'Ginásio do Sal')}</h2><p class="sub">${tl(`Each machine costs ${TRAIN_COST} energy.`,`Cada máquina gasta ${TRAIN_COST} de energia.`)} ${this.sessions?tl('Leaving the gym will use up this part of the day.','Sair do ginásio gasta esta parte do dia.'):''}</p>
       <p>📣 <b>${tl("Sal's challenge today:",'Desafio do Sal para hoje:')}</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?tl('✅ done!','✅ feito!'):tl('→ reward $10 and extra training','→ prémio $10 e treino extra')}</p>
       <div class="grid">${mc}</div>${ls?`<h3>${tl('Lessons with Coach Sal','Aulas com o treinador Sal')} (${LESSON_COST} ${tl('energy','energia')})</h3><div class="grid">${ls}</div>`:`<p class="sub">${tl('You have learned every move Sal knows!','Já aprendeste todos os golpes que o Sal sabe!')}</p>`}
-      <button class="b dark" data-a="out">⬅ ${tl('Leave the gym','Sair do ginásio')}</button>`,
+      <div class="foot"><button class="b dark" data-a="out">⬅ ${tl('Leave the gym','Sair do ginásio')}</button></div>`,
     {m:id=>{if(S.energy<TRAIN_COST)return;startMini(id)},lesson:id=>startLesson(id),out:()=>{if(this.sessions){spendTime(1)}setScene(TOWN)}},'wide');},
   update(dt){this.t+=dt},
   draw(c){drawGymBg(c,this.t);drawGymProps(c,this.t);drawPerson(c,860,490,1,-1,PEOPLE.sal.look,{t:this.t})}};
@@ -41,7 +41,7 @@ const MINI={hud:false,
   update(dt){if(!MG.ready||MG.done)return;if(MG.count>0){const b=Math.ceil(MG.count);MG.count-=dt;if(Math.ceil(MG.count)!==b&&MG.count>0)sfx('count');if(MG.count<=0){sfx('bell');MG.msg=''}return}
     MG.t+=dt;if(MG.time<99){MG.time-=dt;if(MG.time<=0){MG.time=0;finishMini();return}}
     MINIS[MG.id].update(dt);for(const f of MG.fx)f.t+=dt;MG.fx=MG.fx.filter(f=>f.t<1)},
-  draw(c){drawGymBg(c,0);c.fillStyle='rgba(10,8,16,.35)';c.fillRect(0,0,W,H);c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);MINIS[MG.id].draw(c);
+  draw(c){drawGymBg(c,0);c.fillStyle='rgba(10,8,16,.35)';c.fillRect(0,0,W,H);c.fillStyle='#16121e';c.fillRect(0,0,W,96);MINIS[MG.id].draw(c);
     // HUD
     const m=MACHINES.find(x=>x.id===MG.id);textC(c,m.name.toUpperCase(),480,36,30,'#ffd56a');
     textC(c,`${MG.score} ${MG.id==='run'?tl('s in zone','s na zona'):SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
@@ -102,10 +102,10 @@ function drawLying(c,x,y,L,torsoAng,armUp,o={}){const skin=L.skin,sd=shade(skin,
 const MINIS={
   // ---- BENCH PRESS: click fast to push the bar ----
   bench:{init:()=>({h:.2,low:0}),
-    update(dt){MG.h-=dt*(.28+MG.score*.014);if(MG.h<=0){MG.h=0;MG.low+=dt;if(MG.low>1.6){MG.low=0;MG.h=.35;mgPop('Sal helps you!',480,180,'#ff8a7a');sfx('miss')}}else MG.low=0;
+    update(dt){MG.h-=dt*(.22+MG.score*.01);if(MG.h<=0){MG.h=0;MG.low+=dt;if(MG.low>1.6){MG.low=0;MG.h=.35;mgPop('Sal helps you!',480,180,'#ff8a7a');sfx('miss')}}else MG.low=0;
       if(MG.h>=1){MG.score++;MG.h=.12;sfx('clank');mgPop('+1',600,170)}},
-    tap(){if(MG.t-(MG.lastTap||-1)<.07)return;MG.lastTap=MG.t;MG.h=Math.min(1.02,MG.h+.1*(1+S.stats.power/250))},key(k){if(k===' '||k==='Enter')this.tap()},
-    perf:()=>MG.score/12,
+    tap(){if(MG.t-(MG.lastTap||-1)<.07)return;MG.lastTap=MG.t;MG.h=Math.min(1.02,MG.h+.14*(1+S.stats.power/250))},key(k){if(k===' '||k==='Enter')this.tap()},
+    perf:()=>MG.score/11,
     draw(c){const L=S.look;c.fillStyle='#333';c.fillRect(300,380,300,18);c.fillRect(320,398,12,70);c.fillRect(570,398,12,70);
       c.fillStyle='#888';c.fillRect(326,190,8,200);c.fillRect(566,190,8,200);c.fillStyle='#555';c.fillRect(318,282,24,8);c.fillRect(558,282,24,8);
       const hand=drawLying(c,560,372,L,0,MG.h,{sweat:MG.t>10,mouth:MG.h<.15?'ouch':'grit'});
@@ -196,7 +196,7 @@ const MINIS={
 
 // ---------- LESSONS: copy Sal's combo on the pads ----------
 const LESSON_SCENE={hud:false,
-  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:MOVES[m].name.toUpperCase(),s:MOVES[m].key})))},
+  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:moveLabel(m),s:MOVES[m].key})))},
   update(dt){const L=LS;if(!L||L.done)return;L.t+=dt;L.pt=Math.max(0,L.pt-dt);
     if(L.phase==='show'){L.st+=dt;if(L.st>.55){L.st=0;L.si++;if(L.si<L.combo.length){sfx('whoosh')}else{L.phase='input';L.inT=0;L.pos=0}}}
     else if(L.phase==='input'){L.inT+=dt;if(L.inT>1.6)lessonFail('Too slow!')}
@@ -213,17 +213,19 @@ const LESSON_SCENE={hud:false,
     const show=L.phase==='show'&&L.si<L.combo.length?L.combo[L.si]:null,py=show==='body'?400:show==='upper'?340:show==='dodge'?250:300,px=show?548:566;
     c.strokeStyle='#3a4a6a';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(605,330);c.lineTo(px+12,py+6);c.stroke();
     c.fillStyle=show?'#ffd56a':'#f0a430';c.beginPath();c.ellipse(px,py,18,24,0,0,7);c.fill();if(show){c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}
-    c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);
+    c.fillStyle='#16121e';c.fillRect(0,0,W,96);
     textC(c,LESSONS.find(x=>x.id===L.id).name.toUpperCase(),480,36,30,'#ffd56a');textP(c,tl(`Combo ${Math.min(L.ok+1,3)} of 3 · mistakes ${L.fails}/2`,`Combinação ${Math.min(L.ok+1,3)} de 3 · erros ${L.fails}/2`),480,66,16,'#c8bda8','center');
     // the combo strip
     const n=L.combo.length,x0=480-(n-1)*45;for(let i=0;i<n;i++){const m=L.combo[i],x=x0+i*90,lit=L.phase==='show'?i<=L.si:i<L.pos;
       c.fillStyle=lit?(L.phase==='show'?'#f0a430':'#4fbf6a'):'rgba(255,255,255,.12)';rr(c,x-40,100,80,54,10);c.fill();
-      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?tl('DUCK','BAIXAR'):MOVES[m].name.toUpperCase(),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
+      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?tl('DUCK','BAIXAR'):moveLabel(m),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
       else textC(c,'?',x,127,26,'#fff')}
     if(L.phase==='input'){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(380,170,200,8);c.fillStyle='#ffd56a';c.fillRect(380,170,200*(1-L.inT/1.6),8);textP(c,tl('Your turn! Repeat the combo','A tua vez! Repete a combinação'),480,196,20,'#8fe36a','center','900')}
     else if(L.phase==='show')textP(c,tl('Watch Sal\'s pads...','Vê as manoplas do Sal...'),480,196,20,'#ffd56a','center','900');
     if(L.msg)textC(c,T(L.msg),480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
 let LS=null;
+// short names that fit on the round buttons and in the combo strip
+function moveLabel(m){return{jab:'JAB',cross:tl('CROSS','DIRETO'),hook:tl('HOOK','GANCHO'),upper:'UPPER',body:tl('BODY','CORPO'),special:tl('COMET','COMETA')}[m]||m.toUpperCase()}
 function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
 function startLesson(id){closePanel();const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
   say([{who:'sal',text:L.teach},{who:'sal',text:"Watch my pads, then copy the combo. Three clean combos and it's yours. Two mistakes and we try another day."}],()=>{setScene(LESSON_SCENE);lessonNext(true)})}

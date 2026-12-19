@@ -32,7 +32,7 @@ function drawMarketBg(c,t,part){
   c.fillStyle='#3a3a48';c.fillRect(640,380,240,90);c.fillStyle='#5a5a6a';c.fillRect(632,372,256,14);c.fillStyle='#222';rr(c,820,336,50,36,6);c.fill();c.fillStyle='#8fe36a';c.fillRect(828,344,34,14);
   // a shopping cart
   c.strokeStyle='#9aa0a8';c.lineWidth=4;c.strokeRect(470,450,80,40);c.beginPath();c.moveTo(550,450);c.lineTo(566,432);c.stroke();c.fillStyle='#333';c.beginPath();c.arc(482,500,7,0,7);c.arc(540,500,7,0,7);c.fill();
-  drawPerson(c,380,500,1,1,heroLook(),{t});
+  drawPerson(c,380,500,1,1,heroLook(),{belt:isChamp(),t});
   partTint(c,part===3?2:0)}
 
 // ---- the park: trees, pond, ducks, bench, basketball hoop ----
@@ -60,7 +60,7 @@ function drawParkBg(c,t,part){const sk=partSky(part);sky(c,sk[0],sk[1],360);
   if(S.flags.meet){if(S.partner){drawPerson(c,560,440,.95,-1,PEOPLE[S.partner].look,{t,mouth:'smile',wave:Math.sin(t*1.1)>.7})}
     else{drawPerson(c,530,440,.9,1,PEOPLE.lena.look,{t,mouth:'smile'});drawPerson(c,600,440,.9,-1,PEOPLE.leo.look,{t,mouth:'smile',ph:1})}}
   if(part<3)drawPerson(c,790,470,1,-1,Object.assign({},PEOPLE.nico.look,{apron:null}),{t,mouth:'smile',ph:2});
-  drawPerson(c,170,500,1,1,heroLook(),{t});
+  drawPerson(c,170,500,1,1,heroLook(),{belt:isChamp(),t});
   partTint(c,part)}
 
 // ---- the back alley: tonight's street opponent is waiting ----
@@ -68,10 +68,10 @@ function drawAlleyPlace(c,t){drawAlley(c,t);
   const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];
   for(let i=0;i<4;i++)drawPerson(c,[90,150,810,870][i],470,.8,i<2?1:-1,{skin:SKINS[(i+2)%SKINS.length],hairStyle:i,hairCol:'#222',shirt:['#444','#553','#335','#533'][i],pants:'#222'},{t,ph:i,mouth:'grit'});
   drawBoxer(c,650,480,.95,-1,OPP[o].look,POSES.guard,{t});
-  drawPerson(c,300,490,1,1,heroLook(),{t,mouth:'set'})}
+  drawPerson(c,300,490,1,1,heroLook(),{belt:isChamp(),t,mouth:'set'})}
 
 // ---- the arena: crowd, spotlights and the ring ----
-function drawArenaPlace(c,t){const nt=nextTour(),tier=nt?nt.arena:4;
+function drawArenaPlace(c,t){const cer=TOWN.ceremony&&TOURS.find(x=>x.id===TOWN.ceremony),nt=cer||nextTour(),tier=nt?nt.arena:4;
   const tops=[['#1a1a24','#3a2a30'],['#101830','#2a3050'],['#200a14','#4a1a2a'],['#0a0a20','#1a2a50'],['#140c00','#3a2a10']][tier];sky(c,tops[0],tops[1]);
   for(let r=0;r<4;r++)for(let i=0;i<22;i++){const x=i*46+(r%2)*23-10,y=250+r*40+Math.sin(t*3+i*1.7+r)*2;c.fillStyle=['#5a4a6a','#4a5a7a','#7a4a4a','#3a4a3a','#6a6a4a'][(i*3+r)%5];c.beginPath();c.arc(x,y,13,0,7);c.fill();c.fillRect(x-15,y+9,30,36)}
   for(let i=0;i<4;i++){const x=120+i*240;const g=c.createLinearGradient(x,0,480,400);g.addColorStop(0,'rgba(255,250,220,.16)');g.addColorStop(1,'rgba(255,250,220,0)');c.fillStyle=g;c.beginPath();c.moveTo(x-15,0);c.lineTo(x+15,0);c.lineTo(640,420);c.lineTo(320,420);c.fill()}
@@ -81,5 +81,9 @@ function drawArenaPlace(c,t){const nt=nextTour(),tier=nt?nt.arena:4;
   [[90,'#2a5fd0'],[870,'#f0a430']].forEach(([x,col])=>{c.fillStyle=col;c.fillRect(x-40,40,80,150);c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.moveTo(x-40,190);c.lineTo(x,170);c.lineTo(x+40,190);c.fill();textC(c,'★',x,100,40,'#fff','900','center',false)});
   drawRing(c,t,tier);
   // the announcer with a microphone
+  if(cer){// the trophy ceremony: the champion in the middle of the ring
+    drawPerson(c,620,430,1,-1,PEOPLE.ann.look,{t,mouth:'smile'});drawPerson(c,300,440,1,1,PEOPLE.sal.look,{t,mouth:'smile',wave:true});
+    drawBoxer(c,450,440,1.05,1,S.look,POSES.win,{belt:cer.id==='world'});if(cer.id!=='world')drawCup(c,540,440,1.3);
+    confetti(c,t);return}
   drawPerson(c,480,430,1,1,PEOPLE.ann.look,{t,mouth:Math.sin(t*6)>0?'pant':'smile'});c.fillStyle='#222';c.fillRect(500,380,4,18);c.beginPath();c.arc(502,378,6,0,7);c.fill();
-  drawPerson(c,190,520,1.05,1,heroLook(),{t})}
+  drawPerson(c,190,520,1.05,1,heroLook(),{belt:isChamp(),t})}

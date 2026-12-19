@@ -15,7 +15,11 @@ function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const vw=innerWidth
   stage.style.width=sw+'px';stage.style.height=sh+'px';
   cv.width=Math.round(sw*dpr);cv.height=Math.round(sh*dpr);cv.style.width=sw+'px';cv.style.height=sh+'px';
   // the HTML layer keeps text readable on small phones: it is scaled less than the picture
-  uiK=clamp(scale,0.72,1.25);uiEl.style.width=sw/uiK+'px';uiEl.style.height=sh/uiK+'px';uiEl.style.transform=`scale(${uiK})`;uiEl.style.transformOrigin='0 0';
+  if(vh>vw){// portrait: the picture is a strip across the middle, so menus, buttons and dialogs use the whole screen
+    uiK=clamp(vw/520,0.6,1.25);stage.style.overflow='visible';const r=stage.getBoundingClientRect();
+    uiEl.style.left=-r.left+'px';uiEl.style.top=-r.top+'px';uiEl.style.width=vw/uiK+'px';uiEl.style.height=vh/uiK+'px'}
+  else{uiK=clamp(scale,0.8,1.25);stage.style.overflow='hidden';uiEl.style.left='0';uiEl.style.top='0';uiEl.style.width=sw/uiK+'px';uiEl.style.height=sh/uiK+'px'}
+  uiEl.style.transform=`scale(${uiK})`;uiEl.style.transformOrigin='0 0';
   $('rotate').classList.toggle('open',TOUCH&&vh>vw*1.05&&!rotateDismissed)}
 let rotateDismissed=false;$('rotate').onclick=()=>{rotateDismissed=true;resize()};
 addEventListener('resize',resize);
@@ -29,6 +33,8 @@ addEventListener('pointermove',e=>{const p=toLogical(e);IN.x=p.x;IN.y=p.y;scene&
 addEventListener('pointerup',e=>{IN.down=false;scene&&scene.pointerUp&&scene.pointerUp()});
 addEventListener('pointercancel',()=>{IN.down=false});
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  // holding a key down must not count as pressing it again and again
+  if(e.repeat){if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();return}
   if(!IN.keys.has(k))IN.pressed.add(k);IN.keys.add(k);audioUnlock();
   if(k==='m'){toggleMusic();return}if(k==='n'){toggleSound();return}
   if(dlg.open&&(k===' '||k==='Enter')){e.preventDefault();dlgAdvance();return}
@@ -135,10 +141,14 @@ function musTick(){if(!AC||!curTrack)return;const T=TRACKS[curTrack],sp=60/T.bpm
 // ---------- saves: many fighters, a new one never erases another ----------
 const SAVE_KEY='beltSaves';
 let DB={chars:[],cur:null};
-function loadDB(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(d&&Array.isArray(d.chars))DB=d}catch(e){}}
+// reads the saves fresh from storage; broken entries are skipped and old ones get any missing fields
+function readDB(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(d&&Array.isArray(d.chars)){
+  d.chars=d.chars.filter(f=>f&&typeof f==='object'&&f.id&&typeof f.name==='string'&&f.stats&&typeof f.stats==='object');d.chars.forEach(f=>{try{migrate(f)}catch(e){}});return d}}catch(e){}return null}
+function loadDB(){const d=readDB();if(d)DB=d}
 function saveDB(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(DB))}catch(e){}}
 let S=null; // the fighter being played
-function saveGame(){if(!S)return;S.saved=Date.now();const i=DB.chars.findIndex(c=>c.id===S.id);if(i<0)DB.chars.push(S);else DB.chars[i]=S;DB.cur=S.id;saveDB()}
+// fighters saved by another open tab are kept: only this fighter's entry is replaced
+function saveGame(){if(!S)return;S.saved=Date.now();const d=readDB();if(d)DB.chars=d.chars;const i=DB.chars.findIndex(c=>c.id===S.id);if(i<0)DB.chars.push(S);else DB.chars[i]=S;DB.cur=S.id;saveDB()}
 
 // ---------- toast ----------
 function toast(msg){msg=T(msg);const d=document.createElement('div');d.innerHTML=msg;$('toast').appendChild(d);setTimeout(()=>d.remove(),2700)}

@@ -23,10 +23,10 @@ const PEOPLE={
 const MOVES={
   jab:{name:'Jab',key:'J',dmg:5,wind:.10,rec:.18,sta:7,pose:'jab',wpose:'windJab'},
   cross:{name:'Cross',key:'K',dmg:9,wind:.17,rec:.26,sta:10,pose:'cross',wpose:'windCross',heavy:true},
-  hook:{name:'Hook',key:'L',dmg:13,wind:.22,rec:.3,sta:13,pose:'hook',wpose:'windHook',guardBreak:.45,heavy:true},
-  upper:{name:'Uppercut',key:'I',dmg:16,wind:.26,rec:.34,sta:15,pose:'upper',wpose:'windUpper',heavy:true},
+  hook:{name:'Hook',key:'L',dmg:13,wind:.22,rec:.3,sta:13,pose:'hook',wpose:'windHook',guardBreak:.45,heavy:true,big:true},
+  upper:{name:'Uppercut',key:'I',dmg:16,wind:.26,rec:.34,sta:15,pose:'upper',wpose:'windUpper',heavy:true,big:true},
   body:{name:'Body',key:'U',dmg:8,wind:.18,rec:.26,sta:10,pose:'body',wpose:'windBody',staDmg:18,low:true},
-  special:{name:'Comet',key:'O',dmg:30,wind:.38,rec:.42,sta:0,pose:'special',wpose:'windSpecial',guardBreak:.8,heavy:true}};
+  special:{name:'Comet',key:'O',dmg:30,wind:.38,rec:.42,sta:0,pose:'special',wpose:'windSpecial',guardBreak:.8,heavy:true,big:true}};
 // lessons with Coach Sal: repeat his combo on the pads to learn a move
 const LESSONS=[
   {id:'hook',name:'The Hook',teach:'A short swinging punch around the guard. Blocks only stop half of it.',req:{power:12},combo:['jab','cross','hook'],len:3},

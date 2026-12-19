@@ -101,6 +101,8 @@ const PT={
 "Best friend of the World Champion! I'm putting that on my business cards.":'Melhor amigo do Campeão do Mundo! Vou pôr isto nos meus cartões de visita.',
 '🏆 THE END... of the beginning! You are the #1 fighter in the world and your family is safe and happy.':'🏆 FIM... do princípio! És o lutador nº 1 do mundo e a tua família está segura e feliz.',
 '👑 Champion mode unlocked: defend your belt at the Arena and enjoy new things at home. You can also create a new fighter from the menu: this champion stays saved.':'👑 Modo campeão desbloqueado: defende o cinturão na Arena e aproveita coisas novas em casa. Também podes criar um novo lutador no menu: este campeão fica guardado.',
+'A red "!" is a big punch. You can\'t beat it to the punch: block or duck!':'Um "!" vermelho é um soco forte. Não o consegues travar a bater primeiro: defende ou baixa-te!',"Don't just mash the buttons. Wait for him to miss, then hit back!":'Não carregues nos botões sem parar. Espera que ele falhe e depois responde!',
+'TOO TIRED! Breathe...':'CANSADO! Respira...','HE PUNCHES THROUGH!':'ELE NÃO PARA!','COVERS UP!':'PROTEGE-SE!',
 'Watch for the "!" — block or duck!':'Atenção ao "!": defende ou baixa-te!','Body shots slow him down. Then go upstairs!':'Os golpes ao corpo deixam-no lento. Depois ataca a cabeça!',
 "Don't punch when you're tired. Breathe!":'Não dês socos quando estás cansado. Respira!',"Hit him while he winds up: that's when he's open!":'Bate-lhe quando ele prepara o golpe: é quando está aberto!','Jab, jab, then the big one. Mix it up!':'Jab, jab, e depois o grande. Varia!',
 // ---- data: people, moves, gym, places, shop, family ----
@@ -167,6 +169,10 @@ function applyLang(){
   for(const k in SCORE_UNIT){if(!SCORE_UNIT._en)Object.defineProperty(SCORE_UNIT,'_en',{value:Object.assign({},SCORE_UNIT),enumerable:false});SCORE_UNIT[k]=T(SCORE_UNIT._en[k])}
   for(const k in OPP)trObj(OPP[k],['nick']);TOURS.forEach(t=>trObj(t,['name']));trArr(ARENAS);trArr(DAY_PARTS);trArr(HAIR_STYLES);
   FAMILY_GOALS.forEach(g=>trObj(g,['name','say']));SHOP.forEach(s=>trObj(s,['name','desc']));DATES.forEach(d=>trObj(d,['name']));LEGEND_BUYS.forEach(g=>trObj(g,['name','say']));PLACES.forEach(p=>trObj(p,['name']));
+  {const a=document.getElementById('arcadeLink');if(a)a.textContent=tl('‹ All games','‹ Todos os jogos')}
+  {const r=document.getElementById('rotT');if(r){r.textContent=tl('Turn your phone sideways','Vira o telemóvel de lado');document.getElementById('rotS').textContent=tl('(or tap to play anyway)','(ou toca para jogar assim mesmo)')}}
   document.documentElement.lang=LANG}
-function setLang(l){LANG=l;SET.lang=l;saveSettings();applyLang();updateSoundBtns();updateHud();if(scene&&scene.reopen&&!dlg.open)scene.reopen()}
+function setLang(l){LANG=l;SET.lang=l;saveSettings();applyLang();updateSoundBtns();updateHud();if(scene&&scene.reopen&&!dlg.open){if(scene===TOWN&&TOWN.place)reopenPlace();else scene.reopen()}}
+// Portuguese articles: "a Taça" is feminine, the others are masculine. ptA(t,'no') gives 'na'/'no', etc.
+function ptA(t,w){return t&&t.id==='city'?{no:'na',ao:'à',do:'da',o:'a'}[w]:w}
 function roundName(i){return[tl('Quarter-final','Quartos de final'),tl('Semi-final','Meia-final'),tl('FINAL','FINAL')][i]}
