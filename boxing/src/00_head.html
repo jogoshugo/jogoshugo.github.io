@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16131f">
+<title>Road to the Belt</title>
+<meta name="claude:search" content="A boxing career game with a story: the eldest son of a poor family learns to box with an old coach, trains on gym machines with mini-games, learns punches, fights in tournaments up to the world title, and helps his family, friends and sweetheart in a light life simulation.">
+<link rel="icon" href="../icons/favicon-32.png">
+<style>
+html,body{margin:0;height:100%;background:#0d0b12;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#f4ead8}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+#stage{position:fixed;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui>*{pointer-events:auto}
+.b{font:800 15px/1.1 "Trebuchet MS","Segoe UI",sans-serif;letter-spacing:.06em;color:#1d0f08;background:linear-gradient(#ffd56a,#f0a430);
+  border:0;border-radius:8px;padding:11px 18px;margin:5px;cursor:pointer;box-shadow:0 0 0 2px #2a1408,0 4px 0 #8a4f12,0 6px 14px rgba(0,0,0,.45)}
+.b:active{transform:translateY(2px);box-shadow:0 0 0 2px #2a1408,0 2px 0 #8a4f12}
+.b.red{background:linear-gradient(#ff6a55,#d1262e);color:#fff;box-shadow:0 0 0 2px #2a0808,0 4px 0 #7a1016,0 6px 14px rgba(0,0,0,.45)}
+.b.dark{background:linear-gradient(#3b3550,#272238);color:#ffd56a;box-shadow:0 0 0 2px #0c0a12,0 4px 0 #120f1c,0 6px 14px rgba(0,0,0,.45)}
+.b.small{padding:7px 11px;font-size:13px;margin:3px}
+.b[disabled]{filter:grayscale(1) brightness(.6);cursor:default}
+.panel{position:absolute;left:50%;top:calc(50% + 20px);transform:translate(-50%,-50%);background:rgba(22,18,32,.95);border:3px solid #f0a430;border-radius:14px;
+  box-shadow:0 12px 50px rgba(0,0,0,.7);padding:14px 18px;max-width:min(880px,94%);max-height:calc(100% - 64px);overflow:auto;text-align:center;box-sizing:border-box}
+.panel.wide{width:min(860px,96%)}
+.panel.title{top:auto;bottom:4%;transform:translate(-50%,0);left:66%;max-width:560px;max-height:70%}
+.panel h2{margin:0 0 8px;color:#ffd56a;font:900 26px/1.1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 3px 0 #7a1016}
+.panel h3{margin:10px 0 4px;color:#ffb14a;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+.panel p{margin:6px 0;line-height:1.4;font-size:15px}
+.panel .sub{color:#c8bda8;font-size:13px}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}
+.card{background:rgba(255,255,255,.06);border:2px solid #4a4160;border-radius:10px;padding:8px 10px;width:190px;text-align:left;font-size:13px;line-height:1.35;cursor:pointer;color:#f4ead8;font-family:inherit}
+.card:hover{border-color:#ffd56a}
+.card.off{opacity:.45;cursor:default}
+.card.off:hover{border-color:#4a4160}
+.card.done{border-color:#4fbf6a}
+.card b{display:block;font-size:15px;color:#ffd56a;margin-bottom:2px}
+.card .c{color:#9fe39a;font-weight:700}
+.card .r{color:#ff8a7a}
+.pill{display:inline-block;background:#2f2942;border-radius:20px;padding:3px 10px;margin:2px;font-size:13px}
+.bar{display:inline-block;width:80px;height:10px;background:#2a2438;border-radius:6px;overflow:hidden;vertical-align:middle;box-shadow:inset 0 0 0 1px #000}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#f0a430,#ffd56a)}
+.bar.g i{background:linear-gradient(90deg,#3fa65a,#8fe36a)}.bar.r i{background:linear-gradient(90deg,#c22,#ff6a55)}.bar.p i{background:linear-gradient(90deg,#c04aa0,#ff8ad8)}.bar.b i{background:linear-gradient(90deg,#2a6fd0,#6ad0ff)}
+#hud{position:absolute;left:0;right:0;top:0;padding-right:150px!important;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;background:linear-gradient(rgba(10,8,16,.85),rgba(10,8,16,0));font-size:13px;pointer-events:auto}
+#hud[hidden]{display:none}
+#hud .nm{font:900 17px Impact,"Arial Black",sans-serif;color:#ffd56a;letter-spacing:.05em;margin-right:4px}
+#hud .sp{flex:1}
+#dialog{position:absolute;left:3%;right:3%;bottom:3%;display:none;background:rgba(18,14,26,.96);border:3px solid #f0a430;border-radius:14px;padding:10px 14px 10px 124px;min-height:104px;box-sizing:border-box;cursor:pointer}
+#dialog.open{display:block}
+#dialog canvas{position:absolute;left:10px;bottom:10px;width:104px;height:104px;border-radius:10px;background:#2b2440}
+#dlgName{font:900 18px Impact,"Arial Black",sans-serif;color:#ffd56a;letter-spacing:.05em}
+#dlgText{font-size:17px;line-height:1.4;margin-top:4px;min-height:48px}
+#dlgChoices{margin-top:4px}
+#dlgNext{position:absolute;right:12px;bottom:8px;color:#ffd56a;font-size:13px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+#toast{position:absolute;left:50%;top:13%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#toast div{background:rgba(18,14,26,.92);border:2px solid #ffd56a;border-radius:20px;padding:6px 16px;font-weight:700;font-size:15px;animation:toast 2.6s forwards;white-space:nowrap}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}10%,80%{opacity:1;transform:none}100%{opacity:0}}
+#pad{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:8px;pointer-events:none}
+#pad.open{display:flex}
+#pad .grp{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto;max-width:220px}
+#pad .grp.r{flex-direction:row-reverse;flex-wrap:wrap-reverse}
+#pad button{width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,213,106,.8);background:rgba(30,22,44,.72);color:#ffd56a;font:800 11px "Trebuchet MS",sans-serif;cursor:pointer;line-height:1.1;padding:0}
+#pad button small{display:block;color:#c8bda8;font-size:10px;font-weight:600}
+#pad button.on{background:rgba(255,213,106,.5);color:#1d0f08}
+#pad button.lock{opacity:.3}
+#pad button.sp{border-color:#ff6a55;color:#ff9a8a}
+#pad button.sp.ready{background:radial-gradient(#ff8a4a,#c0162c);color:#fff;animation:pulse .7s infinite}
+@keyframes pulse{50%{transform:scale(1.08);box-shadow:0 0 22px #ff6a3a}}
+#corner{position:absolute;right:8px;top:6px;display:flex;gap:4px;z-index:3}
+#corner.low{top:auto;bottom:8px;right:auto;left:50%;transform:translateX(-50%)}
+#corner button{padding:6px 9px;font-size:12px}
+#corner button.off{opacity:.5;text-decoration:line-through}
+#arcadeLink{position:fixed;left:10px;bottom:8px;color:#ffd56a;text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase;z-index:6;text-shadow:0 1px 3px #000}
+#arcadeLink[hidden]{display:none}
+input.txt{font:800 22px "Trebuchet MS",sans-serif;width:12ch;padding:8px;border:2px solid #f0a430;border-radius:8px;background:#0d0b12;color:#ffd56a;text-align:center;outline:none}
+.sw{display:inline-block;width:28px;height:28px;border-radius:50%;margin:3px;border:3px solid transparent;cursor:pointer;vertical-align:middle}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px #f0a430}
+.row{margin:6px 0}.row .lb{display:inline-block;width:80px;text-align:right;margin-right:6px;color:#c8bda8;font-size:13px}
+table.st{margin:0 auto;border-collapse:collapse;font-size:14px}table.st td{padding:3px 8px;text-align:left}
+#rotate{position:fixed;inset:0;background:#120e18;color:#ffd56a;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;font-size:18px;letter-spacing:.15em;text-transform:uppercase;text-align:center}
+#rotate.open{display:flex}
+#rotate div{font-size:54px;margin-bottom:16px;animation:rot 2s infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"><canvas id="c"></canvas>
+<div id="ui">
+  <div id="hud" hidden></div>
+  <div id="view"></div>
+  <div id="pad"><div class="grp" id="padL"></div><div class="grp r" id="padR"></div></div>
+  <div id="dialog"><canvas id="dlgFace" width="208" height="208"></canvas><div id="dlgName"></div><div id="dlgText"></div><div id="dlgChoices"></div><div id="dlgNext">▶</div></div>
+  <div id="toast"></div>
+  <div id="corner"><button class="b dark small" id="btnMusic" title="Music (M)">♪ Music</button><button class="b dark small" id="btnSound" title="Sounds (N)">🔊</button></div>
+</div></div></div>
+<a id="arcadeLink" href="../">‹ All games</a>
+<div id="rotate"><div>📱</div>Turn your phone sideways</div>
