@@ -72,8 +72,8 @@ function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
 
 // ---------- the title screen: saved fighters ----------
 const TITLE={hud:false,t:0,
-  enter(){this.t=0;loadDB();S=null;startMusic('town');$('arcadeLink').hidden=false;this.reopen()},
-  leave(){$('arcadeLink').hidden=true},
+  enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
+  leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
     const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>Overall ${overall(f.stats)} · ${rankText(f.rank)}<br>Day ${f.day} · ${f.wins} wins · Family ${familyPctOf(f)}%<br><span class="sub">${f.legend?'World Champion':TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
     panel(`<p class="sub">From the back alleys to the world title</p>

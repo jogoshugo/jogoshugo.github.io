@@ -97,7 +97,7 @@ table.st{margin:0 auto;border-collapse:collapse;font-size:14px}table.st td{paddi
   <div id="corner"><button class="b dark small" id="btnMusic" title="Music (M)">♪ Music</button><button class="b dark small" id="btnSound" title="Sounds (N)">🔊</button></div>
 </div></div></div>
 <a id="arcadeLink" href="../">‹ All games</a>
-<div id="rotate"><div>📱</div>Turn your phone sideways</div>
+<div id="rotate"><div>📱</div>Turn your phone sideways<small style="margin-top:14px;font-size:12px;opacity:.7">(or tap to play anyway)</small></div>
 <script>
 'use strict';
 // ===================== ROAD TO THE BELT =====================
@@ -118,8 +118,10 @@ function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const vw=innerWidth
   cv.width=Math.round(sw*dpr);cv.height=Math.round(sh*dpr);cv.style.width=sw+'px';cv.style.height=sh+'px';
   // the HTML layer keeps text readable on small phones: it is scaled less than the picture
   uiK=clamp(scale,0.72,1.25);uiEl.style.width=sw/uiK+'px';uiEl.style.height=sh/uiK+'px';uiEl.style.transform=`scale(${uiK})`;uiEl.style.transformOrigin='0 0';
-  $('rotate').classList.toggle('open',TOUCH&&vh>vw*1.05)}
+  $('rotate').classList.toggle('open',TOUCH&&vh>vw*1.05&&!rotateDismissed)}
+let rotateDismissed=false;$('rotate').onclick=()=>{rotateDismissed=true;resize()};
 addEventListener('resize',resize);
+if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe(document.documentElement);
 
 // ---------- pointer & keys (logical canvas coordinates) ----------
 const IN={x:0,y:0,down:false,keys:new Set(),pressed:new Set(),clicks:0};
@@ -657,8 +659,8 @@ function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
 
 // ---------- the title screen: saved fighters ----------
 const TITLE={hud:false,t:0,
-  enter(){this.t=0;loadDB();S=null;startMusic('town');$('arcadeLink').hidden=false;this.reopen()},
-  leave(){$('arcadeLink').hidden=true},
+  enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
+  leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
     const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>Overall ${overall(f.stats)} · ${rankText(f.rank)}<br>Day ${f.day} · ${f.wins} wins · Family ${familyPctOf(f)}%<br><span class="sub">${f.legend?'World Champion':TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
     panel(`<p class="sub">From the back alleys to the world title</p>

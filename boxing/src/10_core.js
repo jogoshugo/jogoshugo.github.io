@@ -16,8 +16,10 @@ function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const vw=innerWidth
   cv.width=Math.round(sw*dpr);cv.height=Math.round(sh*dpr);cv.style.width=sw+'px';cv.style.height=sh+'px';
   // the HTML layer keeps text readable on small phones: it is scaled less than the picture
   uiK=clamp(scale,0.72,1.25);uiEl.style.width=sw/uiK+'px';uiEl.style.height=sh/uiK+'px';uiEl.style.transform=`scale(${uiK})`;uiEl.style.transformOrigin='0 0';
-  $('rotate').classList.toggle('open',TOUCH&&vh>vw*1.05)}
+  $('rotate').classList.toggle('open',TOUCH&&vh>vw*1.05&&!rotateDismissed)}
+let rotateDismissed=false;$('rotate').onclick=()=>{rotateDismissed=true;resize()};
 addEventListener('resize',resize);
+if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe(document.documentElement);
 
 // ---------- pointer & keys (logical canvas coordinates) ----------
 const IN={x:0,y:0,down:false,keys:new Set(),pressed:new Set(),clicks:0};
