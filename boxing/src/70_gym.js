@@ -1,25 +1,30 @@
 // ===================== THE GYM: machines, mini-games and lessons =====================
 const TRAIN_COST=12,LESSON_COST=15;
+// how long a machine session lasts: longer trains more, but uses more energy (20 s is the standard session)
+const DURS=[{s:10,e:7},{s:20,e:12},{s:30,e:17},{s:45,e:24}];
+const durCost=s=>(DURS.find(d=>d.s===s)||DURS[1]).e;
 function trainGain(stat,perf){const st=S.stats[stat];let g=perf*3.0*(1-st/112);
   if(S.food<20)g*=.6;if(stat==='speed'&&S.gear.shoes)g*=1.1;if(S.legend)g*=.5;g=Math.max(.1,g);S.stats[stat]=Math.min(100,st+g);
   S.look.build=clamp((S.stats.power+S.stats.stamina-10)/120,0,1);return g}
 function todayChallenge(){if(!S.challenge||S.challenge.day!==S.day){const m=pick(MACHINES);const st=S.stats;
   const tg={bench:Math.round(8+st.power/8),situps:Math.round(9+st.stamina/9),bag:Math.round(14+st.power/8),speedbag:Math.round(24+st.speed/4),rope:Math.round(12+st.defense/7),run:Math.round(7+st.stamina/12)}[m.id];
   S.challenge={day:S.day,m:m.id,target:tg,done:false}}return S.challenge}
+// Sal's challenge is set for 20 s; a shorter or longer session scales it
+function chTarget(ch){return Math.max(1,Math.round(ch.target*((MG&&MG.dur)||20)/20))}
 const SCORE_UNIT={bench:'reps',situps:'sit-ups',bag:'points',speedbag:'hits',rope:'jumps',run:'seconds in the zone'};
 
 const GYM={hud:true,t:0,sessions:0,
   enter(back){this.t=0;startMusic('gym');if(!back)this.sessions=0;this.reopen()},
-  reopen(){updateHud();const ch=todayChallenge(),cm=MACHINES.find(m=>m.id===ch.m);const can=S.energy>=TRAIN_COST;
+  reopen(){updateHud();const ch=todayChallenge(),cm=MACHINES.find(m=>m.id===ch.m);const can=S.energy>=DURS[0].e;
     const mc=MACHINES.map(m=>`<div class="card ${can?'':'off'}" data-a="${can?'m':''}" data-v="${m.id}"><b>${m.icon} ${m.name}</b>${tl('Trains','Treina')} <span class="c">${STAT_NAMES[m.stat]}</span> (${S.stats[m.stat].toFixed(0)})<br><span class="sub">${tl('Best','Recorde')}: ${S.best[m.id]||0} ${SCORE_UNIT[m.id]}</span></div>`).join('');
     const ls=LESSONS.filter(l=>!S.moves.includes(l.id)).slice(0,2).map(l=>{const okS=Object.keys(l.req).every(k=>S.stats[k]>=l.req[k]),okT=!l.needTour||S.toursWon.includes(l.needTour),ok=okS&&okT&&S.energy>=LESSON_COST;
       const need=Object.keys(l.req).map(k=>`<span class="${S.stats[k]>=l.req[k]?'c':'r'}">${STAT_NAMES[k]} ${l.req[k]}</span>`).join(', ')+(l.needTour?`, <span class="${okT?'c':'r'}">${tl('win the Regional','ganhar o Regional')}</span>`:'');
       return`<div class="card ${ok?'':'off'}" data-a="${ok?'lesson':''}" data-v="${l.id}"><b>🥊 ${l.name}</b>${l.teach}<br>${tl('Needs','Precisa de')}: ${need}</div>`}).join('');
-    panel(`<h2>${tl("Sal's Gym",'Ginásio do Sal')}</h2><p class="sub">${tl(`Each machine costs ${TRAIN_COST} energy.`,`Cada máquina gasta ${TRAIN_COST} de energia.`)} ${this.sessions?tl('Leaving the gym will use up this part of the day.','Sair do ginásio gasta esta parte do dia.'):''}</p>
-      <p>📣 <b>${tl("Sal's challenge today:",'Desafio do Sal para hoje:')}</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?tl('✅ done!','✅ feito!'):tl('→ reward $10 and extra training','→ prémio $10 e treino extra')}</p>
+    panel(`<h2>${tl("Sal's Gym",'Ginásio do Sal')}</h2><p class="sub">${tl('Pick a machine, then how long to train: the longer you train, the more you improve and the more energy you use.','Escolhe uma máquina e quanto tempo queres treinar: quanto mais tempo, mais melhoras e mais energia gastas.')} ${this.sessions?tl('Leaving the gym will use up this part of the day.','Sair do ginásio gasta esta parte do dia.'):''}</p>
+      <p>📣 <b>${tl("Sal's challenge today:",'Desafio do Sal para hoje:')}</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${tl('in 20 s','em 20 s')} ${ch.done?tl('✅ done!','✅ feito!'):tl('→ reward $10 and extra training','→ prémio $10 e treino extra')}</p>
       <div class="grid">${mc}</div>${ls?`<h3>${tl('Lessons with Coach Sal','Aulas com o treinador Sal')} (${LESSON_COST} ${tl('energy','energia')})</h3><div class="grid">${ls}</div>`:`<p class="sub">${tl('You have learned every move Sal knows!','Já aprendeste todos os golpes que o Sal sabe!')}</p>`}
       <div class="foot"><button class="b dark" data-a="out">⬅ ${tl('Leave the gym','Sair do ginásio')}</button></div>`,
-    {m:id=>{if(S.energy<TRAIN_COST)return;startMini(id)},lesson:id=>startLesson(id),out:()=>{if(this.sessions){spendTime(1)}setScene(TOWN)}},'wide');},
+    {m:id=>pickDur(id),lesson:id=>startLesson(id),out:()=>{if(this.sessions){spendTime(1)}setScene(TOWN)}},'wide');},
   update(dt){this.t+=dt},
   draw(c){drawGymBg(c,this.t);drawGymProps(c,this.t);drawPerson(c,860,490,1,-1,PEOPLE.sal.look,{t:this.t})}};
 function drawGymProps(c,t){// heavy bag + speed bag + bench along the back
@@ -30,7 +35,13 @@ function drawGymProps(c,t){// heavy bag + speed bag + bench along the back
 
 // ---------- mini-game engine ----------
 let MG=null;
-function startMini(id){useEnergy(TRAIN_COST);GYM.sessions++;MG=Object.assign({id,t:0,count:3,score:0,time:id==='bag'?99:20,done:false,fx:[],msg:''},MINIS[id].init());setScene(MINI);
+function pickDur(id){const m=MACHINES.find(x=>x.id===id);GYM.lastDur=GYM.lastDur||20;
+  panel(`<h2>${m.icon} ${m.name}</h2><p class="sub">${tl('Trains','Treina')} <span class="c">${STAT_NAMES[m.stat]}</span> · ${tl('Energy','Energia')}: <b>${Math.round(S.energy)}</b></p><p>${tl('How long do you want to train?','Quanto tempo queres treinar?')}</p>
+    ${DURS.map(d=>`<button class="b ${d.s===GYM.lastDur?'':'dark'}" data-a="go" data-v="${d.s}" ${S.energy>=d.e?'':'disabled'}>⏱ ${d.s} s<br><small>−${d.e} ${tl('energy','energia')}</small></button>`).join('')}
+    <p class="sub">${tl('Longer sessions train more, but tire you more.','Treinos mais longos treinam mais, mas cansam mais.')}</p><div class="foot"><button class="b dark" data-a="back">⬅ ${tl('Back','Voltar')}</button></div>`,
+  {go:v=>{GYM.lastDur=+v;startMini(id,+v)},back:()=>GYM.reopen()})}
+function startMini(id,dur=20){const cost=durCost(dur);if(S.energy<cost)return;useEnergy(cost);GYM.sessions++;MG=Object.assign({id,dur,t:0,count:3,score:0,time:id==='bag'?99:dur,done:false,fx:[],msg:''},MINIS[id].init());
+  if(id==='bag')MG.max=Math.max(4,Math.round(12*dur/20));setScene(MINI);
   const m=MACHINES.find(x=>x.id===id);say([{who:'sal',text:m.how}],()=>{MG.ready=true})}
 function mgPop(txt,x,y,col='#ffd56a'){MG.fx.push({txt,x,y,col,t:0})}
 const MINI={hud:false,
@@ -45,7 +56,7 @@ const MINI={hud:false,
     // HUD
     const m=MACHINES.find(x=>x.id===MG.id);textC(c,m.name.toUpperCase(),480,36,30,'#ffd56a');
     textC(c,`${MG.score} ${MG.id==='run'?tl('s in zone','s na zona'):SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
-    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done)textP(c,`${tl("Sal's challenge",'Desafio do Sal')}: ${ch.target}`,480,68,15,MG.score>=ch.target?'#8fe36a':'#c8bda8','center');
+    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done){const tg=chTarget(ch);textP(c,`${tl("Sal's challenge",'Desafio do Sal')}: ${tg}`,480,68,15,MG.score>=tg?'#8fe36a':'#c8bda8','center')}
     for(const f of MG.fx){c.globalAlpha=1-f.t;textC(c,T(f.txt),f.x,f.y-f.t*40,26,f.col);c.globalAlpha=1}
     if(MG.ready&&MG.count>0)textC(c,Math.ceil(MG.count),480,270,120,'#ffd56a');
     if(MG.msg)textC(c,MG.msg,480,120,30,'#fff')},
@@ -58,17 +69,18 @@ const MINI={hud:false,
   padUp(k){const M=MINIS[MG.id];M.pad&&M.pad(k,false)},
   live(){return MG&&MG.ready&&MG.count<=0&&!MG.done&&!dlg.open}};
 function finishMini(){MG.done=true;sfx('bell3');showPad(false);const M=MINIS[MG.id],m=MACHINES.find(x=>x.id===MG.id);
-  const perf=clamp(M.perf(),0.1,1.3);let gain=trainGain(m.stat,perf);if(MG.id==='rope'&&S.gear.rope)gain+=trainGain('defense',perf*.15);
+  // performance is judged per 20 s; a longer session gives more training
+  const k=(MG.dur||20)/20,perf=clamp(M.perf()/k,0.1,1.3);let gain=trainGain(m.stat,perf*k);if(MG.id==='rope'&&S.gear.rope)gain+=trainGain('defense',perf*k*.15);
   S.rel.sal=Math.min(100,S.rel.sal+1);
   const rec=MG.score>(S.best[MG.id]||0);if(rec)S.best[MG.id]=MG.score;
-  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=ch.target){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>${tl('Challenge complete!','Desafio cumprido!')}</b> ${tl('+$10 and extra training.','+$10 e treino extra.')}</p>`;sfx('fanfare')}
+  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=chTarget(ch)){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>${tl('Challenge complete!','Desafio cumprido!')}</b> ${tl('+$10 and extra training.','+$10 e treino extra.')}</p>`;sfx('fanfare')}
   saveGame();
   const grade=perf>=1.1?tl('AMAZING!','INCRÍVEL!'):perf>=.85?tl('Great job!','Muito bem!'):perf>=.55?tl('Good work.','Bom trabalho.'):tl('Keep practising.','Continua a treinar.');
   setTimeout(()=>{panel(`<h2>${grade}</h2><p style="font-size:22px"><b>${MG.score}</b> ${SCORE_UNIT[MG.id]}${rec?tl(' — 🏅 new best!',' — 🏅 novo recorde!'):''}</p>
     <p>${STAT_NAMES[m.stat]} <span class="c">+${gain.toFixed(1)}</span> → ${S.stats[m.stat].toFixed(1)}</p>${chMsg}
     <p class="sub">${tl('Energy left','Energia que resta')}: ${Math.round(S.energy)}</p>
-    <button class="b" data-a="again" ${S.energy>=TRAIN_COST?'':'disabled'}>${tl('Again','Outra vez')} (−${TRAIN_COST} ${tl('energy','energia')})</button><button class="b dark" data-a="back">${tl('Back to the gym','Voltar ao ginásio')}</button>`,
-    {again:()=>{closePanel();startMini(MG.id)},back:()=>{setScene(GYM,true)}})},700)}
+    <button class="b" data-a="again" ${S.energy>=durCost(MG.dur)?'':'disabled'}>${tl('Again','Outra vez')} (${MG.dur} s, −${durCost(MG.dur)} ${tl('energy','energia')})</button><button class="b dark" data-a="back">${tl('Back to the gym','Voltar ao ginásio')}</button>`,
+    {again:()=>{closePanel();startMini(MG.id,MG.dur)},back:()=>{setScene(GYM,true)}})},700)}
 
 // helper: the hero lying down (bench) or doing sit-ups, drawn from simple parts
 // the fighter seen from behind (speed bag): back, head, arms up to the gloves
@@ -99,6 +111,8 @@ function drawLying(c,x,y,L,torsoAng,armUp,o={}){const skin=L.skin,sd=shade(skin,
   else{limb(c,-88,-14,-110,-34,-134,-24,13,12,skin)}// hands behind the head
   c.restore()}
 
+// the pro rope is lighter: it spins faster from the start
+function ropeBase(){return S.gear.rope?6.6:5.4}
 const MINIS={
   // ---- BENCH PRESS: click fast to push the bar ----
   bench:{init:()=>({h:.2,low:0}),
@@ -158,12 +172,12 @@ const MINIS={
       if(MG.combo>2)textC(c,`Combo ${MG.combo}`,480,400,30,'#ffd56a');
       textP(c,TOUCH?tl('Tap left, right, left, right... in rhythm','Toca esquerda, direita, esquerda, direita... com ritmo'):tl('← → ← → (or A / D) in rhythm','← → ← → (ou A / D) com ritmo'),480,490,20,'#ffd56a','center','900')}},
   // ---- JUMP ROPE: jump when the rope reaches your feet ----
-  rope:{init:()=>({th:-Math.PI/2,sp:5.4,air:0,trip:0,passed:false}),
+  rope:{init:()=>({th:-Math.PI/2,sp:ropeBase(),air:0,trip:0,passed:false}),
     update(dt){if(MG.trip>0){MG.trip-=dt;return}MG.air=Math.max(0,MG.air-dt);const prev=MG.th;MG.th+=MG.sp*dt;
       const bottom=Math.PI/2;const p=((prev-bottom)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),n=((MG.th-bottom)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
       if(n<p){// the rope just passed the feet
-        if(MG.air>0){MG.score++;sfx('rope');MG.sp=Math.min(11.5,MG.sp+.18);if(MG.score%5===0)mgPop(`${MG.score}!`,480,150,'#8fe36a')}
-        else{MG.trip=.7;sfx('miss');mgPop('Tripped!',480,170,'#ff6a55');MG.sp=Math.max(5.4,MG.sp-1)}}},
+        if(MG.air>0){MG.score++;sfx('rope');MG.sp=Math.min(S.gear.rope?13:11.5,MG.sp+.18);if(MG.score%5===0)mgPop(`${MG.score}!`,480,150,'#8fe36a')}
+        else{MG.trip=.7;sfx('miss');mgPop('Tripped!',480,170,'#ff6a55');MG.sp=Math.max(ropeBase(),MG.sp-1)}}},
     jump(){if(MG.air<=0&&MG.trip<=0){MG.air=Math.max(.28,.5-MG.sp*.02)}},
     tap(){this.jump()},key(k){if(k===' '||k==='ArrowUp'||k==='w')this.jump()},
     perf:()=>MG.score/26,
@@ -172,7 +186,7 @@ const MINIS={
       const sn=Math.sin(MG.th),rx=Math.cos(MG.th);const front=Math.cos(MG.th)>0;
       // hands at the hips; the rope's middle swings from far above the head down to under the feet
       const hy=cy-97,hx=31,ry=sn>0?sn*(jy+2+97)*2:sn*300,hwob=rx*6;
-      const drawRope=()=>{c.strokeStyle='#ffd56a';c.lineWidth=4;c.beginPath();c.moveTo(cx-hx-hwob,hy);c.quadraticCurveTo(cx,hy+ry,cx+hx+hwob,hy);c.stroke()};
+      const drawRope=()=>{c.strokeStyle=S.gear.rope?'#ff5a4a':'#ffd56a';c.lineWidth=S.gear.rope?3:4;c.beginPath();c.moveTo(cx-hx-hwob,hy);c.quadraticCurveTo(cx,hy+ry,cx+hx+hwob,hy);c.stroke()};
       if(!front)drawRope();drawPerson(c,cx,cy,1.1,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,shorts:true,beard:L.beard,shoes:L.shoes},{t:MG.t,mouth:MG.trip>0?'ouch':'smile'});
       if(front)drawRope();c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(cx,474,40,7,0,0,7);c.fill();
       textP(c,TOUCH?tl('Tap to jump when the rope reaches your feet','Toca para saltar quando a corda chega aos pés'):tl('Space to jump when the rope reaches your feet','Espaço para saltar quando a corda chega aos pés'),480,505,20,'#ffd56a','center','900')}},

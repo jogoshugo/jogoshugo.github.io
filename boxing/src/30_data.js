@@ -100,5 +100,5 @@ const SHOP=[
   {id:'gloves1',name:'Leather gloves',cost:70,desc:'+8% punch damage.',gear:'gloves',lvl:1,col:'#8a2a1a'},
   {id:'gloves2',name:'Pro gloves',cost:260,desc:'+16% punch damage.',gear:'gloves',lvl:2,col:'#f0a430',need:'gloves1'},
   {id:'shoes1',name:'Boxing boots',cost:60,desc:'Faster dodges and +10% training gains for Speed.',gear:'shoes',lvl:1,col:'#f4f1ea'},
-  {id:'rope1',name:'Pro jump rope',cost:40,desc:'+15% gains on the jump rope.',gear:'rope',lvl:1}];
+  {id:'rope1',name:'Pro jump rope',cost:40,desc:'A lighter rope that spins faster. +15% gains on the jump rope.',gear:'rope',lvl:1}];
 const DAY_PARTS=['Morning','Afternoon','Evening','Night'];
