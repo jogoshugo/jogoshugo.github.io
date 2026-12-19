@@ -46,21 +46,26 @@ function blendPose(a,b,t){const o={};for(const k in a){const va=a[k],vb=b[k];
 function drawBoxer(c,x,y,s,face,look,pose,o={}){
   const p=pose||POSES.guard,b=look.build||0,flash=o.flash||0;
   c.save();c.translate(x,y);
+  if(o.downT!=null&&!o.noShadow){c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(-face*90*s,2,100*s,10*s,0,0,7);c.fill()}
   if(o.downT!=null){const k=Math.min(1,o.downT*2.2);c.translate(-face*20*k,-16*k);c.rotate(-face*Math.PI/2*.94*k)}
   c.scale(face*s,s);
   const cr=p.crouch,hipY=-96+cr+p.bob,shY=-166+cr+p.bob+Math.abs(p.lean)*6,lean=p.lean;
   const hipX=0,shX=Math.sin(lean)*70,headX=shX+Math.sin(lean)*26+p.headX+2,headY=shY-26+p.headY;
   const skin=look.skin,skinD=shade(skin,-.22),tr=look.trunks,glove=look.gloves||'#d1262e';
   // shadow
-  if(!o.noShadow){c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(0,2,58,9,0,0,7);c.fill()}
+  if(!o.noShadow&&o.downT==null){c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(0,2,58,9,0,0,7);c.fill()}
   // legs (back then front)
   const legW=15+b*4,st=p.step;
   const legs=[{fx:-26-st*.4,col:shade(skin,-.1)},{fx:30+st,col:skin}];
-  for(const L of legs){const hx=hipX+(L.fx>0?8:-8),kn=ik(hx,hipY+8,L.fx,-8,46,44,-1);
+  for(const L of legs){const hx=hipX+(L.fx>0?8:-8),kn=ik(hx,hipY+8,L.fx,-8,46,44,-1);L.hx=hx;L.kn=kn;
     limb(c,hx,hipY+8,kn.x,kn.y,L.fx,-10,legW+4,legW,L.col);
     // sock + shoe
     c.fillStyle='#f4f1ea';rr(c,L.fx-8,-22,16,12,3);c.fill();
     c.fillStyle=look.shoes||'#222';rr(c,L.fx-10,-12,30,13,6);c.fill();c.fillStyle='rgba(255,255,255,.5)';c.fillRect(L.fx-8,-3,26,2)}
+  // shorts: one leg opening over each thigh (they follow the legs, not the torso)
+  for(const L of legs){const k=.5,ex=L.hx+(L.kn.x-L.hx)*k,ey=hipY+8+(L.kn.y-hipY-8)*k;c.strokeStyle=L===legs[0]?shade(tr,-.15):tr;c.lineCap='butt';c.lineWidth=legW+14;
+    c.beginPath();c.moveTo(L.hx,hipY+2);c.lineTo(ex,ey);c.stroke()}
+  c.lineCap='round';
   // back arm (cross hand), drawn behind the body
   const rsx=shX-10,rsy=shY+6;const re=ik(rsx,rsy,shX+p.r.x,shY+p.r.y,40,38,p.rElb>0?1:-1);
   limb(c,rsx,rsy,re.x,re.y,re.tx,re.ty,15+b*6,13+b*4,skinD);
@@ -73,9 +78,11 @@ function drawBoxer(c,x,y,s,face,look,pose,o={}){
   c.strokeStyle=skinD;c.lineWidth=2;c.globalAlpha=.35+b*.4;c.beginPath();c.moveTo(4,-th+14);c.quadraticCurveTo(cw*.6,-th+28,cw-2,-th+18);c.stroke();
   if(b>.25){for(let i=0;i<3;i++){c.beginPath();c.moveTo(6,-th+36+i*11);c.lineTo(16,-th+36+i*11);c.stroke()}}
   c.globalAlpha=1;
-  // trunks
-  c.fillStyle=tr;c.beginPath();c.moveTo(-ww-3,-8);c.lineTo(ww+5,-8);c.lineTo(ww+10,34);c.lineTo(2,34);c.lineTo(0,22);c.lineTo(-6,34);c.lineTo(-ww-8,34);c.closePath();c.fill();
-  c.fillStyle=look.trim||'#fff';c.fillRect(-ww-3,-10,ww*2+8,8);c.fillRect(ww+3,0,4,34);
+  c.restore();
+  // shorts body: sits on the hips, turns only half as much as the torso
+  c.save();c.translate(hipX,hipY);c.rotate(lean*.45);
+  c.fillStyle=tr;rr(c,-ww-5,-12,ww*2+11,30,7);c.fill();
+  c.fillStyle=look.trim||'#fff';c.fillRect(-ww-5,-14,ww*2+11,7);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(-1,4,2,14);
   c.restore();
   // head
   drawHead(c,headX,headY,look,p,o);
@@ -138,8 +145,15 @@ function drawPerson(c,x,y,s,face,look,o={}){c.save();c.translate(x,y);c.scale(fa
   c.scale(kid,kid);
   c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,2,30,6,0,0,7);c.fill();
   // legs
-  if(o.run!=null){const sw=Math.sin(o.run)*.7;for(const k of[-1,1]){c.save();c.translate(0,-78);c.rotate(sw*k);c.fillStyle=look.pants||'#3a3f5a';rr(c,-7,0,14,72,5);c.fill();c.fillStyle=look.shoes||'#2a2020';rr(c,-8,68,22,10,4);c.fill();c.restore()}}
-  else{c.fillStyle=look.pants||'#3a3f5a';if(look.dress){c.fillStyle=skin;c.fillRect(-12,-48,9,46);c.fillRect(4,-48,9,46)}else{rr(c,-14,-80,12,78,4);c.fill();rr(c,2,-80,12,78,4);c.fill()}
+  const legCol=look.shorts?skin:(look.pants||'#3a3f5a');
+  if(o.run!=null){// side view running legs with knees: thigh swings, shin folds back
+    for(const k of[-1,1]){const a=Math.sin(o.run)*.65*k,fold=.25+Math.max(0,Math.cos(o.run)*k)*1.3,kx=Math.sin(a)*40,ky=-80+Math.cos(a)*40,fx=kx+Math.sin(a-fold)*38,fy=ky+Math.cos(a-fold)*38;
+      const col=k<0?shade(legCol,-.15):legCol;limb(c,0,-80,kx,ky,fx,fy,14,12,col);
+      if(look.shorts){c.strokeStyle=k<0?shade(look.pants,-.15):look.pants;c.lineWidth=24;c.lineCap='butt';c.beginPath();c.moveTo(0,-88);c.lineTo(kx*.6,-80+(ky+80)*.6);c.stroke();c.lineCap='round'}
+      c.save();c.translate(fx,fy);c.rotate(a-fold);c.fillStyle=look.shoes||'#2a2020';rr(c,-6,-4,20,9,4);c.fill();c.restore()}
+    if(look.shorts){c.fillStyle=look.pants;rr(c,-17,-92,35,24,6);c.fill()}}
+  else{c.fillStyle=legCol;if(look.dress){c.fillStyle=skin;c.fillRect(-12,-48,9,46);c.fillRect(4,-48,9,46)}else{rr(c,-14,-80,12,78,4);c.fill();rr(c,2,-80,12,78,4);c.fill()}
+  if(look.shorts){c.fillStyle=look.pants;rr(c,-17,-86,35,40,5);c.fill()}
   c.fillStyle=look.shoes||'#2a2020';rr(c,-16,-8,18,9,4);c.fill();rr(c,0,-8,20,9,4);c.fill()}
   // body
   c.fillStyle=look.shirt||'#c65';const bw=look.old?24:22;

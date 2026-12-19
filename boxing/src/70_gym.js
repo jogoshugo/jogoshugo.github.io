@@ -71,18 +71,31 @@ function finishMini(){MG.done=true;sfx('bell3');showPad(false);const M=MINIS[MG.
     {again:()=>{closePanel();startMini(MG.id)},back:()=>{setScene(GYM,true)}})},700)}
 
 // helper: the hero lying down (bench) or doing sit-ups, drawn from simple parts
+// the fighter seen from behind (speed bag): back, head, arms up to the gloves
+function drawBackView(c,x,L,g1,g2){const skin=L.skin,sd=shade(skin,-.18),b=L.build||0,sw=60+b*14;
+  c.fillStyle=skin;c.beginPath();c.moveTo(x-sw,360);c.quadraticCurveTo(x-sw-6,560,x-sw+14,600);c.lineTo(x+sw-14,600);c.quadraticCurveTo(x+sw+6,560,x+sw,360);c.quadraticCurveTo(x,330,x-sw,360);c.fill();
+  c.strokeStyle=sd;c.lineWidth=3;c.beginPath();c.moveTo(x,372);c.lineTo(x,520);c.stroke();
+  c.fillStyle=L.trunks;rr(c,x-sw+6,500,sw*2-12,60,10);c.fill();c.fillStyle=L.trim||'#fff';c.fillRect(x-sw+6,500,sw*2-12,10);
+  for(const[g,sx]of[[g1,x-sw+12],[g2,x+sw-12]]){const e=ik(sx,372,g.x,g.y+14,62,58,sx<x?-1:1);limb(c,sx,372,e.x,e.y,e.tx,e.ty,24+b*6,20+b*5,sd)}
+  // back of the head
+  c.fillStyle=skin;c.fillRect(x-14,320,28,30);c.beginPath();c.arc(x,300,34,0,7);c.fill();
+  if(L.hairStyle!==5){c.fillStyle=L.hairCol;c.beginPath();c.arc(x,296,34,Math.PI*.95,Math.PI*2.05);c.lineTo(x+30,316);c.quadraticCurveTo(x,328,x-30,316);c.fill()}
+  c.fillStyle=skin;c.beginPath();c.ellipse(x-34,304,6,9,0,0,7);c.ellipse(x+34,304,6,9,0,0,7);c.fill()}
 function drawLying(c,x,y,L,torsoAng,armUp,o={}){const skin=L.skin,sd=shade(skin,-.2),b=L.build||0;c.save();c.translate(x,y);
   // legs: bent knees, feet on the floor
   limb(c,0,0,54,-46,92,6,17+b*4,15,sd);limb(c,0,0,50,-40,86,6,17+b*4,15,skin);
   c.fillStyle=L.shoes||'#222';rr(c,80,0,32,12,6);c.fill();
-  c.fillStyle=L.trunks;rr(c,-18,-16,40,30,8);c.fill();
+  // shorts over the top of the thighs
+  c.strokeStyle=shade(L.trunks,-.12);c.lineWidth=30+b*4;c.lineCap='butt';c.beginPath();c.moveTo(-6,-2);c.lineTo(26,-24);c.stroke();c.lineCap='round';
+  c.fillStyle=L.trunks;rr(c,-20,-19,38,38,9);c.fill();
   // torso pivots at the hips
   c.rotate(torsoAng);
   c.fillStyle=skin;rr(c,-110,-20,110,40,18);c.fill();c.fillStyle=L.trunks;c.fillRect(-12,-18,16,36);c.fillStyle=L.trim||'#fff';c.fillRect(-14,-18,5,36);
   // head
   c.save();c.translate(-128,-6);c.rotate(-Math.PI/2);drawHead(c,0,0,L,{eyes:o.eyes||'open',mouth:o.mouth||'grit',headX:0,headY:0},{sweat:o.sweat});c.restore();
-  if(armUp!=null){// arms push the bar up (bench)
-    const ex=-90,ey=-18-armUp*.5,hx=-92,hy=-24-armUp;limb(c,-86,-10,ex-14,ey-18,hx,hy,15+b*6,13+b*4,skin);c.restore();return{hx:x+hx,hy:y+hy}}
+  if(armUp!=null){// arms push the bar up (bench): armUp 0 = bar on the chest, 1 = arms straight
+    const sx=-88,sy=-12,hx=-90,hy=sy-(26+armUp*50),e=ik(sx,sy,hx,hy,40,38,1);
+    limb(c,sx,sy,e.x,e.y,e.tx,e.ty,15+b*6,13+b*4,sd);limb(c,sx+6,sy+2,e.x+6,e.y+2,e.tx,e.ty,16+b*6,14+b*4,skin);c.restore();return{hx:x+e.tx,hy:y+e.ty}}
   else{limb(c,-88,-14,-110,-34,-134,-24,13,12,skin)}// hands behind the head
   c.restore()}
 
@@ -94,8 +107,8 @@ const MINIS={
     tap(){if(MG.t-(MG.lastTap||-1)<.07)return;MG.lastTap=MG.t;MG.h=Math.min(1.02,MG.h+.1*(1+S.stats.power/250))},key(k){if(k===' '||k==='Enter')this.tap()},
     perf:()=>MG.score/12,
     draw(c){const L=S.look;c.fillStyle='#333';c.fillRect(300,380,300,18);c.fillRect(320,398,12,70);c.fillRect(570,398,12,70);
-      c.fillStyle='#888';c.fillRect(326,190,8,200);c.fillRect(566,190,8,200);c.fillStyle='#555';c.fillRect(318,250,24,8);c.fillRect(558,250,24,8);
-      const hand=drawLying(c,560,372,L,0,40+MG.h*110,{sweat:MG.t>10,mouth:MG.h<.15?'ouch':'grit'});
+      c.fillStyle='#888';c.fillRect(326,190,8,200);c.fillRect(566,190,8,200);c.fillStyle='#555';c.fillRect(318,282,24,8);c.fillRect(558,282,24,8);
+      const hand=drawLying(c,560,372,L,0,MG.h,{sweat:MG.t>10,mouth:MG.h<.15?'ouch':'grit'});
       const by=hand.hy;c.fillStyle='#bbb';c.fillRect(300,by-4,320,8);c.fillStyle='#222';for(const x of[300,620]){rr(c,x-12,by-40,24,80,6);c.fill();rr(c,x-(x<400?26:-2),by-32,14,64,5);c.fill()}
       // power meter
       c.fillStyle='rgba(0,0,0,.5)';rr(c,820,150,40,260,10);c.fill();c.fillStyle=MG.h>.8?'#8fe36a':'#f0a430';rr(c,826,404-MG.h*248,28,MG.h*248,8);c.fill();
@@ -125,7 +138,7 @@ const MINIS={
     perf:()=>MG.score/30,
     draw(c){c.save();c.translate(560,40);c.rotate(MG.swing*Math.sin(MG.t*8));c.strokeStyle='#222';c.lineWidth=4;c.beginPath();c.moveTo(0,0);c.lineTo(0,120);c.stroke();
       c.fillStyle='#8a2a1a';rr(c,-60,120,120,300,50);c.fill();c.fillStyle='#6a1a10';c.fillRect(-60,170,120,8);c.fillRect(-60,360,120,8);c.restore();
-      drawBoxer(c,380,480,1,1,S.look,MG.pt>0?(MG.pose?POSES.cross:POSES.jab):POSES.guard,{});
+      drawBoxer(c,402,480,1,1,S.look,MG.pt>0?(MG.pose?POSES.cross:POSES.jab):POSES.guard,{});
       const R=MG.ring;if(R){c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(R.x,R.y,18,0,7);c.stroke();c.fillStyle='rgba(255,213,106,.35)';c.fill();
         c.strokeStyle=Math.abs(R.r-18)<6?'#8fe36a':'#ffd56a';c.lineWidth=5;c.beginPath();c.arc(R.x,R.y,Math.max(1,R.r),0,7);c.stroke()}
       textP(c,`${tl('Target','Alvo')} ${MG.n}/${MG.max}`,760,470,18,'#c8bda8','center');textP(c,TOUCH?tl('Tap when the ring touches the circle','Toca quando o anel tocar no círculo'):tl('Click or Space when the ring touches the circle','Clica ou Espaço quando o anel tocar no círculo'),480,505,19,'#ffd56a','center','900')}},
@@ -139,7 +152,8 @@ const MINIS={
     perf:()=>MG.score/70,
     draw(c){c.fillStyle='#5a3a2a';rr(c,330,150,300,22,6);c.fill();c.save();c.translate(480,172);c.rotate(MG.ang*Math.sin(MG.t*30));c.fillStyle='#d1262e';c.beginPath();c.ellipse(0,46,26,40,0,0,7);c.fill();c.fillStyle='#ff7a6a';c.beginPath();c.ellipse(-8,34,8,12,0,0,7);c.fill();c.restore();
       const L=S.look;const lp=MG.last==='left'&&MG.rb>0,rp=MG.last==='right'&&MG.rb>0;
-      drawGlove(c,420+(lp?30:0),260-(lp?30:0),26,L.gloves,false);drawGlove(c,540-(rp?30:0),260-(rp?30:0),26,L.gloves,false);
+      const g1={x:420+(lp?30:0),y:260-(lp?30:0)},g2={x:540-(rp?30:0),y:260-(rp?30:0)};drawBackView(c,480,L,g1,g2);
+      drawGlove(c,g1.x,g1.y,26,L.gloves,false);drawGlove(c,g2.x,g2.y,26,L.gloves,false);
       textC(c,'◀',300,300,60,MG.last==='right'?'#8fe36a':'rgba(255,255,255,.4)');textC(c,'▶',660,300,60,MG.last!=='right'?'#8fe36a':'rgba(255,255,255,.4)');
       if(MG.combo>2)textC(c,`Combo ${MG.combo}`,480,400,30,'#ffd56a');
       textP(c,TOUCH?tl('Tap left, right, left, right... in rhythm','Toca esquerda, direita, esquerda, direita... com ritmo'):tl('← → ← → (or A / D) in rhythm','← → ← → (ou A / D) com ritmo'),480,490,20,'#ffd56a','center','900')}},
@@ -155,9 +169,11 @@ const MINIS={
     perf:()=>MG.score/26,
     draw(c){const jy=MG.air>0?Math.sin(MG.air/(.5-MG.sp*.02)*Math.PI)*34:0;const L=S.look;
       const cx=480,cy=470-jy;// rope as an ellipse around the hero
-      const ry=Math.sin(MG.th)*170,rx=Math.cos(MG.th);const front=Math.cos(MG.th)>0;
-      const drawRope=()=>{c.strokeStyle='#ffd56a';c.lineWidth=4;c.beginPath();c.moveTo(cx-50,cy-120);c.quadraticCurveTo(cx,cy-120+ry+rx*10,cx+50,cy-120);c.stroke()};
-      if(!front)drawRope();drawPerson(c,cx,cy,1.1,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,beard:L.beard,shoes:L.shoes},{t:MG.t,mouth:MG.trip>0?'ouch':'smile'});
+      const sn=Math.sin(MG.th),rx=Math.cos(MG.th);const front=Math.cos(MG.th)>0;
+      // hands at the hips; the rope's middle swings from far above the head down to under the feet
+      const hy=cy-97,hx=31,ry=sn>0?sn*(jy+2+97)*2:sn*300,hwob=rx*6;
+      const drawRope=()=>{c.strokeStyle='#ffd56a';c.lineWidth=4;c.beginPath();c.moveTo(cx-hx-hwob,hy);c.quadraticCurveTo(cx,hy+ry,cx+hx+hwob,hy);c.stroke()};
+      if(!front)drawRope();drawPerson(c,cx,cy,1.1,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,shorts:true,beard:L.beard,shoes:L.shoes},{t:MG.t,mouth:MG.trip>0?'ouch':'smile'});
       if(front)drawRope();c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(cx,474,40,7,0,0,7);c.fill();
       textP(c,TOUCH?tl('Tap to jump when the rope reaches your feet','Toca para saltar quando a corda chega aos pés'):tl('Space to jump when the rope reaches your feet','Espaço para saltar quando a corda chega aos pés'),480,505,20,'#ffd56a','center','900')}},
   // ---- TREADMILL: alternate to run, stay in the green zone ----
@@ -170,7 +186,7 @@ const MINIS={
     draw(c){c.fillStyle='#333';rr(c,300,430,360,26,10);c.fill();c.fillStyle='#555';c.fillRect(620,300,14,140);c.fillStyle='#444';rr(c,600,290,60,24,6);c.fill();
       c.strokeStyle='#666';c.lineWidth=2;for(let i=0;i<10;i++){const x=300+((i*40-MG.leg*40)%360+360)%360;c.beginPath();c.moveTo(x,434);c.lineTo(x,452);c.stroke()}
       const L=S.look,ph=Math.sin(MG.leg*3);
-      drawPerson(c,470,432-Math.abs(ph)*6,1.05,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,beard:L.beard,shoes:L.shoes},{t:MG.t*3,mouth:'grit',run:MG.leg*3});
+      drawPerson(c,470,432-Math.abs(ph)*6,1.05,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,shorts:true,beard:L.beard,shoes:L.shoes},{t:MG.t*3,mouth:'grit',run:MG.leg*3});
       // speed meter with the zone
       const mx=200,mw=560,y=110;c.fillStyle='rgba(0,0,0,.5)';rr(c,mx,y,mw,26,13);c.fill();
       c.fillStyle='rgba(80,200,90,.65)';c.fillRect(mx+(MG.zone-.9)/10*mw,y,1.8/10*mw,26);
