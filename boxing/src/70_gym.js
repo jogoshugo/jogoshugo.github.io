@@ -11,14 +11,14 @@ const SCORE_UNIT={bench:'reps',situps:'sit-ups',bag:'points',speedbag:'hits',rop
 const GYM={hud:true,t:0,sessions:0,
   enter(back){this.t=0;startMusic('gym');if(!back)this.sessions=0;this.reopen()},
   reopen(){updateHud();const ch=todayChallenge(),cm=MACHINES.find(m=>m.id===ch.m);const can=S.energy>=TRAIN_COST;
-    const mc=MACHINES.map(m=>`<div class="card ${can?'':'off'}" data-a="${can?'m':''}" data-v="${m.id}"><b>${m.icon} ${m.name}</b>Trains <span class="c">${STAT_NAMES[m.stat]}</span> (${S.stats[m.stat].toFixed(0)})<br><span class="sub">Best: ${S.best[m.id]||0} ${SCORE_UNIT[m.id]}</span></div>`).join('');
+    const mc=MACHINES.map(m=>`<div class="card ${can?'':'off'}" data-a="${can?'m':''}" data-v="${m.id}"><b>${m.icon} ${m.name}</b>${tl('Trains','Treina')} <span class="c">${STAT_NAMES[m.stat]}</span> (${S.stats[m.stat].toFixed(0)})<br><span class="sub">${tl('Best','Recorde')}: ${S.best[m.id]||0} ${SCORE_UNIT[m.id]}</span></div>`).join('');
     const ls=LESSONS.filter(l=>!S.moves.includes(l.id)).slice(0,2).map(l=>{const okS=Object.keys(l.req).every(k=>S.stats[k]>=l.req[k]),okT=!l.needTour||S.toursWon.includes(l.needTour),ok=okS&&okT&&S.energy>=LESSON_COST;
-      const need=Object.keys(l.req).map(k=>`<span class="${S.stats[k]>=l.req[k]?'c':'r'}">${STAT_NAMES[k]} ${l.req[k]}</span>`).join(', ')+(l.needTour?`, <span class="${okT?'c':'r'}">win the Regional</span>`:'');
-      return`<div class="card ${ok?'':'off'}" data-a="${ok?'lesson':''}" data-v="${l.id}"><b>🥊 ${l.name}</b>${l.teach}<br>Needs: ${need}</div>`}).join('');
-    panel(`<h2>Sal's Gym</h2><p class="sub">Each machine costs ${TRAIN_COST} energy. ${this.sessions?'Leaving the gym will use up this part of the day.':''}</p>
-      <p>📣 <b>Sal's challenge today:</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?'✅ done!':'→ reward $10 and extra training'}</p>
-      <div class="grid">${mc}</div>${ls?`<h3>Lessons with Coach Sal (${LESSON_COST} energy)</h3><div class="grid">${ls}</div>`:'<p class="sub">You have learned every move Sal knows!</p>'}
-      <button class="b dark" data-a="out">⬅ Leave the gym</button>`,
+      const need=Object.keys(l.req).map(k=>`<span class="${S.stats[k]>=l.req[k]?'c':'r'}">${STAT_NAMES[k]} ${l.req[k]}</span>`).join(', ')+(l.needTour?`, <span class="${okT?'c':'r'}">${tl('win the Regional','ganhar o Regional')}</span>`:'');
+      return`<div class="card ${ok?'':'off'}" data-a="${ok?'lesson':''}" data-v="${l.id}"><b>🥊 ${l.name}</b>${l.teach}<br>${tl('Needs','Precisa de')}: ${need}</div>`}).join('');
+    panel(`<h2>${tl("Sal's Gym",'Ginásio do Sal')}</h2><p class="sub">${tl(`Each machine costs ${TRAIN_COST} energy.`,`Cada máquina gasta ${TRAIN_COST} de energia.`)} ${this.sessions?tl('Leaving the gym will use up this part of the day.','Sair do ginásio gasta esta parte do dia.'):''}</p>
+      <p>📣 <b>${tl("Sal's challenge today:",'Desafio do Sal para hoje:')}</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?tl('✅ done!','✅ feito!'):tl('→ reward $10 and extra training','→ prémio $10 e treino extra')}</p>
+      <div class="grid">${mc}</div>${ls?`<h3>${tl('Lessons with Coach Sal','Aulas com o treinador Sal')} (${LESSON_COST} ${tl('energy','energia')})</h3><div class="grid">${ls}</div>`:`<p class="sub">${tl('You have learned every move Sal knows!','Já aprendeste todos os golpes que o Sal sabe!')}</p>`}
+      <button class="b dark" data-a="out">⬅ ${tl('Leave the gym','Sair do ginásio')}</button>`,
     {m:id=>{if(S.energy<TRAIN_COST)return;startMini(id)},lesson:id=>startLesson(id),out:()=>{if(this.sessions){spendTime(1)}setScene(TOWN)}},'wide');},
   update(dt){this.t+=dt},
   draw(c){drawGymBg(c,this.t);drawGymProps(c,this.t);drawPerson(c,860,490,1,-1,PEOPLE.sal.look,{t:this.t})}};
@@ -35,18 +35,18 @@ function startMini(id){useEnergy(TRAIN_COST);GYM.sessions++;MG=Object.assign({id
 function mgPop(txt,x,y,col='#ffd56a'){MG.fx.push({txt,x,y,col,t:0})}
 const MINI={hud:false,
   enter(){closePanel();const id=MG.id;
-    if(id==='speedbag')showPad(true,[{k:'left',t:'◀',s:'LEFT'}],[{k:'right',t:'▶',s:'RIGHT'}]);
-    else if(id==='run')showPad(true,[{k:'left',t:'◀',s:'LEFT'}],[{k:'right',t:'▶',s:'RIGHT'}]);
-    else if(id==='situps')showPad(true,[],[{k:'up',t:'▲',s:'UP'},{k:'down',t:'▼',s:'DOWN'}])},
+    if(id==='speedbag')showPad(true,[{k:'left',t:'◀',s:tl('LEFT','ESQ')}],[{k:'right',t:'▶',s:tl('RIGHT','DIR')}]);
+    else if(id==='run')showPad(true,[{k:'left',t:'◀',s:tl('LEFT','ESQ')}],[{k:'right',t:'▶',s:tl('RIGHT','DIR')}]);
+    else if(id==='situps')showPad(true,[],[{k:'up',t:'▲',s:tl('UP','CIMA')},{k:'down',t:'▼',s:tl('DOWN','BAIXO')}])},
   update(dt){if(!MG.ready||MG.done)return;if(MG.count>0){const b=Math.ceil(MG.count);MG.count-=dt;if(Math.ceil(MG.count)!==b&&MG.count>0)sfx('count');if(MG.count<=0){sfx('bell');MG.msg=''}return}
     MG.t+=dt;if(MG.time<99){MG.time-=dt;if(MG.time<=0){MG.time=0;finishMini();return}}
     MINIS[MG.id].update(dt);for(const f of MG.fx)f.t+=dt;MG.fx=MG.fx.filter(f=>f.t<1)},
   draw(c){drawGymBg(c,0);c.fillStyle='rgba(10,8,16,.35)';c.fillRect(0,0,W,H);c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);MINIS[MG.id].draw(c);
     // HUD
     const m=MACHINES.find(x=>x.id===MG.id);textC(c,m.name.toUpperCase(),480,36,30,'#ffd56a');
-    textC(c,`${MG.score} ${MG.id==='run'?'s in zone':SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
-    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done)textP(c,`Sal's challenge: ${ch.target}`,480,68,15,MG.score>=ch.target?'#8fe36a':'#c8bda8','center');
-    for(const f of MG.fx){c.globalAlpha=1-f.t;textC(c,f.txt,f.x,f.y-f.t*40,26,f.col);c.globalAlpha=1}
+    textC(c,`${MG.score} ${MG.id==='run'?tl('s in zone','s na zona'):SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
+    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done)textP(c,`${tl("Sal's challenge",'Desafio do Sal')}: ${ch.target}`,480,68,15,MG.score>=ch.target?'#8fe36a':'#c8bda8','center');
+    for(const f of MG.fx){c.globalAlpha=1-f.t;textC(c,T(f.txt),f.x,f.y-f.t*40,26,f.col);c.globalAlpha=1}
     if(MG.ready&&MG.count>0)textC(c,Math.ceil(MG.count),480,270,120,'#ffd56a');
     if(MG.msg)textC(c,MG.msg,480,120,30,'#fff')},
   pointerDown(x,y){if(!this.live())return;const M=MINIS[MG.id];M.tap&&M.tap(x,y)},
@@ -61,13 +61,13 @@ function finishMini(){MG.done=true;sfx('bell3');showPad(false);const M=MINIS[MG.
   const perf=clamp(M.perf(),0.1,1.3);let gain=trainGain(m.stat,perf);if(MG.id==='rope'&&S.gear.rope)gain+=trainGain('defense',perf*.15);
   S.rel.sal=Math.min(100,S.rel.sal+1);
   const rec=MG.score>(S.best[MG.id]||0);if(rec)S.best[MG.id]=MG.score;
-  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=ch.target){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>Challenge complete!</b> +$10 and extra training.</p>`;sfx('fanfare')}
+  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=ch.target){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>${tl('Challenge complete!','Desafio cumprido!')}</b> ${tl('+$10 and extra training.','+$10 e treino extra.')}</p>`;sfx('fanfare')}
   saveGame();
-  const grade=perf>=1.1?'AMAZING!':perf>=.85?'Great job!':perf>=.55?'Good work.':'Keep practising.';
-  setTimeout(()=>{panel(`<h2>${grade}</h2><p style="font-size:22px"><b>${MG.score}</b> ${SCORE_UNIT[MG.id]}${rec?' — 🏅 new best!':''}</p>
+  const grade=perf>=1.1?tl('AMAZING!','INCRÍVEL!'):perf>=.85?tl('Great job!','Muito bem!'):perf>=.55?tl('Good work.','Bom trabalho.'):tl('Keep practising.','Continua a treinar.');
+  setTimeout(()=>{panel(`<h2>${grade}</h2><p style="font-size:22px"><b>${MG.score}</b> ${SCORE_UNIT[MG.id]}${rec?tl(' — 🏅 new best!',' — 🏅 novo recorde!'):''}</p>
     <p>${STAT_NAMES[m.stat]} <span class="c">+${gain.toFixed(1)}</span> → ${S.stats[m.stat].toFixed(1)}</p>${chMsg}
-    <p class="sub">Energy left: ${Math.round(S.energy)}</p>
-    <button class="b" data-a="again" ${S.energy>=TRAIN_COST?'':'disabled'}>Again (−${TRAIN_COST} energy)</button><button class="b dark" data-a="back">Back to the gym</button>`,
+    <p class="sub">${tl('Energy left','Energia que resta')}: ${Math.round(S.energy)}</p>
+    <button class="b" data-a="again" ${S.energy>=TRAIN_COST?'':'disabled'}>${tl('Again','Outra vez')} (−${TRAIN_COST} ${tl('energy','energia')})</button><button class="b dark" data-a="back">${tl('Back to the gym','Voltar ao ginásio')}</button>`,
     {again:()=>{closePanel();startMini(MG.id)},back:()=>{setScene(GYM,true)}})},700)}
 
 // helper: the hero lying down (bench) or doing sit-ups, drawn from simple parts
@@ -99,7 +99,7 @@ const MINIS={
       const by=hand.hy;c.fillStyle='#bbb';c.fillRect(300,by-4,320,8);c.fillStyle='#222';for(const x of[300,620]){rr(c,x-12,by-40,24,80,6);c.fill();rr(c,x-(x<400?26:-2),by-32,14,64,5);c.fill()}
       // power meter
       c.fillStyle='rgba(0,0,0,.5)';rr(c,820,150,40,260,10);c.fill();c.fillStyle=MG.h>.8?'#8fe36a':'#f0a430';rr(c,826,404-MG.h*248,28,MG.h*248,8);c.fill();
-      textP(c,TOUCH?'TAP TAP TAP!':'CLICK FAST! (or Space)',480,470,22,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('TAP TAP TAP!','TOCA TOCA TOCA!'):tl('CLICK FAST! (or Space)','CLICA DEPRESSA! (ou Espaço)'),480,470,22,'#ffd56a','center','900')}},
   // ---- SIT-UPS: drag up and down ----
   situps:{init:()=>({a:0,aim:0,wasDown:true,drag:false,keyUp:false,keyDown:false}),
     update(dt){if(MG.keyUp)MG.aim=1;else if(MG.keyDown)MG.aim=0;const sp=dt*(2.6+S.stats.stamina/60);MG.a+=clamp(MG.aim-MG.a,-sp,sp);
@@ -111,8 +111,8 @@ const MINIS={
     draw(c){c.fillStyle='#2a6ad0';rr(c,240,410,460,22,8);c.fill();drawLying(c,520,402,S.look,MG.a*1.2,null,{mouth:MG.a>.5?'grit':'set',sweat:MG.t>8});
       // pointer guide
       c.fillStyle='rgba(0,0,0,.45)';rr(c,800,170,60,260,30);c.fill();c.fillStyle='#ffd56a';c.beginPath();c.arc(830,420-MG.a*240,22,0,7);c.fill();
-      const goUp=MG.wasDown;textC(c,goUp?'▲ UP!':'▼ DOWN!',830,goUp?140:460,26,goUp?'#8fe36a':'#ff9a6a');
-      textP(c,TOUCH?'Hold your finger and drag up & down':'Hold the mouse button and drag up & down (or ↑ ↓)',480,500,19,'#ffd56a','center','900')}},
+      const goUp=MG.wasDown;textC(c,goUp?tl('▲ UP!','▲ CIMA!'):tl('▼ DOWN!','▼ BAIXO!'),830,goUp?140:460,26,goUp?'#8fe36a':'#ff9a6a');
+      textP(c,TOUCH?tl('Hold your finger and drag up & down','Mantém o dedo e arrasta para cima e para baixo'):tl('Hold the mouse button and drag up & down (or ↑ ↓)','Carrega no rato e arrasta para cima e para baixo (ou ↑ ↓)'),480,500,19,'#ffd56a','center','900')}},
   // ---- HEAVY BAG: timing rings ----
   bag:{init:()=>({n:0,max:12,ring:null,gap:.6,swing:0,pose:0,pt:0,misses:0}),
     update(dt){MG.swing*=Math.pow(.05,dt);MG.pt=Math.max(0,MG.pt-dt);
@@ -128,7 +128,7 @@ const MINIS={
       drawBoxer(c,380,480,1,1,S.look,MG.pt>0?(MG.pose?POSES.cross:POSES.jab):POSES.guard,{});
       const R=MG.ring;if(R){c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(R.x,R.y,18,0,7);c.stroke();c.fillStyle='rgba(255,213,106,.35)';c.fill();
         c.strokeStyle=Math.abs(R.r-18)<6?'#8fe36a':'#ffd56a';c.lineWidth=5;c.beginPath();c.arc(R.x,R.y,Math.max(1,R.r),0,7);c.stroke()}
-      textP(c,`Target ${MG.n}/${MG.max}`,760,470,18,'#c8bda8','center');textP(c,TOUCH?'Tap when the ring touches the circle':'Click or Space when the ring touches the circle',480,505,19,'#ffd56a','center','900')}},
+      textP(c,`${tl('Target','Alvo')} ${MG.n}/${MG.max}`,760,470,18,'#c8bda8','center');textP(c,TOUCH?tl('Tap when the ring touches the circle','Toca quando o anel tocar no círculo'):tl('Click or Space when the ring touches the circle','Clica ou Espaço quando o anel tocar no círculo'),480,505,19,'#ffd56a','center','900')}},
   // ---- SPEED BAG: alternate left and right ----
   speedbag:{init:()=>({last:null,rb:0,ang:0,combo:0}),
     update(dt){MG.rb=Math.max(0,MG.rb-dt);MG.ang*=Math.pow(.004,dt)},
@@ -142,7 +142,7 @@ const MINIS={
       drawGlove(c,420+(lp?30:0),260-(lp?30:0),26,L.gloves,false);drawGlove(c,540-(rp?30:0),260-(rp?30:0),26,L.gloves,false);
       textC(c,'◀',300,300,60,MG.last==='right'?'#8fe36a':'rgba(255,255,255,.4)');textC(c,'▶',660,300,60,MG.last!=='right'?'#8fe36a':'rgba(255,255,255,.4)');
       if(MG.combo>2)textC(c,`Combo ${MG.combo}`,480,400,30,'#ffd56a');
-      textP(c,TOUCH?'Tap left, right, left, right... in rhythm':'← → ← → (or A / D) in rhythm',480,490,20,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('Tap left, right, left, right... in rhythm','Toca esquerda, direita, esquerda, direita... com ritmo'):tl('← → ← → (or A / D) in rhythm','← → ← → (ou A / D) com ritmo'),480,490,20,'#ffd56a','center','900')}},
   // ---- JUMP ROPE: jump when the rope reaches your feet ----
   rope:{init:()=>({th:-Math.PI/2,sp:5.4,air:0,trip:0,passed:false}),
     update(dt){if(MG.trip>0){MG.trip-=dt;return}MG.air=Math.max(0,MG.air-dt);const prev=MG.th;MG.th+=MG.sp*dt;
@@ -159,7 +159,7 @@ const MINIS={
       const drawRope=()=>{c.strokeStyle='#ffd56a';c.lineWidth=4;c.beginPath();c.moveTo(cx-50,cy-120);c.quadraticCurveTo(cx,cy-120+ry+rx*10,cx+50,cy-120);c.stroke()};
       if(!front)drawRope();drawPerson(c,cx,cy,1.1,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,beard:L.beard,shoes:L.shoes},{t:MG.t,mouth:MG.trip>0?'ouch':'smile'});
       if(front)drawRope();c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(cx,474,40,7,0,0,7);c.fill();
-      textP(c,TOUCH?'Tap to jump when the rope reaches your feet':'Space to jump when the rope reaches your feet',480,505,20,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('Tap to jump when the rope reaches your feet','Toca para saltar quando a corda chega aos pés'):tl('Space to jump when the rope reaches your feet','Espaço para saltar quando a corda chega aos pés'),480,505,20,'#ffd56a','center','900')}},
   // ---- TREADMILL: alternate to run, stay in the green zone ----
   run:{init:()=>({v:0,last:null,zone:4,zt:0,in:0,leg:0}),
     update(dt){MG.v=Math.max(0,MG.v-dt*2.4);MG.zt+=dt;const z=4+Math.sin(MG.zt*.45)*1.6+MG.t*.06;MG.zone=z;MG.leg+=MG.v*dt*2;
@@ -175,12 +175,12 @@ const MINIS={
       const mx=200,mw=560,y=110;c.fillStyle='rgba(0,0,0,.5)';rr(c,mx,y,mw,26,13);c.fill();
       c.fillStyle='rgba(80,200,90,.65)';c.fillRect(mx+(MG.zone-.9)/10*mw,y,1.8/10*mw,26);
       c.fillStyle='#ffd56a';c.beginPath();c.arc(mx+MG.v/10*mw,y+13,14,0,7);c.fill();
-      textP(c,MG.v<MG.zone-.9?'Faster!':MG.v>MG.zone+.9?'Slow down!':'Perfect pace!',480,160,22,MG.v<MG.zone-.9||MG.v>MG.zone+.9?'#ff9a6a':'#8fe36a','center','900');
-      textP(c,TOUCH?'Tap ◀ ▶ one after the other to run':'← → one after the other to run (or A / D)',480,505,20,'#ffd56a','center','900')}}};
+      textP(c,MG.v<MG.zone-.9?tl('Faster!','Mais depressa!'):MG.v>MG.zone+.9?tl('Slow down!','Mais devagar!'):tl('Perfect pace!','Ritmo perfeito!'),480,160,22,MG.v<MG.zone-.9||MG.v>MG.zone+.9?'#ff9a6a':'#8fe36a','center','900');
+      textP(c,TOUCH?tl('Tap ◀ ▶ one after the other to run','Toca ◀ ▶ alternadamente para correr'):tl('← → one after the other to run (or A / D)','← → alternadamente para correr (ou A / D)'),480,505,20,'#ffd56a','center','900')}}};
 
 // ---------- LESSONS: copy Sal's combo on the pads ----------
 const LESSON_SCENE={hud:false,
-  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:'DUCK',s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:MOVES[m].name.toUpperCase(),s:MOVES[m].key})))},
+  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:MOVES[m].name.toUpperCase(),s:MOVES[m].key})))},
   update(dt){const L=LS;if(!L||L.done)return;L.t+=dt;L.pt=Math.max(0,L.pt-dt);
     if(L.phase==='show'){L.st+=dt;if(L.st>.55){L.st=0;L.si++;if(L.si<L.combo.length){sfx('whoosh')}else{L.phase='input';L.inT=0;L.pos=0}}}
     else if(L.phase==='input'){L.inT+=dt;if(L.inT>1.6)lessonFail('Too slow!')}
@@ -198,15 +198,15 @@ const LESSON_SCENE={hud:false,
     c.strokeStyle='#3a4a6a';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(605,330);c.lineTo(px+12,py+6);c.stroke();
     c.fillStyle=show?'#ffd56a':'#f0a430';c.beginPath();c.ellipse(px,py,18,24,0,0,7);c.fill();if(show){c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}
     c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);
-    textC(c,LESSONS.find(x=>x.id===L.id).name.toUpperCase(),480,36,30,'#ffd56a');textP(c,`Combo ${Math.min(L.ok+1,3)} of 3 · mistakes ${L.fails}/2`,480,66,16,'#c8bda8','center');
+    textC(c,LESSONS.find(x=>x.id===L.id).name.toUpperCase(),480,36,30,'#ffd56a');textP(c,tl(`Combo ${Math.min(L.ok+1,3)} of 3 · mistakes ${L.fails}/2`,`Combinação ${Math.min(L.ok+1,3)} de 3 · erros ${L.fails}/2`),480,66,16,'#c8bda8','center');
     // the combo strip
     const n=L.combo.length,x0=480-(n-1)*45;for(let i=0;i<n;i++){const m=L.combo[i],x=x0+i*90,lit=L.phase==='show'?i<=L.si:i<L.pos;
       c.fillStyle=lit?(L.phase==='show'?'#f0a430':'#4fbf6a'):'rgba(255,255,255,.12)';rr(c,x-40,100,80,54,10);c.fill();
-      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?'DUCK':MOVES[m].name.toUpperCase(),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
+      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?tl('DUCK','BAIXAR'):MOVES[m].name.toUpperCase(),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
       else textC(c,'?',x,127,26,'#fff')}
-    if(L.phase==='input'){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(380,170,200,8);c.fillStyle='#ffd56a';c.fillRect(380,170,200*(1-L.inT/1.6),8);textP(c,'Your turn! Repeat the combo',480,196,20,'#8fe36a','center','900')}
-    else if(L.phase==='show')textP(c,'Watch Sal\'s pads...',480,196,20,'#ffd56a','center','900');
-    if(L.msg)textC(c,L.msg,480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
+    if(L.phase==='input'){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(380,170,200,8);c.fillStyle='#ffd56a';c.fillRect(380,170,200*(1-L.inT/1.6),8);textP(c,tl('Your turn! Repeat the combo','A tua vez! Repete a combinação'),480,196,20,'#8fe36a','center','900')}
+    else if(L.phase==='show')textP(c,tl('Watch Sal\'s pads...','Vê as manoplas do Sal...'),480,196,20,'#ffd56a','center','900');
+    if(L.msg)textC(c,T(L.msg),480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
 let LS=null;
 function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
 function startLesson(id){const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
@@ -217,5 +217,5 @@ function lessonNext(first){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.msg='';
 function lessonFail(msg){const L=LS;L.fails++;L.msg=msg;sfx('miss');if(L.fails>=2){L.done=true;showPad(false);
     setTimeout(()=>say([{who:'sal',text:"Not today, kid. Rest, train, and we'll try again. Even I needed a hundred tries."}],()=>setScene(GYM,true)),700)}else{L.phase='pause';L.st=0;L.ok=Math.max(0,L.ok)}}
 function lessonPass(){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.done=true;showPad(false);S.moves.push(les.id);S.rel.sal=Math.min(100,S.rel.sal+6);saveGame();sfx('fanfare');
-  const how={hook:'Press L (or the HOOK button) in a fight.',dodge:'Press A or ↓ (or DUCK) just before a punch lands.',body:'Press U (or BODY) in a fight.',upper:'Press I (or UPPERCUT) in a fight.',counter:'Dodge a punch, then punch right away for double damage.',special:'Land punches to fill the comet bar, then press O (or COMET).'}[les.id];
-  say([{who:'sal',text:"That's it! That's the one. You've earned it."},{who:'none',text:`🥊 New skill: ${les.name}! ${how}`}],()=>setScene(GYM,true))}
+  const how=(LANG==='pt'?{hook:'Carrega no L (ou no botão GANCHO) numa luta.',dodge:'Carrega no A ou ↓ (ou BAIXAR) mesmo antes de um soco chegar.',body:'Carrega no U (ou CORPO) numa luta.',upper:'Carrega no I (ou UPPERCUT) numa luta.',counter:'Esquiva um soco e responde logo para fazer o dobro do dano.',special:'Acerta socos para encher a barra do cometa e depois carrega no O (ou COMETA).'}:{hook:'Press L (or the HOOK button) in a fight.',dodge:'Press A or ↓ (or DUCK) just before a punch lands.',body:'Press U (or BODY) in a fight.',upper:'Press I (or UPPERCUT) in a fight.',counter:'Dodge a punch, then punch right away for double damage.',special:'Land punches to fill the comet bar, then press O (or COMET).'})[les.id];
+  say([{who:'sal',text:"That's it! That's the one. You've earned it."},{who:'none',text:`🥊 ${tl('New skill','Nova técnica')}: ${les.name}! ${how}`}],()=>setScene(GYM,true))}

@@ -20,11 +20,11 @@ function startFight(cfg){closePanel();const o=OPP[cfg.opp];
   setScene(FIGHT)}
 const FIGHT={hud:false,
   enter(){startMusic('fight');$('corner').classList.add('low');sfx('crowd',1.3);const has=m=>S.moves.includes(m);
-    showPad(true,[{k:'block',t:'BLOCK',s:'Space'},{k:'dodge',t:'DUCK',s:'A',cls:has('dodge')?'':'lock'}],
-      [{k:'jab',t:'JAB',s:'J'},{k:'cross',t:'CROSS',s:'K'},{k:'hook',t:'HOOK',s:'L',cls:has('hook')?'':'lock'},{k:'upper',t:'UPPER',s:'I',cls:has('upper')?'':'lock'},{k:'body',t:'BODY',s:'U',cls:has('body')?'':'lock'},{k:'special',t:'COMET',s:'O',cls:'sp'+(has('special')?'':' lock')}]);
-    const o=F.O,cfg=F.cfg;const title=cfg.kind==='tour'?`${TOURS.find(t=>t.id===cfg.tour).name} · ${['Quarter-final','Semi-final','FINAL'][cfg.idx]}`:cfg.kind==='street'?'Back alley fight':cfg.kind==='defense'?'World title defense':'Exhibition';
+    showPad(true,[{k:'block',t:tl('BLOCK','DEFESA'),s:tl('Space','Espaço')},{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A',cls:has('dodge')?'':'lock'}],
+      [{k:'jab',t:'JAB',s:'J'},{k:'cross',t:tl('CROSS','DIRETO'),s:'K'},{k:'hook',t:tl('HOOK','GANCHO'),s:'L',cls:has('hook')?'':'lock'},{k:'upper',t:'UPPER',s:'I',cls:has('upper')?'':'lock'},{k:'body',t:tl('BODY','CORPO'),s:'U',cls:has('body')?'':'lock'},{k:'special',t:tl('COMET','COMETA'),s:'O',cls:'sp'+(has('special')?'':' lock')}]);
+    const o=F.O,cfg=F.cfg;const title=cfg.kind==='tour'?`${TOURS.find(t=>t.id===cfg.tour).name} · ${roundName(cfg.idx)}`:cfg.kind==='street'?tl('Back alley fight','Luta no beco'):cfg.kind==='defense'?tl('World title defense','Defesa do título mundial'):tl('Exhibition','Exibição');
     F.title=title;
-    const lines=[{who:'ann',text:`${title}! In the blue corner... ${o.name}${o.nick?` "${o.nick}"`:''}! And in the red corner... {name}!`},{who:'sal',text:`${STYLE_INFO[o.style]}${S.moves.includes('dodge')?'':' Keep your guard up: hold BLOCK when you see the "!"'}`}];
+    const lines=[{who:'ann',text:tl(`${title}! In the blue corner... ${o.name}${o.nick?` "${o.nick}"`:''}! And in the red corner... {name}!`,`${title}! No canto azul... ${o.name}${o.nick?` "${o.nick}"`:''}! E no canto vermelho... {name}!`)},{who:'sal',text:`${STYLE_INFO[o.style]}${S.moves.includes('dodge')?'':tl(' Keep your guard up: hold BLOCK when you see the "!"',' Mantém a guarda: carrega em DEFESA quando vires o "!"')}`}];
     if(o.rival&&cfg.idx===2&&cfg.tour==='national')lines.push({who:'dante',text:"This time there's no luck to save you, alley rat."});
     if(o.champ)lines.push({who:'kane',text:'Come then. Show me this famous heart.'});
     say(lines,()=>{F.phase='ready';F.t=0})},
@@ -126,7 +126,7 @@ function getUp(f){f.st='idle';f.hp=f.maxHp*(f===F.P?.4:Math.max(.25,.45-.1*f.dow
 function endRound(){sfx('bell3');if(F.round>=F.cfg.rounds){fightOver(F.P.pts>=F.E.pts,'Decision');return}
   F.phase='between';F.bt=4;for(const f of[F.P,F.E]){f.hp=Math.min(f.maxHp,f.hp+(f.maxHp-f.hp)*.25);f.sta=f.maxSta;f.st='idle';f.blockHeld=false;setPose(f,POSES.guard)}
   F.tip=pick(["Watch for the \"!\" — block or duck!","Body shots slow him down. Then go upstairs!","Don't punch when you're tired. Breathe!","Hit him while he winds up: that's when he's open!","Jab, jab, then the big one. Mix it up!"])}
-function startRound(){F.round++;F.clock=ROUND_T;F.phase='fight';sfx('bell');fxText(`ROUND ${F.round}`,480,200,'#ffd56a',50,1.2)}
+function startRound(){F.round++;F.clock=ROUND_T;F.phase='fight';sfx('bell');fxText(`${tl('ROUND','ASSALTO')} ${F.round}`,480,200,'#ffd56a',50,1.2)}
 
 // ---------- after the fight ----------
 function fightOver(win,how){if(F.phase==='over')return;F.phase='over';F.result={win,how};sfx(win?'fanfare':'sad');sfx('crowd',2);
@@ -140,16 +140,16 @@ function fightOver(win,how){if(F.phase==='over')return;F.phase='over';F.result={
   if(cfg.kind==='defense'&&win)S.defenses++;
   if(cfg.kind==='tour'){const t=TOURS.find(x=>x.id===cfg.tour);
     if(win){S.tour.idx++;if(S.tour.idx>=3){S.toursWon.push(t.id);S.tour=null;S.rank=t.rank;after=()=>trophy(t)}}
-    else{S.tour=null;lines.push({who:'sal',text:`You're out of the ${t.name}. It happens to everyone. Train, then sign up again.`})}}
+    else{S.tour=null;lines.push({who:'sal',text:tl(`You're out of the ${t.name}. It happens to everyone. Train, then sign up again.`,`Estás fora do ${t.name}. Acontece a todos. Treina e inscreve-te outra vez.`)})}}
   S.money+=money;spendTime(1);saveGame();
-  setTimeout(()=>{showPad(false);panel(`<h2>${win?'YOU WIN!':'You lost...'}</h2><p style="font-size:18px">${how==='KO'?(win?'Knockout! 💥':'Knocked out.'):'Decision of the judges'} · Round ${F.round}</p>
-    <p>Punches landed: <b>${P.landed}</b> of ${P.thrown} · Damage ${Math.round(P.pts)} vs ${Math.round(F.E.pts)}</p>
-    ${money?`<p>💰 Prize: <b>$${money}</b></p>`:''}${S.rank?`<p>🏆 World rank: <b>#${S.rank}</b></p>`:''}
-    <p class="sub">−35 energy. Every fight makes you a little better at everything.</p><button class="b" data-a="ok">Continue</button>`,
+  setTimeout(()=>{showPad(false);panel(`<h2>${win?tl('YOU WIN!','GANHASTE!'):tl('You lost...','Perdeste...')}</h2><p style="font-size:18px">${how==='KO'?(win?tl('Knockout! 💥','KO! 💥'):tl('Knocked out.','Foste ao tapete.')):tl('Decision of the judges','Decisão dos juízes')} · ${tl('Round','Assalto')} ${F.round}</p>
+    <p>${tl('Punches landed','Socos certeiros')}: <b>${P.landed}</b> ${tl('of','de')} ${P.thrown} · ${tl('Damage','Dano')} ${Math.round(P.pts)} vs ${Math.round(F.E.pts)}</p>
+    ${money?`<p>💰 ${tl('Prize','Prémio')}: <b>$${money}</b></p>`:''}${S.rank?`<p>🏆 ${tl('World rank','Ranking mundial')}: <b>#${S.rank}</b></p>`:''}
+    <p class="sub">${tl('−35 energy. Every fight makes you a little better at everything.','−35 de energia. Cada luta torna-te um pouco melhor em tudo.')}</p><button class="b" data-a="ok">${tl('Continue','Continuar')}</button>`,
     {ok:()=>{closePanel();const go=()=>{if(after)after();else setScene(TOWN)};if(lines.length)say(lines,go);else go()}})},2200)}
 function lastTourRank(){let r=1000;for(const t of TOURS)if(S.toursWon.includes(t.id))r=t.rank;return r}
 function trophy(t){setScene(TOWN);sfx('fanfare');
-  const lines=[{who:'ann',text:`Ladies and gentlemen... the winner of the ${t.name}... {name}!`},{who:'none',text:`🏆 You won the ${t.name}! You are now ranked #${t.rank} in the world.`}];
+  const lines=[{who:'ann',text:tl(`Ladies and gentlemen... the winner of the ${t.name}... {name}!`,`Senhoras e senhores... o vencedor do ${t.name}... {name}!`)},{who:'none',text:tl(`🏆 You won the ${t.name}! You are now ranked #${t.rank} in the world.`,`🏆 Ganhaste o ${t.name}! Agora és o nº ${t.rank} do mundo.`)}];
   const extra={city:[{who:'sal',text:"Not bad for an alley kid. Now the real work starts."},{who:'mom',text:'Bia and Tito made a poster with your name! It is on the fridge... well, on the wall.'}],
     regional:[{who:'dante',text:"This isn't over. We'll meet again at the Nationals."},{who:'sal',text:"I think you're ready for the Comet Punch. Come see me at the gym."}],
     national:[{who:'dante',text:'...Good fight. You earned it. Next time I win.'},{who:'nico',text:"NATIONAL CHAMPION! I'm going to cry. I'm already crying!"}],
@@ -181,30 +181,30 @@ function drawFight(c){if(!F)return;const t=F.t;c.save();if(F.shake>0)c.translate
   if(E.st==='wind'||E.st==='strike'){draws[0]();draws[1]()}else{draws[1]();draws[0]()}
   // the warning "!" while the opponent winds up
   if(E.st==='wind'&&E.t<E.dur-.02){const big=MOVES[E.mv].heavy;const pulse=1+Math.sin(t*30)*.12;textC(c,'!',EX-10,FY-300,52*pulse,big?'#ff6a55':'#ffd56a');
-    if(MOVES[E.mv].low)textP(c,'body',EX-10,FY-262,14,'#ffd56a','center','900')}
-  if(F.counterT>0)textC(c,'COUNTER!',PX,FY-300,22,'#8fe36a');
+    if(MOVES[E.mv].low)textP(c,tl('body','corpo'),EX-10,FY-262,14,'#ffd56a','center','900')}
+  if(F.counterT>0)textC(c,tl('COUNTER!','CONTRA!'),PX,FY-300,22,'#8fe36a');
   // effects
   for(const f of F.fx){const k=f.t/(f.life||.9);if(f.spark){c.strokeStyle='#fff8c0';c.lineWidth=4;const r=(f.big?50:30)*(.4+k);c.globalAlpha=1-k;
       for(let i=0;i<8;i++){const a=i*Math.PI/4+.3;c.beginPath();c.moveTo(f.x+Math.cos(a)*r*.4,f.y+Math.sin(a)*r*.4);c.lineTo(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r);c.stroke()}c.globalAlpha=1;continue}
-    c.globalAlpha=k>.7?(1-k)/.3:1;textC(c,f.txt,f.x,f.y-k*30,f.size,f.col);c.globalAlpha=1}
+    c.globalAlpha=k>.7?(1-k)/.3:1;textC(c,T(f.txt),f.x,f.y-k*30,f.size,f.col);c.globalAlpha=1}
   c.restore();
   // HUD
   drawFightBars(c,30,20,P,S.name,false);drawFightBars(c,W-30,20,E,F.O.name,true);
   c.fillStyle='rgba(10,8,16,.85)';rr(c,420,14,120,62,12);c.fill();c.strokeStyle='#f0a430';c.lineWidth=2;c.stroke();
-  textC(c,`ROUND ${F.round}/${F.cfg.rounds}`,480,32,15,'#ffd56a','900','center',false);
+  textC(c,`${tl('ROUND','ASSALTO')} ${F.round}/${F.cfg.rounds}`,480,32,15,'#ffd56a','900','center',false);
   const s=Math.ceil(F.clock);textC(c,`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`,480,58,26,s<=10?'#ff6a55':'#fff','900','center',false);
   if(S.moves.includes('special')){c.fillStyle='rgba(0,0,0,.6)';rr(c,30,92,180,12,6);c.fill();c.fillStyle=F.comet>=100?'#ff6a3a':'#ff9a6a';rr(c,30,92,180*F.comet/100,12,6);c.fill();
-    textP(c,F.comet>=100?'COMET READY! (O)':'comet',36,112,12,F.comet>=100?'#ffd56a':'#c8bda8');
+    textP(c,F.comet>=100?tl('COMET READY! (O)','COMETA PRONTO! (O)'):tl('comet','cometa'),36,112,12,F.comet>=100?'#ffd56a':'#c8bda8');
     const b=$('pad_special');if(b)b.classList.toggle('ready',F.comet>=100)}
   textP(c,F.title||'',480,96,13,'#c8bda8','center');
   if(F.phase==='down'){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(0,0,W,H);textC(c,`${F.count||''}`,480,300,110,'#fff');
-    if(F.downWho==='P'){const f=F.P;textC(c,f.downs>=3?'Three knockdowns...':TOUCH?'TAP TAP TAP TO GET UP!':'CLICK or PRESS SPACE FAST TO GET UP!',480,170,30,'#ffd56a');
+    if(F.downWho==='P'){const f=F.P;textC(c,f.downs>=3?tl('Three knockdowns...','Três quedas...'):TOUCH?tl('TAP TAP TAP TO GET UP!','TOCA TOCA TOCA PARA TE LEVANTARES!'):tl('CLICK or PRESS SPACE FAST TO GET UP!','CLICA OU CARREGA NO ESPAÇO DEPRESSA PARA TE LEVANTARES!'),480,170,LANG==='pt'?24:30,'#ffd56a');
       c.fillStyle='rgba(0,0,0,.6)';rr(c,300,390,360,24,12);c.fill();c.fillStyle='#ff6a55';rr(c,300,390,360*clamp(F.mash/F.mashNeed,0,1),24,12);c.fill();
-      textP(c,`Heart ${heart().toFixed(2)}× — your family and friends are cheering!`,480,432,15,'#ffd56a','center')}}
-  if(F.phase==='between'){c.fillStyle='rgba(0,0,0,.45)';c.fillRect(0,0,W,H);textC(c,`END OF ROUND ${F.round}`,480,200,46,'#ffd56a');textP(c,`Sal: "${F.tip}"`,480,260,20,'#fff','center');
-    textP(c,`Score so far: you ${Math.round(F.P.pts)} · ${F.O.name} ${Math.round(F.E.pts)}`,480,300,16,'#c8bda8','center')}
-  if(F.phase==='over'){const w=F.result.win;textC(c,w?(F.result.how==='KO'?'KNOCKOUT!':'YOU WIN!'):(F.result.how==='KO'?'KNOCKED OUT':'DEFEAT'),480,220,70,w?'#ffd56a':'#ff6a55')}
-  if(F.phase==='ready')textC(c,'GET READY',480,220,50,'#fff')}
+      textP(c,tl(`Heart ${heart().toFixed(2)}× — your family and friends are cheering!`,`Coração ${heart().toFixed(2)}× — a tua família e os teus amigos estão a apoiar-te!`),480,432,15,'#ffd56a','center')}}
+  if(F.phase==='between'){c.fillStyle='rgba(0,0,0,.45)';c.fillRect(0,0,W,H);textC(c,tl(`END OF ROUND ${F.round}`,`FIM DO ${F.round}º ASSALTO`),480,200,46,'#ffd56a');textP(c,`Sal: "${T(F.tip)}"`,480,260,20,'#fff','center');
+    textP(c,`${tl('Score so far: you','Pontos até agora: tu')} ${Math.round(F.P.pts)} · ${F.O.name} ${Math.round(F.E.pts)}`,480,300,16,'#c8bda8','center')}
+  if(F.phase==='over'){const w=F.result.win;textC(c,w?(F.result.how==='KO'?tl('KNOCKOUT!','KO!'):tl('YOU WIN!','GANHASTE!')):(F.result.how==='KO'?tl('KNOCKED OUT','AO TAPETE'):tl('DEFEAT','DERROTA')),480,220,70,w?'#ffd56a':'#ff6a55')}
+  if(F.phase==='ready')textC(c,tl('GET READY','PREPARA-TE'),480,220,50,'#fff')}
 function drawFightBars(c,x,y,f,name,right){const w=330,d=right?-1:1,x0=right?x-w:x;
   textC(c,name.toUpperCase(),right?x:x,y+8,18,'#fff','900',right?'right':'left');
   c.fillStyle='rgba(0,0,0,.6)';rr(c,x0,y+22,w,20,8);c.fill();const hp=f.hp/f.maxHp;c.fillStyle=hp>.5?'#4fbf6a':hp>.25?'#f0a430':'#e0442a';

@@ -39,14 +39,14 @@ addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;
 let AC=null,master=null,sfxBus=null,musBus=null;
 const SET=(()=>{try{return JSON.parse(localStorage.getItem('beltSettings'))||{}}catch(e){return{}}})();
 let soundOn=SET.sound!==false,musicOn=SET.music!==false;
-function saveSettings(){try{localStorage.setItem('beltSettings',JSON.stringify({sound:soundOn,music:musicOn}))}catch(e){}}
+function saveSettings(){try{localStorage.setItem('beltSettings',JSON.stringify({sound:soundOn,music:musicOn,lang:SET.lang}))}catch(e){}}
 function audioUnlock(){if(AC){if(AC.state==='suspended')AC.resume();return}
   try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.8;master.connect(AC.destination);
     sfxBus=AC.createGain();sfxBus.gain.value=soundOn?1:0;sfxBus.connect(master);musBus=AC.createGain();musBus.gain.value=musicOn?.42:0;musBus.connect(master);
     noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     if(wantTrack)startMusic(wantTrack,true)}catch(e){AC=null}}
 let noiseBuf=null;
-function updateSoundBtns(){$('btnMusic').classList.toggle('off',!musicOn);$('btnSound').classList.toggle('off',!soundOn)}
+function updateSoundBtns(){$('btnMusic').textContent='♪ '+tl('Music','Música');$('btnMusic').classList.toggle('off',!musicOn);$('btnSound').classList.toggle('off',!soundOn)}
 function toggleMusic(){musicOn=!musicOn;saveSettings();updateSoundBtns();if(musBus)musBus.gain.setTargetAtTime(musicOn?.42:0,AC.currentTime,.05)}
 function toggleSound(){soundOn=!soundOn;saveSettings();updateSoundBtns();if(sfxBus)sfxBus.gain.setTargetAtTime(soundOn?1:0,AC.currentTime,.05)}
 $('btnMusic').onclick=()=>{audioUnlock();toggleMusic()};$('btnSound').onclick=()=>{audioUnlock();toggleSound()};
@@ -115,4 +115,4 @@ let S=null; // the fighter being played
 function saveGame(){if(!S)return;S.saved=Date.now();const i=DB.chars.findIndex(c=>c.id===S.id);if(i<0)DB.chars.push(S);else DB.chars[i]=S;DB.cur=S.id;saveDB()}
 
 // ---------- toast ----------
-function toast(msg){const d=document.createElement('div');d.innerHTML=msg;$('toast').appendChild(d);setTimeout(()=>d.remove(),2700)}
+function toast(msg){msg=T(msg);const d=document.createElement('div');d.innerHTML=msg;$('toast').appendChild(d);setTimeout(()=>d.remove(),2700)}

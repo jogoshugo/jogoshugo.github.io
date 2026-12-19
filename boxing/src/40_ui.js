@@ -18,11 +18,11 @@ function dlgShow(){const L=dlg.lines[dlg.i];const who=L.who||'hero';
   $('dlgName').textContent=who==='hero'?S.name:who==='none'?'':(PEOPLE[who]?PEOPLE[who].name:who);
   $('dlgFace').style.display=who==='none'?'none':'block';$('dialog').style.paddingLeft=who==='none'?'16px':'124px';
   if(who!=='none')drawPortrait($('dlgFace'),who);
-  dlg.full=fill(L.text);dlg.shown=0;$('dlgText').textContent='';$('dlgChoices').innerHTML='';$('dlgNext').style.display='none';}
+  dlg.full=fill(T(L.text));dlg.shown=0;$('dlgText').textContent='';$('dlgChoices').innerHTML='';$('dlgNext').style.display='none';}
 function dlgTick(dt){if(!dlg.open)return;if(dlg.shown<dlg.full.length){dlg.shown=Math.min(dlg.full.length,dlg.shown+dt*55);$('dlgText').textContent=dlg.full.slice(0,Math.floor(dlg.shown));
     if(dlg.shown>=dlg.full.length)dlgReady()}}
 function dlgReady(){const L=dlg.lines[dlg.i];$('dlgText').textContent=dlg.full;
-  if(L.choices){$('dlgChoices').innerHTML=L.choices.map((c,i)=>`<button class="b small" data-c="${i}">${esc(fill(c.t))}</button>`).join('');$('dlgNext').style.display='none'}
+  if(L.choices){$('dlgChoices').innerHTML=L.choices.map((c,i)=>`<button class="b small" data-c="${i}">${esc(fill(T(c.t)))}</button>`).join('');$('dlgNext').style.display='none'}
   else $('dlgNext').style.display='block'}
 function dlgAdvance(){const L=dlg.lines[dlg.i];if(dlg.shown<dlg.full.length){dlg.shown=dlg.full.length;dlgReady();return}
   if(L.choices)return;sfx('click');dlg.i++;if(dlg.i>=dlg.lines.length)dlgClose();else dlgShow()}
@@ -33,28 +33,28 @@ $('dialog').addEventListener('click',e=>{audioUnlock();const b=e.target.closest(
 
 // ---------- HUD ----------
 function bar(v,max,cls=''){return`<span class="bar ${cls}"><i style="width:${clamp(v/max*100,0,100)}%"></i></span>`}
-function rankText(r){return r?('#'+r):'Unranked'}
+function rankText(r){return r?('#'+r):tl('Unranked','Sem ranking')}
 function updateHud(){const h=$('hud');if(!S||!scene||!scene.hud){h.hidden=true;return}h.hidden=false;
-  h.innerHTML=`<span class="nm">${esc(S.name)}</span><span class="pill">Day ${S.day} · ${DAY_PARTS[S.part]}</span>
-  <span class="pill" title="Energy">⚡ ${bar(S.energy,maxEnergy(),'g')}</span><span class="pill" title="Food">🍞 ${bar(S.food,100)}</span>
-  <span class="pill">💰 $${S.money}</span><span class="pill" title="World ranking">🏆 ${rankText(S.rank)}</span>
-  <span class="pill" title="Family helped">🏠 ${familyPct()}%</span><span class="sp"></span>
-  <button class="b dark small" id="hudStats">📋 Me</button>`;
+  h.innerHTML=`<span class="nm">${esc(S.name)}</span><span class="pill">${tl('Day','Dia')} ${S.day} · ${DAY_PARTS[S.part]}</span>
+  <span class="pill" title="${tl('Energy','Energia')}">⚡ ${bar(S.energy,maxEnergy(),'g')}</span><span class="pill" title="${tl('Food','Comida')}">🍞 ${bar(S.food,100)}</span>
+  <span class="pill">💰 $${S.money}</span><span class="pill" title="${tl('World ranking','Ranking mundial')}">🏆 ${rankText(S.rank)}</span>
+  <span class="pill" title="${tl('Family helped','Família ajudada')}">🏠 ${familyPct()}%</span><span class="sp"></span>
+  <button class="b dark small" id="hudStats">📋 ${tl('Me','Eu')}</button>`;
   $('hudStats').onclick=()=>{sfx('click');showStats()}}
 function maxEnergy(){return 100+(S.couple?10:0)}
 
 // ---------- the fighter's card ----------
 function overall(st=S.stats){return Math.round((st.power+st.speed+st.stamina+st.defense)/4)}
 function showStats(back){const st=S.stats;const fam=familyPct();
-  const mv=['jab','cross','hook','dodge','body','upper','counter','special'].map(m=>{const has=S.moves.includes(m);const n=MOVES[m]?MOVES[m].name:m==='dodge'?'Dodge':'Counter';return`<span class="pill" style="opacity:${has?1:.35}">${has?'✅':'🔒'} ${n}</span>`}).join('');
-  panel(`<h2>${esc(S.name)}</h2><p class="sub">Overall <b>${overall()}</b> · Rank ${rankText(S.rank)} · ${S.wins} wins, ${S.losses} losses, ${S.kos} KOs${S.legend?` · 👑 Champion, ${S.defenses} title defenses`:''}</p>
+  const mv=['jab','cross','hook','dodge','body','upper','counter','special'].map(m=>{const has=S.moves.includes(m);const n=MOVES[m]?MOVES[m].name:m==='dodge'?tl('Dodge','Esquiva'):tl('Counter','Contra-ataque');return`<span class="pill" style="opacity:${has?1:.35}">${has?'✅':'🔒'} ${n}</span>`}).join('');
+  panel(`<h2>${esc(S.name)}</h2><p class="sub">${tl('Overall','Geral')} <b>${overall()}</b> · ${tl('Rank','Ranking')} ${rankText(S.rank)} · ${S.wins} ${tl('wins','vitórias')}, ${S.losses} ${tl('losses','derrotas')}, ${S.kos} KOs${S.legend?` · 👑 ${tl('Champion','Campeão')}, ${S.defenses} ${tl('title defenses','defesas do título')}`:''}</p>
   <table class="st">${Object.keys(STAT_NAMES).map(k=>`<tr><td>${STAT_NAMES[k]}</td><td>${bar(st[k],100,'b')}</td><td><b>${st[k].toFixed(1)}</b></td></tr>`).join('')}</table>
-  <h3>Punches & skills</h3><div>${mv}</div>
-  <h3>People</h3><div><span class="pill">🏠 Family ${bar(fam,100,'g')} ${fam}%</span> <span class="pill">🧢 Nico ${bar(S.rel.nico,100,'b')}</span> <span class="pill">🥊 Sal ${bar(S.rel.sal,100,'b')}</span>
-  ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?' (together)':''}</span>`:''}</div>
-  <p class="sub">Heart (how fast you get up after a knockdown): <b>${heart().toFixed(2)}×</b></p>
-  <button class="b" data-a="ok">OK</button><button class="b dark small" data-a="menu">Save & quit to menu</button>`,
-  {ok:()=>{closePanel();if(back)back();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)}})}
+  <h3>${tl('Punches & skills','Golpes e técnicas')}</h3><div>${mv}</div>
+  <h3>${tl('People','Pessoas')}</h3><div><span class="pill">🏠 ${tl('Family','Família')} ${bar(fam,100,'g')} ${fam}%</span> <span class="pill">🧢 Nico ${bar(S.rel.nico,100,'b')}</span> <span class="pill">🥊 Sal ${bar(S.rel.sal,100,'b')}</span>
+  ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?tl(' (together)',' (namorados)'):''}</span>`:''}</div>
+  <p class="sub">${tl('Heart (how fast you get up after a knockdown)','Coração (a rapidez com que te levantas depois de cair)')}: <b>${heart().toFixed(2)}×</b></p>
+  <button class="b" data-a="ok">OK</button><button class="b dark small" data-a="lang">${tl('🇵🇹 Português','🇬🇧 English')}</button><button class="b dark small" data-a="menu">${tl('Save & quit to menu','Guardar e voltar ao menu')}</button>`,
+  {ok:()=>{closePanel();if(back)back();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
 function heart(){return 1+familyPct()/120+S.rel.nico/300+(S.partner?S.rel[S.partner]/250:0)}
 function familyPct(){if(!S)return 0;let p=0;for(const g of FAMILY_GOALS)if(S.family.bought.includes(g.id))p+=g.pct;
   p+=Math.min(10,S.family.time)+Math.min(10,S.family.bills);return Math.min(100,p)}

@@ -141,14 +141,14 @@ addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;
 let AC=null,master=null,sfxBus=null,musBus=null;
 const SET=(()=>{try{return JSON.parse(localStorage.getItem('beltSettings'))||{}}catch(e){return{}}})();
 let soundOn=SET.sound!==false,musicOn=SET.music!==false;
-function saveSettings(){try{localStorage.setItem('beltSettings',JSON.stringify({sound:soundOn,music:musicOn}))}catch(e){}}
+function saveSettings(){try{localStorage.setItem('beltSettings',JSON.stringify({sound:soundOn,music:musicOn,lang:SET.lang}))}catch(e){}}
 function audioUnlock(){if(AC){if(AC.state==='suspended')AC.resume();return}
   try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.8;master.connect(AC.destination);
     sfxBus=AC.createGain();sfxBus.gain.value=soundOn?1:0;sfxBus.connect(master);musBus=AC.createGain();musBus.gain.value=musicOn?.42:0;musBus.connect(master);
     noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     if(wantTrack)startMusic(wantTrack,true)}catch(e){AC=null}}
 let noiseBuf=null;
-function updateSoundBtns(){$('btnMusic').classList.toggle('off',!musicOn);$('btnSound').classList.toggle('off',!soundOn)}
+function updateSoundBtns(){$('btnMusic').textContent='♪ '+tl('Music','Música');$('btnMusic').classList.toggle('off',!musicOn);$('btnSound').classList.toggle('off',!soundOn)}
 function toggleMusic(){musicOn=!musicOn;saveSettings();updateSoundBtns();if(musBus)musBus.gain.setTargetAtTime(musicOn?.42:0,AC.currentTime,.05)}
 function toggleSound(){soundOn=!soundOn;saveSettings();updateSoundBtns();if(sfxBus)sfxBus.gain.setTargetAtTime(soundOn?1:0,AC.currentTime,.05)}
 $('btnMusic').onclick=()=>{audioUnlock();toggleMusic()};$('btnSound').onclick=()=>{audioUnlock();toggleSound()};
@@ -217,7 +217,7 @@ let S=null; // the fighter being played
 function saveGame(){if(!S)return;S.saved=Date.now();const i=DB.chars.findIndex(c=>c.id===S.id);if(i<0)DB.chars.push(S);else DB.chars[i]=S;DB.cur=S.id;saveDB()}
 
 // ---------- toast ----------
-function toast(msg){const d=document.createElement('div');d.innerHTML=msg;$('toast').appendChild(d);setTimeout(()=>d.remove(),2700)}
+function toast(msg){msg=T(msg);const d=document.createElement('div');d.innerHTML=msg;$('toast').appendChild(d);setTimeout(()=>d.remove(),2700)}
 
 // ===================== DRAWING: boxers, people, faces =====================
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -513,6 +513,179 @@ const SHOP=[
   {id:'rope1',name:'Pro jump rope',cost:40,desc:'+15% gains on the jump rope.',gear:'rope',lvl:1}];
 const DAY_PARTS=['Morning','Afternoon','Evening','Night'];
 
+// ===================== LANGUAGE: English / Português =====================
+// Static text is looked up in PT by its English words; text with numbers or names in it uses tl(en,pt) where it is built.
+const PT={
+// ---- story & dialogs ----
+'At the edge of the big city lived a family with very little money.':'Na periferia da grande cidade vivia uma família com muito pouco dinheiro.',
+'Mom worked two jobs, day and night, but the bills kept piling up on the table.':'A mãe tinha dois empregos, de dia e de noite, mas as contas continuavam a amontoar-se em cima da mesa.',
+'The eldest son wanted to help. So he fought in the back alleys for a few coins, the best he could.':'O filho mais velho queria ajudar. Por isso lutava nos becos por umas moedas, o melhor que conseguia.',
+'One rainy night, bruised and tired, he walked past an old gym with its lights still on...':'Numa noite de chuva, magoado e cansado, passou por um ginásio antigo com as luzes ainda acesas...',
+'Sir... please. Teach me to box. My family needs me.':'Senhor... por favor. Ensine-me a lutar boxe. A minha família precisa de mim.',
+"Hmph. I've seen you fight in the alleys. Lots of heart. No technique at all.":'Hmm. Já te vi lutar nos becos. Muito coração. Técnica nenhuma.',
+"Heart I can't teach. Technique I can. Be here tomorrow at six. Don't be late.":'Coração não se ensina. Técnica sim. Aparece amanhã às seis. Não te atrases.',
+"What's your name, kid?":'Como te chamas, miúdo?',
+'{name}, huh? Good name for a fighter. Listen up.':'{name}, hein? Bom nome para um lutador. Ouve bem.',
+'Every day you get a morning, an afternoon and an evening. Use them well.':'Cada dia tem uma manhã, uma tarde e uma noite. Aproveita-as bem.',
+'Train here at the gym, eat well, and sleep at home. A tired, hungry fighter is a losing fighter.':'Treina aqui no ginásio, come bem e dorme em casa. Um lutador cansado e com fome é um lutador que perde.',
+"When you're ready I'll teach you real punches. And when you're strong enough, we enter the City Cup.":'Quando estiveres pronto ensino-te golpes a sério. E quando fores forte o suficiente, entramos na Taça da Cidade.',
+"{name}, I heard you found a coach! I'm so proud of you. Just promise me you'll be careful.":'{name}, soube que arranjaste um treinador! Estou tão orgulhosa de ti. Só me promete que tens cuidado.',
+'Hey, champ! If you need money, I can get you shifts at the market where I work. Come by anytime!':'Olá, campeão! Se precisares de dinheiro, arranjo-te turnos no mercado onde trabalho. Passa lá quando quiseres!',
+'On your way through the park, a book falls at your feet. Two people come running...':'Ao atravessares o parque, um livro cai-te aos pés. Duas pessoas vêm a correr...',
+"Oh, sorry! That's mine. Hey... aren't you the one who trains at Sal's gym?":'Ai, desculpa! É meu. Olha... não és tu que treinas no ginásio do Sal?',
+'Ha! I told you it was. We saw you jogging every morning.':'Ah! Eu disse que era. Vemos-te a correr todas as manhãs.',
+'Lena and Leo study at the school nearby. You could get to know one of them better...':'A Lena e o Leo estudam na escola aqui perto. Podias conhecer melhor um deles...',
+'Talk more with Lena':'Falar mais com a Lena','Talk more with Leo':'Falar mais com o Leo','Just be friends with both':'Ser só amigo dos dois',
+"I'm Lena. Come by the park sometime, {name}. I'd like that.":'Sou a Lena. Aparece no parque um dia destes, {name}. Gostava muito.',
+"I'm Leo. Come find me at the park sometime, {name}!":'Sou o Leo. Vem ter comigo ao parque um dia destes, {name}!',
+'Good luck with the boxing, {name}!':'Boa sorte com o boxe, {name}!',
+'World Champion. I always knew it, kid.':'Campeão do Mundo. Eu sempre soube, miúdo.',
+"But you didn't start this for a belt. Go finish what you started: help your family all the way. Then your story is complete.":'Mas não começaste isto por um cinturão. Vai acabar o que começaste: ajuda a tua família até ao fim. Aí a tua história fica completa.',
+'{name}! Show me how to punch! Like this? Pow! Pow!':'{name}! Ensina-me a dar socos! Assim? Pum! Pum!',
+'Keep your thumb outside your fist, little champ. There you go!':'Põe o polegar por fora do punho, pequeno campeão. Isso mesmo!',
+'I got a gold star at school today! Teacher said I read the best in class.':'Hoje tive uma estrela dourada na escola! A professora disse que sou a que lê melhor da turma.',
+"That's my sister! I'm so proud of you, Bia.":'Essa é a minha irmã! Estou tão orgulhoso de ti, Bia.',
+'Sit down, {name}. I made your favourite soup.':'Senta-te, {name}. Fiz a tua sopa preferida.',
+"Thanks, Mom. One day you won't have to work so hard. I promise.":'Obrigado, mãe. Um dia não vais ter de trabalhar tanto. Prometo.',
+'You play hide and seek with Bia and Tito until everyone is laughing too hard to hide.':'Brincas às escondidas com a Bia e o Tito até já ninguém se conseguir esconder de tanto rir.',
+"When you're champion, will you still play with us?":'Quando fores campeão, ainda vais brincar connosco?',
+'Every single day. Champions keep their promises.':'Todos os dias. Os campeões cumprem as promessas.',
+'Your father would be so proud of you. He had that same stubborn heart.':'O teu pai teria tanto orgulho em ti. Ele tinha esse mesmo coração teimoso.',
+'I told everyone at school my brother is going to be the best boxer in the world!':'Disse a toda a gente na escola que o meu irmão vai ser o melhor pugilista do mundo!',
+'You help Mom fold the laundry while the kids tell you everything about their day.':'Ajudas a mãe a dobrar a roupa enquanto os miúdos te contam tudo sobre o dia deles.',
+"Stack those boxes like you're stacking wins, champ!":'Empilha essas caixas como quem empilha vitórias, campeão!',
+'The boss says you work as hard as two people. Raise coming soon!':'O patrão diz que trabalhas por dois. Vem aí aumento!',
+"My mom says hi. She's got your fight poster on her fridge!":'A minha mãe manda beijinhos. Tem o teu cartaz colado no frigorífico!',
+'Lift with the legs, not the back! Ha, listen to me, giving advice to an athlete.':'Levanta com as pernas, não com as costas! Ah, olha eu a dar conselhos a um atleta.',
+"When you're famous, don't forget the little guys, ok?":'Quando fores famoso, não te esqueças dos amigos, ok?',
+'Did you see the new girl at the bakery? Never mind. Focus, Nico, focus!':'Viste a rapariga nova da padaria? Esquece. Foco, Nico, foco!',
+'Flowers? For me? {name}, you are so sweet!':'Flores? Para mim? {name}, és tão querido!',
+'Who do you want to get to know better?':'Quem queres conhecer melhor?','Nobody for now':'Ninguém, por agora',
+'One-on-one basketball? Loser buys the sodas!':'Basquete um contra um? Quem perder paga os refrigerantes!',
+'You win by two points. Nico demands a rematch next time.':'Ganhas por dois pontos. O Nico exige a desforra na próxima.',
+'Remember when we were kids and we built that go-kart out of a shopping cart?':'Lembras-te quando éramos miúdos e fizemos um kart com um carrinho de supermercado?',
+'And it lost a wheel on the first hill! Best day ever.':'E perdeu uma roda na primeira descida! Melhor dia de sempre.',
+"Honestly, {name}? I'm proud of you. You're doing this for your family. That's real.":'A sério, {name}? Tenho orgulho em ti. Estás a fazer isto pela tua família. Isso é verdadeiro.',
+"I'm saving money to open my own little shop one day. Fruit, sandwiches, the best coffee in town.":'Estou a juntar dinheiro para um dia abrir a minha lojinha. Fruta, sandes e o melhor café da cidade.',
+"You'll do it. And I'll be your first customer.":'Vais conseguir. E eu vou ser o teu primeiro cliente.',
+'You and Nico feed the ducks and talk about nothing at all. It is perfect.':'Tu e o Nico dão comida aos patos e falam de tudo e de nada. É perfeito.',
+'🧢 Friendship with Nico +8. A good friend gives you heart.':'🧢 Amizade com o Nico +8. Um bom amigo dá-te coração.',
+'You walk around the pond and talk about your dreams.':'Dão a volta ao lago e falam dos vossos sonhos.',
+'Two scoops each. Somehow you end up with ice cream on your nose.':'Duas bolas cada um. Não se sabe como, acabas com gelado no nariz.',
+'A silly comedy. You both laugh so hard people turn around.':'Uma comédia parva. Riem-se tanto que as pessoas se viram para trás.',
+'A little restaurant with candles. You talk until they close.':'Um restaurante pequenino com velas. Conversam até fecharem.',
+'I really like spending time with you, {name}.':'Gosto mesmo de estar contigo, {name}.',
+"You're not like the other fighters. You're kind.":'Não és como os outros lutadores. És simpático.',
+'Next time, I pick the place!':'Da próxima vez, escolho eu o sítio!',
+"Promise you'll be careful in the ring, ok?":'Promete que tens cuidado no ringue, ok?',
+'{name}... can I tell you something? I think about you all the time.':'{name}... posso dizer-te uma coisa? Penso em ti a toda a hora.',
+'Me too. Do you... want to be together?':'Eu também. Queres... namorar comigo?',
+'Yes! A thousand times yes!':'Sim! Mil vezes sim!',
+'❤️ You are now a couple! Love gives you +10 max energy every day and more heart in the ring.':'❤️ Agora são namorados! O amor dá-te +10 de energia máxima todos os dias e mais coração no ringue.',
+"Whatever happens in the ring, win or lose, I'll be right there in the front row.":'Aconteça o que acontecer no ringue, ganhes ou percas, vou estar ali na primeira fila.',
+'Great news! I told the boss how hard you work. You get a raise: +$6 per shift!':'Boas notícias! Contei ao patrão como trabalhas bem. Tens aumento: +$6 por turno!',
+"Another raise for my best worker! +$8 more. And I'll be in your corner at every big fight, cheering like crazy!":'Mais um aumento para o meu melhor trabalhador! +$8. E vou estar no teu canto em todas as grandes lutas, a gritar como um louco!',
+"Brothers forever, {name}. Whatever you need, I'm there.":'Irmãos para sempre, {name}. Precisas de alguma coisa, estou cá.',
+'🧢 Nico is your best friend for life!':'🧢 O Nico é o teu melhor amigo para a vida!',
+"Ignore him, kid. Let your fists do the talking.":'Ignora-o, miúdo. Deixa os punhos falar.',
+"So you're Sal's new pet? Diamond Gym fighters eat alley rats like you for breakfast.":'Então és o novo menino do Sal? Os lutadores do Ginásio Diamante comem ratos de beco como tu ao pequeno-almoço.',
+'Twelve years undefeated. Enjoy the view from the bottom, little one.':'Doze anos sem perder. Aproveita a vista lá de baixo, pequenote.',
+'Every giant falls, {name}. Every single one.':'Todos os gigantes caem, {name}. Todos, sem exceção.',
+'This time there\'s no luck to save you, alley rat.':'Desta vez não há sorte que te salve, rato de beco.',
+'Come then. Show me this famous heart.':'Anda lá então. Mostra-me esse coração famoso.',
+"Street fights? Again? You're better than that, kid.":'Lutas de rua? Outra vez? És melhor do que isso, miúdo.',
+'Not bad for an alley kid. Now the real work starts.':'Nada mau para um miúdo do beco. Agora começa o trabalho a sério.',
+'Bia and Tito made a poster with your name! It is on the fridge... well, on the wall.':'A Bia e o Tito fizeram um cartaz com o teu nome! Está no frigorífico... bem, na parede.',
+"This isn't over. We'll meet again at the Nationals.":'Isto não acabou. Voltamos a encontrar-nos no Nacional.',
+"I think you're ready for the Comet Punch. Come see me at the gym.":'Acho que estás pronto para o Soco Cometa. Vem ter comigo ao ginásio.',
+'...Good fight. You earned it. Next time I win.':'...Boa luta. Mereceste. Para a próxima ganho eu.',
+"NATIONAL CHAMPION! I'm going to cry. I'm already crying!":'CAMPEÃO NACIONAL! Vou chorar. Já estou a chorar!',
+'One more, kid. The world title. Viktor Kane has been champion for twelve years.':'Só mais um, miúdo. O título mundial. O Viktor Kane é campeão há doze anos.',
+'The World Championship has no entry fee: they invited you!':'O Campeonato do Mundo não tem inscrição: foste convidado!',
+'...Twelve years. And a kid from the alleys takes my belt. You fought with something I forgot I had. Heart.':'...Doze anos. E um miúdo dos becos leva o meu cinturão. Lutaste com uma coisa que eu já me tinha esquecido que tinha. Coração.',
+'WORLD CHAMPION! Kid... you did it. We did it!':'CAMPEÃO DO MUNDO! Miúdo... conseguiste. Conseguimos!',
+"Not today, kid. Rest, train, and we'll try again. Even I needed a hundred tries.":'Hoje não, miúdo. Descansa, treina, e tentamos outra vez. Até eu precisei de cem tentativas.',
+"Watch my pads, then copy the combo. Three clean combos and it's yours. Two mistakes and we try another day.":'Vê as minhas manoplas e depois copia a combinação. Três combinações certas e é teu. Dois erros e tentamos noutro dia.',
+"That's it! That's the one. You've earned it.":'É isso! É esse mesmo. Mereceste.',
+'One year ago you were fighting in an alley for a few coins.':'Há um ano lutavas num beco por umas moedas.',
+'Look at us now. A real home. The kids in a good school. And my son, the champion of the world.':'Olha para nós agora. Uma casa a sério. Os miúdos numa boa escola. E o meu filho, campeão do mundo.',
+'You kept your promise, {name}!':'Cumpriste a promessa, {name}!',
+"When I grow up I'm going to be just like you!":'Quando for grande vou ser igualzinho a ti!',
+'Thirty years I waited for a fighter like you, kid. Heart first. Then technique. You had both.':'Esperei trinta anos por um lutador como tu, miúdo. Primeiro o coração. Depois a técnica. Tu tinhas os dois.',
+"I told you I'd be in the front row. Always.":'Eu disse que ia estar na primeira fila. Sempre.',
+"Best friend of the World Champion! I'm putting that on my business cards.":'Melhor amigo do Campeão do Mundo! Vou pôr isto nos meus cartões de visita.',
+'🏆 THE END... of the beginning! You are the #1 fighter in the world and your family is safe and happy.':'🏆 FIM... do princípio! És o lutador nº 1 do mundo e a tua família está segura e feliz.',
+'👑 Champion mode unlocked: defend your belt at the Arena and enjoy new things at home. You can also create a new fighter from the menu: this champion stays saved.':'👑 Modo campeão desbloqueado: defende o cinturão na Arena e aproveita coisas novas em casa. Também podes criar um novo lutador no menu: este campeão fica guardado.',
+'Watch for the "!" — block or duck!':'Atenção ao "!": defende ou baixa-te!','Body shots slow him down. Then go upstairs!':'Os golpes ao corpo deixam-no lento. Depois ataca a cabeça!',
+"Don't punch when you're tired. Breathe!":'Não dês socos quando estás cansado. Respira!',"Hit him while he winds up: that's when he's open!":'Bate-lhe quando ele prepara o golpe: é quando está aberto!','Jab, jab, then the big one. Mix it up!':'Jab, jab, e depois o grande. Varia!',
+// ---- data: people, moves, gym, places, shop, family ----
+'Coach Sal':'Treinador Sal','Mom':'Mãe','Announcer':'Apresentador',
+'Jab':'Jab','Cross':'Direto','Hook':'Gancho','Uppercut':'Uppercut','Body':'Corpo','Comet':'Cometa',
+'The Hook':'O Gancho','Duck & Dodge':'Baixar e Esquivar','Body Shot':'Golpe ao Corpo','The Uppercut':'O Uppercut','Counter Punch':'Contra-ataque','The Comet Punch':'O Soco Cometa',
+'A short swinging punch around the guard. Blocks only stop half of it.':'Um soco curto em arco à volta da guarda. A defesa só trava metade.',
+'Duck under a punch (A or ↓). Watch for the "!" before they swing.':'Baixa-te debaixo de um soco (A ou ↓). Atenção ao "!" antes do ataque.',
+'Punch to the belly. It hurts less, but it drains their stamina so they get slow.':'Soco à barriga. Magoa menos, mas gasta a resistência do adversário e ele fica lento.',
+'A rising punch up the middle. Huge damage, and double if it lands while they wind up.':'Um soco de baixo para cima. Muito dano, e o dobro se acertar enquanto ele prepara o golpe.',
+'Dodge a punch, then hit back right away: your next punch does double damage.':'Esquiva um soco e responde logo: o teu soco seguinte faz o dobro do dano.',
+'Land punches to charge the comet, then press O for a punch that crashes through the guard.':'Acerta socos para carregar o cometa e depois carrega no O para um soco que fura a guarda.',
+'Bench Press':'Supino','Sit-ups':'Abdominais','Heavy Bag':'Saco Pesado','Speed Bag':'Pera de Velocidade','Jump Rope':'Corda de Saltar','Treadmill':'Passadeira',
+"Click (or tap / Space) fast to push the bar up. Don't let it fall on your chest!":'Clica (ou toca / Espaço) depressa para empurrar a barra. Não a deixes cair no peito!',
+'Hold the mouse button (or finger) and drag UP and DOWN to do sit-ups. ↑/↓ keys work too.':'Carrega no botão do rato (ou dedo) e arrasta para CIMA e para BAIXO para fazer abdominais. As teclas ↑/↓ também dão.',
+'Click (or Space) when the shrinking ring touches the target. Perfect hits hit hardest.':'Clica (ou Espaço) quando o anel a encolher tocar no alvo. Os golpes perfeitos batem com mais força.',
+'Alternate LEFT and RIGHT: ← → keys, or tap the left and right side. Keep the rhythm!':'Alterna ESQUERDA e DIREITA: teclas ← →, ou toca no lado esquerdo e direito. Mantém o ritmo!',
+'Press Space (or tap) to jump when the rope reaches your feet. Quick feet make a hard target.':'Carrega no Espaço (ou toca) para saltar quando a corda chega aos pés. Pés rápidos são um alvo difícil.',
+'Alternate ← and → (or tap the two buttons) to run. Stay in the green zone!':'Alterna ← e → (ou toca nos dois botões) para correr. Fica na zona verde!',
+'Power':'Força','Speed':'Velocidade','Stamina':'Resistência','Defense':'Defesa',
+'Morning':'Manhã','Afternoon':'Tarde','Evening':'Noite','Night':'Madrugada',
+'Short':'Curto','Buzz':'Rapado','Curly':'Encaracolado','Mohawk':'Moicano','Long':'Comprido','Bald':'Careca','Bun':'Carrapito',
+'reps':'repetições','sit-ups':'abdominais','points':'pontos','hits':'toques','jumps':'saltos','seconds in the zone':'segundos na zona',
+'Home':'Casa','Market':'Mercado','Park':'Parque',"Sal's Gym":'Ginásio do Sal','Arena':'Arena','Alley':'Beco',
+'Community Hall':'Pavilhão do Bairro','Regional Arena':'Arena Regional','National Stadium':'Estádio Nacional','Continental Dome':'Cúpula Continental','World Title Palace':'Palácio do Título Mundial',
+'City Cup':'Taça da Cidade','Regional Championship':'Campeonato Regional','National Championship':'Campeonato Nacional','Continental Title':'Título Continental','World Championship':'Campeonato do Mundo',
+'Hits hard but is slow. Block or dodge the big swings.':'Bate com força mas é lento. Defende ou esquiva os golpes grandes.',
+'Balanced and blocks a lot. Mix head and body.':'Equilibrado e defende muito. Mistura cabeça e corpo.',
+'Very fast jabs. Block, then punish.':'Jabs muito rápidos. Defende e depois castiga.',
+'Dodges and counters. Be patient, use feints (jab first).':'Esquiva e contra-ataca. Tem paciência, usa fintas (primeiro o jab).',
+'Tough as a wall. Body shots tire him out.':'Duro como uma parede. Os golpes ao corpo cansam-no.',
+'The Fridge':'O Frigorífico','Quick Hands':'Mãos Rápidas','Street King':'Rei da Rua','Bricks':'Tijolos','Diamond':'Diamante','The Hammer':'O Martelo','Smooth':'Suave',
+'The Snake':'A Cobra','Lightning':'Relâmpago','The Wall':'A Muralha','El Toro':'El Toro','Iron':'Ferro','Showtime':'Espetáculo','The Titan':'O Titã',
+'Fix the leaky roof':'Arranjar o telhado que pinga','School books & backpacks':'Livros e mochilas da escola','New beds for Bia & Tito':'Camas novas para a Bia e o Tito',
+'A fridge that works':'Um frigorífico que funcione','A sewing machine for Mom':'Uma máquina de costura para a mãe','Bikes for the kids':'Bicicletas para os miúdos','A NEW HOUSE for the family':'Uma CASA NOVA para a família',
+'No more buckets when it rains!':'Acabaram-se os baldes quando chove!','Bia and Tito are so proud of their new backpacks.':'A Bia e o Tito estão tão orgulhosos das mochilas novas.',
+'The kids sleep like little angels now.':'Os miúdos agora dormem como anjinhos.','Food stays fresh: meals at home fill you up more.':'A comida fica fresca: as refeições em casa alimentam mais.',
+'Mom can sew clothes to sell. She only needs one job now!':'A mãe pode coser roupa para vender. Agora só precisa de um emprego!','Bia and Tito race around the block, laughing.':'A Bia e o Tito fazem corridas à volta do quarteirão, a rir.',
+'A real home, with a garden. Mom cries happy tears.':'Uma casa a sério, com jardim. A mãe chora de alegria.',
+'Groceries (3 meals)':'Mercearia (3 refeições)','Eat at home to fill your food bar.':'Come em casa para encher a barra da comida.','Protein shake':'Batido de proteína','+25 energy right now. Max 2 a day.':'+25 de energia já. Máximo 2 por dia.',
+'Flowers':'Flores','A gift for someone special.':'Uma prenda para alguém especial.','Toys for the kids':'Brinquedos para os miúdos','Bia and Tito will love you (family time +1).':'A Bia e o Tito vão adorar (tempo em família +1).',
+'Leather gloves':'Luvas de cabedal','+8% punch damage.':'+8% de dano nos socos.','Pro gloves':'Luvas profissionais','+16% punch damage.':'+16% de dano nos socos.',
+'Boxing boots':'Botas de boxe','Faster dodges and +10% training gains for Speed.':'Esquivas mais rápidas e +10% no treino de Velocidade.','Pro jump rope':'Corda profissional','+15% gains on the jump rope.':'+15% no treino da corda.',
+'Walk in the park':'Passeio no parque','Ice cream':'Gelado','Go to the movies':'Ir ao cinema','Dinner out':'Jantar fora',
+'Family trip to the sea':'Viagem da família à praia','A car for Mom':'Um carro para a mãe','Help Nico open his shop':'Ajudar o Nico a abrir a loja','A free boxing club for kids':'Um clube de boxe grátis para miúdos','A wedding party':'Uma festa de casamento',
+'Bia and Tito see the sea for the first time!':'A Bia e o Tito veem o mar pela primeira vez!','No more buses at 5 in the morning for Mom.':'Acabaram-se os autocarros às 5 da manhã para a mãe.',
+"Nico's Corner Café opens. Best coffee in town!":'Abre o Café da Esquina do Nico. O melhor café da cidade!',"Sal teaches the neighbourhood kids. 'Heart first, then technique.'":'O Sal ensina os miúdos do bairro. "Primeiro o coração, depois a técnica."',
+'Everyone dances until sunrise.':'Toda a gente dança até ao nascer do sol.'};
+Object.assign(PT,{'+1':'+1','MISS':'FALHOU','PERFECT!':'PERFEITO!','GOOD':'BOM','Sal helps you!':'O Sal ajuda-te!','Switch hands!':'Troca de mão!','Too fast!':'Demasiado rápido!','Tripped!':'Tropeçaste!',
+ 'YES!':'SIM!','Too slow!':'Demasiado lento!','Wrong punch!':'Golpe errado!'});
+Object.assign(PT,{'FIGHT!':'LUTEM!','Not learned yet':'Ainda não aprendeste','Charge the comet!':'Carrega o cometa!','DODGED!':'ESQUIVOU!','COUNTER NOW!':'CONTRA-ATACA JÁ!','BLOCKED':'DEFENDIDO',
+ 'DOWN!':'AO CHÃO!','BACK UP!':'DE PÉ!','HE GETS UP!':'LEVANTA-SE!','INTERRUPTED!':'INTERROMPIDO!','CLEAN UPPERCUT!':'UPPERCUT EM CHEIO!','COUNTER!':'CONTRA-ATAQUE!'});
+let LANG='en';
+const tl=(en,pt)=>LANG==="pt"?pt:en;
+const T=s=>LANG==='pt'&&typeof s==='string'&&PT[s]!=null?PT[s]:s;
+// data tables are translated in place (the English original is kept in _en)
+function trObj(o,keys){for(const k of keys){if(o[k]==null)continue;if(!o._en)o._en={};if(!(k in o._en))o._en[k]=o[k];o[k]=T(o._en[k])}}
+function trArr(a){if(!a._en)a._en=a.slice();a._en.forEach((s,i)=>a[i]=T(s))}
+function applyLang(){
+  for(const k in PEOPLE)trObj(PEOPLE[k],['name']);for(const k in MOVES)trObj(MOVES[k],['name']);
+  LESSONS.forEach(l=>trObj(l,['name','teach']));MACHINES.forEach(m=>trObj(m,['name','how']));
+  for(const k in STAT_NAMES){if(!STAT_NAMES._en)Object.defineProperty(STAT_NAMES,'_en',{value:Object.assign({},STAT_NAMES),enumerable:false});STAT_NAMES[k]=T(STAT_NAMES._en[k])}
+  for(const k in STYLE_INFO){if(!STYLE_INFO._en)Object.defineProperty(STYLE_INFO,'_en',{value:Object.assign({},STYLE_INFO),enumerable:false});STYLE_INFO[k]=T(STYLE_INFO._en[k])}
+  for(const k in SCORE_UNIT){if(!SCORE_UNIT._en)Object.defineProperty(SCORE_UNIT,'_en',{value:Object.assign({},SCORE_UNIT),enumerable:false});SCORE_UNIT[k]=T(SCORE_UNIT._en[k])}
+  for(const k in OPP)trObj(OPP[k],['nick']);TOURS.forEach(t=>trObj(t,['name']));trArr(ARENAS);trArr(DAY_PARTS);trArr(HAIR_STYLES);
+  FAMILY_GOALS.forEach(g=>trObj(g,['name','say']));SHOP.forEach(s=>trObj(s,['name','desc']));DATES.forEach(d=>trObj(d,['name']));LEGEND_BUYS.forEach(g=>trObj(g,['name','say']));PLACES.forEach(p=>trObj(p,['name']));
+  document.documentElement.lang=LANG}
+function setLang(l){LANG=l;SET.lang=l;saveSettings();applyLang();updateSoundBtns();updateHud();if(scene&&scene.reopen&&!dlg.open)scene.reopen()}
+function roundName(i){return[tl('Quarter-final','Quartos de final'),tl('Semi-final','Meia-final'),tl('FINAL','FINAL')][i]}
+
 // ===================== UI: scenes, panels, dialog, HUD =====================
 let scene=null;
 function setScene(s,...args){if(scene&&scene.leave)scene.leave();scene=s;closePanel();showPad(false);if(s.enter)s.enter(...args);updateHud()}
@@ -533,11 +706,11 @@ function dlgShow(){const L=dlg.lines[dlg.i];const who=L.who||'hero';
   $('dlgName').textContent=who==='hero'?S.name:who==='none'?'':(PEOPLE[who]?PEOPLE[who].name:who);
   $('dlgFace').style.display=who==='none'?'none':'block';$('dialog').style.paddingLeft=who==='none'?'16px':'124px';
   if(who!=='none')drawPortrait($('dlgFace'),who);
-  dlg.full=fill(L.text);dlg.shown=0;$('dlgText').textContent='';$('dlgChoices').innerHTML='';$('dlgNext').style.display='none';}
+  dlg.full=fill(T(L.text));dlg.shown=0;$('dlgText').textContent='';$('dlgChoices').innerHTML='';$('dlgNext').style.display='none';}
 function dlgTick(dt){if(!dlg.open)return;if(dlg.shown<dlg.full.length){dlg.shown=Math.min(dlg.full.length,dlg.shown+dt*55);$('dlgText').textContent=dlg.full.slice(0,Math.floor(dlg.shown));
     if(dlg.shown>=dlg.full.length)dlgReady()}}
 function dlgReady(){const L=dlg.lines[dlg.i];$('dlgText').textContent=dlg.full;
-  if(L.choices){$('dlgChoices').innerHTML=L.choices.map((c,i)=>`<button class="b small" data-c="${i}">${esc(fill(c.t))}</button>`).join('');$('dlgNext').style.display='none'}
+  if(L.choices){$('dlgChoices').innerHTML=L.choices.map((c,i)=>`<button class="b small" data-c="${i}">${esc(fill(T(c.t)))}</button>`).join('');$('dlgNext').style.display='none'}
   else $('dlgNext').style.display='block'}
 function dlgAdvance(){const L=dlg.lines[dlg.i];if(dlg.shown<dlg.full.length){dlg.shown=dlg.full.length;dlgReady();return}
   if(L.choices)return;sfx('click');dlg.i++;if(dlg.i>=dlg.lines.length)dlgClose();else dlgShow()}
@@ -548,28 +721,28 @@ $('dialog').addEventListener('click',e=>{audioUnlock();const b=e.target.closest(
 
 // ---------- HUD ----------
 function bar(v,max,cls=''){return`<span class="bar ${cls}"><i style="width:${clamp(v/max*100,0,100)}%"></i></span>`}
-function rankText(r){return r?('#'+r):'Unranked'}
+function rankText(r){return r?('#'+r):tl('Unranked','Sem ranking')}
 function updateHud(){const h=$('hud');if(!S||!scene||!scene.hud){h.hidden=true;return}h.hidden=false;
-  h.innerHTML=`<span class="nm">${esc(S.name)}</span><span class="pill">Day ${S.day} · ${DAY_PARTS[S.part]}</span>
-  <span class="pill" title="Energy">⚡ ${bar(S.energy,maxEnergy(),'g')}</span><span class="pill" title="Food">🍞 ${bar(S.food,100)}</span>
-  <span class="pill">💰 $${S.money}</span><span class="pill" title="World ranking">🏆 ${rankText(S.rank)}</span>
-  <span class="pill" title="Family helped">🏠 ${familyPct()}%</span><span class="sp"></span>
-  <button class="b dark small" id="hudStats">📋 Me</button>`;
+  h.innerHTML=`<span class="nm">${esc(S.name)}</span><span class="pill">${tl('Day','Dia')} ${S.day} · ${DAY_PARTS[S.part]}</span>
+  <span class="pill" title="${tl('Energy','Energia')}">⚡ ${bar(S.energy,maxEnergy(),'g')}</span><span class="pill" title="${tl('Food','Comida')}">🍞 ${bar(S.food,100)}</span>
+  <span class="pill">💰 $${S.money}</span><span class="pill" title="${tl('World ranking','Ranking mundial')}">🏆 ${rankText(S.rank)}</span>
+  <span class="pill" title="${tl('Family helped','Família ajudada')}">🏠 ${familyPct()}%</span><span class="sp"></span>
+  <button class="b dark small" id="hudStats">📋 ${tl('Me','Eu')}</button>`;
   $('hudStats').onclick=()=>{sfx('click');showStats()}}
 function maxEnergy(){return 100+(S.couple?10:0)}
 
 // ---------- the fighter's card ----------
 function overall(st=S.stats){return Math.round((st.power+st.speed+st.stamina+st.defense)/4)}
 function showStats(back){const st=S.stats;const fam=familyPct();
-  const mv=['jab','cross','hook','dodge','body','upper','counter','special'].map(m=>{const has=S.moves.includes(m);const n=MOVES[m]?MOVES[m].name:m==='dodge'?'Dodge':'Counter';return`<span class="pill" style="opacity:${has?1:.35}">${has?'✅':'🔒'} ${n}</span>`}).join('');
-  panel(`<h2>${esc(S.name)}</h2><p class="sub">Overall <b>${overall()}</b> · Rank ${rankText(S.rank)} · ${S.wins} wins, ${S.losses} losses, ${S.kos} KOs${S.legend?` · 👑 Champion, ${S.defenses} title defenses`:''}</p>
+  const mv=['jab','cross','hook','dodge','body','upper','counter','special'].map(m=>{const has=S.moves.includes(m);const n=MOVES[m]?MOVES[m].name:m==='dodge'?tl('Dodge','Esquiva'):tl('Counter','Contra-ataque');return`<span class="pill" style="opacity:${has?1:.35}">${has?'✅':'🔒'} ${n}</span>`}).join('');
+  panel(`<h2>${esc(S.name)}</h2><p class="sub">${tl('Overall','Geral')} <b>${overall()}</b> · ${tl('Rank','Ranking')} ${rankText(S.rank)} · ${S.wins} ${tl('wins','vitórias')}, ${S.losses} ${tl('losses','derrotas')}, ${S.kos} KOs${S.legend?` · 👑 ${tl('Champion','Campeão')}, ${S.defenses} ${tl('title defenses','defesas do título')}`:''}</p>
   <table class="st">${Object.keys(STAT_NAMES).map(k=>`<tr><td>${STAT_NAMES[k]}</td><td>${bar(st[k],100,'b')}</td><td><b>${st[k].toFixed(1)}</b></td></tr>`).join('')}</table>
-  <h3>Punches & skills</h3><div>${mv}</div>
-  <h3>People</h3><div><span class="pill">🏠 Family ${bar(fam,100,'g')} ${fam}%</span> <span class="pill">🧢 Nico ${bar(S.rel.nico,100,'b')}</span> <span class="pill">🥊 Sal ${bar(S.rel.sal,100,'b')}</span>
-  ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?' (together)':''}</span>`:''}</div>
-  <p class="sub">Heart (how fast you get up after a knockdown): <b>${heart().toFixed(2)}×</b></p>
-  <button class="b" data-a="ok">OK</button><button class="b dark small" data-a="menu">Save & quit to menu</button>`,
-  {ok:()=>{closePanel();if(back)back();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)}})}
+  <h3>${tl('Punches & skills','Golpes e técnicas')}</h3><div>${mv}</div>
+  <h3>${tl('People','Pessoas')}</h3><div><span class="pill">🏠 ${tl('Family','Família')} ${bar(fam,100,'g')} ${fam}%</span> <span class="pill">🧢 Nico ${bar(S.rel.nico,100,'b')}</span> <span class="pill">🥊 Sal ${bar(S.rel.sal,100,'b')}</span>
+  ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?tl(' (together)',' (namorados)'):''}</span>`:''}</div>
+  <p class="sub">${tl('Heart (how fast you get up after a knockdown)','Coração (a rapidez com que te levantas depois de cair)')}: <b>${heart().toFixed(2)}×</b></p>
+  <button class="b" data-a="ok">OK</button><button class="b dark small" data-a="lang">${tl('🇵🇹 Português','🇬🇧 English')}</button><button class="b dark small" data-a="menu">${tl('Save & quit to menu','Guardar e voltar ao menu')}</button>`,
+  {ok:()=>{closePanel();if(back)back();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
 function heart(){return 1+familyPct()/120+S.rel.nico/300+(S.partner?S.rel[S.partner]/250:0)}
 function familyPct(){if(!S)return 0;let p=0;for(const g of FAMILY_GOALS)if(S.family.bought.includes(g.id))p+=g.pct;
   p+=Math.min(10,S.family.time)+Math.min(10,S.family.bills);return Math.min(100,p)}
@@ -629,7 +802,7 @@ function drawAlley(c,t){sky(c,'#0e1020','#2a2038');brickWall(c,0,40,W,380,'#4a2a
   c.fillStyle='#5a6068';rr(c,60,350,60,72,6);c.fill();c.fillStyle='#6a7078';c.fillRect(54,344,72,10);
   c.fillStyle='#8a6a40';c.fillRect(830,360,90,62);c.fillRect(850,320,60,42);c.strokeStyle='#5a4020';c.strokeRect(830,360,90,62);
   // graffiti
-  c.globalAlpha=.5;textC(c,'NO PAIN',220,200,40,'#3fa6c0','900','center',false);textC(c,'★',760,160,60,'#e05aa0','900','center',false);c.globalAlpha=1}
+  c.globalAlpha=.5;textC(c,tl('NO PAIN','SEM DOR'),220,200,40,'#3fa6c0','900','center',false);textC(c,'★',760,160,60,'#e05aa0','900','center',false);c.globalAlpha=1}
 
 function drawGymBg(c,t){// old brick gym with machines along the wall
   c.fillStyle='#5a3a30';c.fillRect(0,0,W,H);brickWall(c,0,0,W,380,'#7a4a3a','#5a3228');
@@ -637,7 +810,7 @@ function drawGymBg(c,t){// old brick gym with machines along the wall
   c.fillStyle='rgba(255,255,255,.06)';c.fillRect(0,380,W,6);
   // banner
   c.fillStyle='#d1262e';c.fillRect(300,30,360,64);c.fillStyle='#f0a430';c.fillRect(300,30,360,6);c.fillRect(300,88,360,6);
-  textC(c,"SAL'S BOXING GYM",480,62,34,'#fff');
+  textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DE BOXE DO SAL'),480,62,34,'#fff');
   // posters
   c.fillStyle='#e8d8b0';c.fillRect(70,90,90,120);c.fillStyle='#2a2a2a';c.font='900 14px Impact';c.textAlign='center';c.fillText('FIGHT',115,110);c.fillText('NIGHT',115,128);
   c.fillStyle='#c0392b';c.beginPath();c.arc(115,170,24,0,7);c.fill();
@@ -651,7 +824,7 @@ function drawRain(c,t){c.strokeStyle='rgba(180,200,255,.35)';c.lineWidth=1.5;c.b
 function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
   // gym building with a lit sign
   c.fillStyle='#3a2a2a';c.fillRect(420,80,540,380);brickWall(c,420,80,540,380,'#4a3230','#2a1c1a');
-  c.fillStyle='#ffd56a';c.globalAlpha=.85+Math.sin(t*9)*.1;c.fillRect(470,120,440,60);c.globalAlpha=1;textC(c,"SAL'S BOXING GYM",690,150,34,'#d1262e','900','center',false);
+  c.fillStyle='#ffd56a';c.globalAlpha=.85+Math.sin(t*9)*.1;c.fillRect(470,120,440,60);c.globalAlpha=1;textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DO SAL'),690,150,34,'#d1262e','900','center',false);
   c.fillStyle='#ffe8a8';c.fillRect(600,240,120,220);c.fillStyle='rgba(255,220,140,.25)';c.beginPath();c.moveTo(600,460);c.lineTo(720,460);c.lineTo(780,540);c.lineTo(540,540);c.fill();
   c.fillStyle='#1a1a26';c.fillRect(0,460,W,80);c.fillStyle='#2a2a3a';c.fillRect(0,456,W,6);
   // street lamp
@@ -662,15 +835,15 @@ const TITLE={hud:false,t:0,
   enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
   leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
-    const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>Overall ${overall(f.stats)} · ${rankText(f.rank)}<br>Day ${f.day} · ${f.wins} wins · Family ${familyPctOf(f)}%<br><span class="sub">${f.legend?'World Champion':TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
-    panel(`<p class="sub">From the back alleys to the world title</p>
-      ${ch.length?`<h3>Your fighters</h3><div class="grid">${cards}</div>`:''}
-      <button class="b red" data-a="new">＋ New fighter</button>${ch.length?'<button class="b dark small" data-a="del">Delete a fighter…</button>':''}<button class="b dark small" data-a="help">How to play</button>`,
+    const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>${tl('Overall','Geral')} ${overall(f.stats)} · ${rankText(f.rank)}<br>${tl('Day','Dia')} ${f.day} · ${f.wins} ${tl('wins','vitórias')} · ${tl('Family','Família')} ${familyPctOf(f)}%<br><span class="sub">${f.legend?tl('World Champion','Campeão do Mundo'):TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
+    panel(`<p class="sub">${tl('From the back alleys to the world title','Dos becos ao título mundial')}</p>
+      ${ch.length?`<h3>${tl('Your fighters','Os teus lutadores')}</h3><div class="grid">${cards}</div>`:''}
+      <button class="b red" data-a="new">＋ ${tl('New fighter','Novo lutador')}</button>${ch.length?`<button class="b dark small" data-a="del">${tl('Delete a fighter…','Apagar um lutador…')}</button>`:''}<button class="b dark small" data-a="help">${tl('How to play','Como jogar')}</button><br><button class="b small ${LANG==='en'?'':'dark'}" data-a="lang" data-v="en">🇬🇧 English</button><button class="b small ${LANG==='pt'?'':'dark'}" data-a="lang" data-v="pt">🇵🇹 Português</button>`,
     {new:()=>{closePanel();S=newChar();setScene(STORY)},play:id=>{S=DB.chars.find(c=>c.id===id);if(!S)return;migrate(S);DB.cur=S.id;saveDB();setScene(TOWN)},
-     del:()=>this.delMenu(),help:()=>helpPanel(()=>this.reopen())},'title');
+     lang:v=>setLang(v),del:()=>this.delMenu(),help:()=>helpPanel(()=>this.reopen())},'title');
     },
-  delMenu(){panel(`<h2>Delete a fighter</h2><p class="sub">This can't be undone.</p><div class="grid">${DB.chars.map(f=>`<button class="b dark small" data-a="d" data-v="${f.id}">🗑 ${esc(f.name)}</button>`).join('')}</div><button class="b" data-a="back">Back</button>`,
-    {back:()=>this.reopen(),d:id=>{const f=DB.chars.find(c=>c.id===id);panel(`<h2>Delete ${esc(f.name)}?</h2><p>All of ${esc(f.name)}'s progress will be gone forever.</p><button class="b red" data-a="yes">Yes, delete</button><button class="b" data-a="no">No</button>`,
+  delMenu(){panel(`<h2>${tl('Delete a fighter','Apagar um lutador')}</h2><p class="sub">${tl("This can't be undone.",'Isto não se pode desfazer.')}</p><div class="grid">${DB.chars.map(f=>`<button class="b dark small" data-a="d" data-v="${f.id}">🗑 ${esc(f.name)}</button>`).join('')}</div><button class="b" data-a="back">${tl('Back','Voltar')}</button>`,
+    {back:()=>this.reopen(),d:id=>{const f=DB.chars.find(c=>c.id===id);panel(`<h2>${tl('Delete','Apagar')} ${esc(f.name)}?</h2><p>${tl(`All of ${esc(f.name)}'s progress will be gone forever.`,`Todo o progresso de ${esc(f.name)} desaparece para sempre.`)}</p><button class="b red" data-a="yes">${tl('Yes, delete','Sim, apagar')}</button><button class="b" data-a="no">${tl('No','Não')}</button>`,
       {yes:()=>{DB.chars=DB.chars.filter(c=>c.id!==id);saveDB();this.reopen()},no:()=>this.reopen()})}})},
   update(dt){this.t+=dt},
   draw(c){const t=this.t;sky(c,'#120e1e','#3a1a2a');
@@ -679,11 +852,17 @@ const TITLE={hud:false,t:0,
       c.fillStyle=g;c.beginPath();c.moveTo(x-20,0);c.lineTo(x+20,0);c.lineTo(560,440);c.lineTo(400,440);c.fill()}
     drawRing(c,t,1,true);
     const L=defaultLook();L.build=.6;drawBoxer(c,250,440,1.05,1,L,POSES.win,{});
-    textC(c,'ROAD TO THE BELT',480,64,64,'#ffd56a');}};
+    textC(c,tl('ROAD TO THE BELT','A ESTRADA DO CINTURÃO'),480,64,LANG==='pt'?54:64,'#ffd56a');}};
 function familyPctOf(f){const s=S;S=f;const p=familyPct();S=s;return p}
 function migrate(f){const d=newChar();for(const k in d)if(f[k]===undefined)f[k]=d[k];for(const k in d.rel)if(f.rel[k]===undefined)f.rel[k]=d.rel[k]}
 
-function helpPanel(back){panel(`<h2>How to play</h2>
+function helpPanel(back){panel(LANG==='pt'?`<h2>Como jogar</h2>
+  <p>📅 Cada dia tem <b>manhã, tarde e noite</b>. Cada sítio que visitas gasta tempo e energia. Dorme em casa para começar um novo dia.</p>
+  <p>🏋️ No <b>ginásio</b>, treina nas máquinas para aumentar a Força, Velocidade, Resistência e Defesa. O treinador Sal ensina golpes novos quando estiveres pronto.</p>
+  <p>🥊 <b>Lutas:</b> J jab · K direto · L gancho · I uppercut · U corpo · O soco cometa · Espaço/S defender · A/↓ esquivar. Ou usa os botões. Atenção ao <b>!</b> por cima do adversário: defende ou esquiva!</p>
+  <p>⬇️ Se caíres, <b>clica/toca/carrega no Espaço depressa</b> para te levantares antes do 10. A família, os amigos e o amor dão-te mais Coração.</p>
+  <p>🏆 Ganha os cinco torneios para seres Campeão do Mundo e ajuda a tua família a 100% para acabar a história.</p>
+  <button class="b" data-a="ok">OK</button>`:`<h2>How to play</h2>
   <p>📅 Every day has a <b>morning, afternoon and evening</b>. Each place you visit uses up time and energy. Sleep at home to start a new day.</p>
   <p>🏋️ At the <b>gym</b>, train on the machines to grow your Power, Speed, Stamina and Defense. Coach Sal teaches new punches when you are ready.</p>
   <p>🥊 <b>Fights:</b> J jab · K cross · L hook · I uppercut · U body · O comet punch · Space/S block · A/↓ dodge. Or use the buttons. Watch for the <b>!</b> above your opponent: block or dodge!</p>
@@ -703,7 +882,7 @@ function drawRing(c,t,tier=0,title){const cols=[['#2a5fd0','#d1262e'],['#1f6a4a'
 const STORY_PANELS=[
   {draw:(c,t)=>{drawHome(c,t,null,true);const P=PEOPLE;drawPerson(c,640,440,1,-1,P.mom.look,{t,mouth:'set'});drawPerson(c,350,410,1,1,P.bia.look,{t,eyes:'shut'});drawPerson(c,430,410,1,1,P.tito.look,{t,eyes:'shut',ph:1})},
    text:'At the edge of the big city lived a family with very little money.'},
-  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,620,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,'BILLS',700,200,48,'#ff6a55')},
+  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,620,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,tl('BILLS','CONTAS'),700,200,48,'#ff6a55')},
    text:'Mom worked two jobs, day and night, but the bills kept piling up on the table.'},
   {draw:(c,t)=>{drawAlley(c,t);const L=Object.assign(defaultLook(),{});const ph=Math.sin(t*3);
     drawBoxer(c,380,450,.95,1,Object.assign({},L,{gloves:L.skin,trunks:'#4a4a5a',trim:'#4a4a5a'}),ph>0?POSES.jab:POSES.guard,{});
@@ -719,7 +898,7 @@ const STORY_PANELS=[
      {who:'sal',text:"What's your name, kid?"}]}];
 const STORY={hud:false,t:0,i:0,
   enter(){this.i=0;this.t=0;startMusic('town');this.show();
-    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">Skip story ▸▸</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
+    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
   show(){const P=STORY_PANELS[this.i];this.t=0;const next=()=>{this.i++;if(this.i>=STORY_PANELS.length)setScene(CREATE);else this.show()};
     if(P.talk)say(P.talk,next);else say([{who:'none',text:P.text}],next)},
   update(dt){this.t+=dt},
@@ -731,14 +910,14 @@ const STORY={hud:false,t:0,i:0,
 const CREATE={hud:false,t:0,
   enter(){this.t=0;if(!S)S=newChar();if(S.name==='???')S.name='';this.open()},
   open(){const L=S.look;const sw=(arr,key)=>arr.map(v=>`<span class="sw ${L[key]===v?'on':''}" style="background:${v}" data-a="set" data-v="${key}|${v}"></span>`).join('');
-    panel(`<h2>Your fighter</h2>
-      <div class="row"><input class="txt" id="nameIn" maxlength="14" placeholder="NAME" value="${esc(S.name)}" autocomplete="off" spellcheck="false"></div>
-      <div class="row"><span class="lb">Skin</span>${sw(SKINS,'skin')}</div>
-      <div class="row"><span class="lb">Hair</span>${HAIR_STYLES.map((h,i)=>`<button class="b small ${L.hairStyle===i?'':'dark'}" data-a="hair" data-v="${i}">${h}</button>`).join('')}</div>
-      <div class="row"><span class="lb">Hair colour</span>${sw(HAIRS,'hairCol')}</div>
-      <div class="row"><span class="lb">Shorts</span>${sw(TRUNKS,'trunks')}</div>
-      <div class="row"><span class="lb">Beard</span><button class="b small ${L.beard?'':'dark'}" data-a="beard">${L.beard?'Yes':'No'}</button></div>
-      <button class="b red" data-a="go">Start the journey ▸</button>`,
+    panel(`<h2>${tl('Your fighter','O teu lutador')}</h2>
+      <div class="row"><input class="txt" id="nameIn" maxlength="14" placeholder="${tl('NAME','NOME')}" value="${esc(S.name)}" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><span class="lb">${tl('Skin','Pele')}</span>${sw(SKINS,'skin')}</div>
+      <div class="row"><span class="lb">${tl('Hair','Cabelo')}</span>${HAIR_STYLES.map((h,i)=>`<button class="b small ${L.hairStyle===i?'':'dark'}" data-a="hair" data-v="${i}">${h}</button>`).join('')}</div>
+      <div class="row"><span class="lb">${tl('Hair colour','Cor do cabelo')}</span>${sw(HAIRS,'hairCol')}</div>
+      <div class="row"><span class="lb">${tl('Shorts','Calções')}</span>${sw(TRUNKS,'trunks')}</div>
+      <div class="row"><span class="lb">${tl('Beard','Barba')}</span><button class="b small ${L.beard?'':'dark'}" data-a="beard">${L.beard?tl('Yes','Sim'):tl('No','Não')}</button></div>
+      <button class="b red" data-a="go">${tl('Start the journey ▸','Começar a jornada ▸')}</button>`,
     {set:v=>{const[k,c]=v.split('|');S.look[k]=c;if(k==='trunks')S.look.trim=c==='#f4f1ea'?'#d1262e':'#ffffff';this.keep()},hair:v=>{S.look.hairStyle=+v;this.keep()},beard:()=>{S.look.beard=!S.look.beard;this.keep()},
      go:()=>{const n=$('nameIn').value.trim().replace(/\s+/g,' ');if(!n){$('nameIn').focus();$('nameIn').style.borderColor='#ff6a55';return}S.name=n.slice(0,14);startCareer()}});
     const p=view.querySelector('.panel');p.style.left='auto';p.style.right='2%';p.style.transform='translate(0,-50%)';p.style.maxWidth='560px'},
@@ -771,7 +950,7 @@ const TOWN={hud:true,t:0,hover:null,
     const btns=PLACES.map(p=>`<button class="b small ${placeOpen(p.id)?'':'dark'}" data-a="go" data-v="${p.id}" ${placeOpen(p.id)?'':'disabled'}>${p.name}</button>`).join('');
     view.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:6px;text-align:center">${btns}</div>`;
     panelActs={go:id=>this.go(id)};
-    if(S.part>=3&&!dlg.open)toast('🌙 It\'s night. Go home to sleep.')},
+    if(S.part>=3&&!dlg.open)toast(tl('🌙 It\'s night. Go home to sleep.','🌙 É noite. Vai para casa dormir.'))},
   go(id){if(!placeOpen(id))return;sfx('click');
     if(id==='home')setScene(HOME);else if(id==='gym')setScene(GYM);else if(id==='market')openMarket();else if(id==='park')openPark();else if(id==='arena')openArena();else if(id==='alley')openAlley()},
   pointerMove(x,y){this.hover=null;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
@@ -814,10 +993,10 @@ function spendTime(n=1){S.part=Math.min(3,S.part+n);saveGame();updateHud()}
 function useEnergy(e){S.energy=clamp(S.energy-e,0,maxEnergy());updateHud()}
 function earn(m){S.money+=m;if(m>0)sfx('coin');updateHud()}
 function newDay(){S.day++;S.part=0;const hungry=S.food<25;S.energy=hungry?65:maxEnergy();S.food=Math.max(0,S.food-30);S.shakesToday=0;S.family.timeToday=false;S.flags.gymToday=0;
-  const msgs=[];if(hungry)msgs.push('😟 You went to bed hungry: only 65 energy today.');
+  const msgs=[];if(hungry)msgs.push(tl('😟 You went to bed hungry: only 65 energy today.','😟 Foste dormir com fome: só 65 de energia hoje.'));
   if(S.day>=S.family.nextBill){S.family.nextBill+=BILL_DAYS;
-    if(S.money>=BILL){S.money-=BILL;S.family.bills++;msgs.push(`🧾 You paid the family's weekly bills ($${BILL}). Mom smiles.`)}
-    else msgs.push(`🧾 You couldn't pay the weekly bills ($${BILL}). Mom looks worried...`)}
+    if(S.money>=BILL){S.money-=BILL;S.family.bills++;msgs.push(tl(`🧾 You paid the family's weekly bills ($${BILL}). Mom smiles.`,`🧾 Pagaste as contas da semana da família ($${BILL}). A mãe sorri.`))}
+    else msgs.push(tl(`🧾 You couldn't pay the weekly bills ($${BILL}). Mom looks worried...`,`🧾 Não conseguiste pagar as contas da semana ($${BILL}). A mãe parece preocupada...`))}
   saveGame();return msgs}
 
 // ---------- story events that trigger in town ----------
@@ -838,19 +1017,19 @@ function checkStoryEvents(){if(dlg.open)return;
 const HOME={hud:true,t:0,
   enter(){this.t=0;startMusic('town');this.reopen()},
   reopen(){updateHud();const F=S.family,eat=S.groceries>0&&S.food<100,ft=!F.timeToday&&S.part<3;
-    const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · Family +${g.pct}%`}</div>`}).join('');
-    const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?'Only when you are a couple':own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
-    panel(`<h2>Home</h2><p class="sub">Family helped: <b>${familyPct()}%</b> ${bar(familyPct(),100,'g')} · Meals in the cupboard: <b>${S.groceries}</b> · Bills ($${BILL}) due on day ${F.nextBill}</p>
-      <button class="b" data-a="eat" ${eat?'':'disabled'}>🍲 Eat a meal</button>
-      <button class="b" data-a="time" ${ft?'':'disabled'}>👨‍👩‍👧‍👦 Family time</button>
-      <button class="b red" data-a="sleep">😴 Sleep${S.part<3?' (end the day)':''}</button>
-      <h3>Help the family</h3><div class="grid">${goals}</div>
-      <p class="sub">Also counts: family time (${Math.min(10,F.time)}/10) and weeks of bills paid (${Math.min(10,F.bills)}/10).</p>
-      ${S.legend?`<h3>Champion life</h3><div class="grid">${extra}</div>`:''}
-      <button class="b dark" data-a="out">⬅ Go out</button>`,
-    {eat:()=>{S.groceries--;const f=S.family.bought.includes('fridge')?55:40;S.food=Math.min(100,S.food+f);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('good');toast(`🍲 Yum! Food +${f}`);saveGame();this.reopen()},
+    const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · ${tl('Family','Família')} +${g.pct}%`}</div>`}).join('');
+    const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?tl('Only when you are a couple','Só quando estiverem a namorar'):own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
+    panel(`<h2>${tl('Home','Casa')}</h2><p class="sub">${tl('Family helped','Família ajudada')}: <b>${familyPct()}%</b> ${bar(familyPct(),100,'g')} · ${tl('Meals in the cupboard','Refeições no armário')}: <b>${S.groceries}</b> · ${tl(`Bills ($${BILL}) due on day ${F.nextBill}`,`Contas ($${BILL}) a pagar no dia ${F.nextBill}`)}</p>
+      <button class="b" data-a="eat" ${eat?'':'disabled'}>🍲 ${tl('Eat a meal','Comer uma refeição')}</button>
+      <button class="b" data-a="time" ${ft?'':'disabled'}>👨‍👩‍👧‍👦 ${tl('Family time','Tempo em família')}</button>
+      <button class="b red" data-a="sleep">😴 ${tl('Sleep','Dormir')}${S.part<3?tl(' (end the day)',' (acabar o dia)'):''}</button>
+      <h3>${tl('Help the family','Ajudar a família')}</h3><div class="grid">${goals}</div>
+      <p class="sub">${tl('Also counts','Também conta')}: ${tl('family time','tempo em família')} (${Math.min(10,F.time)}/10) ${tl('and weeks of bills paid','e semanas de contas pagas')} (${Math.min(10,F.bills)}/10).</p>
+      ${S.legend?`<h3>${tl('Champion life','Vida de campeão')}</h3><div class="grid">${extra}</div>`:''}
+      <button class="b dark" data-a="out">⬅ ${tl('Go out','Sair')}</button>`,
+    {eat:()=>{S.groceries--;const f=S.family.bought.includes('fridge')?55:40;S.food=Math.min(100,S.food+f);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('good');toast(tl(`🍲 Yum! Food +${f}`,`🍲 Que bom! Comida +${f}`));saveGame();this.reopen()},
      time:()=>familyTime(),sleep:()=>this.sleep(),out:()=>setScene(TOWN),buy:id=>buyGoal(id),lbuy:id=>legendBuy(id)});},
-  sleep(){closePanel();this.night=1;const msgs=newDay();setTimeout(()=>{this.night=0;msgs.forEach(m=>toast(m));toast(`☀️ Day ${S.day}`);sfx('up');updateHud();setScene(TOWN)},1100)},
+  sleep(){closePanel();this.night=1;const msgs=newDay();setTimeout(()=>{this.night=0;msgs.forEach(m=>toast(m));toast(`☀️ ${tl('Day','Dia')} ${S.day}`);sfx('up');updateHud();setScene(TOWN)},1100)},
   update(dt){this.t+=dt},
   draw(c){drawHome(c,this.t,S,S.part>=2);const P=PEOPLE;drawPerson(c,700,470,1,-1,P.mom.look,{t:this.t});drawPerson(c,330,440,1,1,P.bia.look,{t:this.t,ph:1});drawPerson(c,410,440,1,1,P.tito.look,{t:this.t,ph:2});
     if(this.night){c.fillStyle='rgba(0,0,10,.85)';c.fillRect(0,0,W,H);textC(c,'Zzz...',480,270,60,'#fff')}}};
@@ -864,23 +1043,23 @@ const FAMILY_TALK=[
   [{who:'tito',text:'I told everyone at school my brother is going to be the best boxer in the world!'}],
   [{who:'none',text:'You help Mom fold the laundry while the kids tell you everything about their day.'}]];
 function familyTime(){S.family.time++;S.family.timeToday=true;spendTime(1);sfx('heart');const k=(S.family.time-1)%FAMILY_TALK.length;
-  say(FAMILY_TALK[k].concat([{who:'none',text:`❤️ Family time ${Math.min(10,S.family.time)}/10. Your heart feels stronger.`}]),()=>{saveGame();checkStoryEvents();if(!dlg.open)HOME.reopen()})}
+  say(FAMILY_TALK[k].concat([{who:'none',text:tl(`❤️ Family time ${Math.min(10,S.family.time)}/10. Your heart feels stronger.`,`❤️ Tempo em família ${Math.min(10,S.family.time)}/10. O teu coração fica mais forte.`)}]),()=>{saveGame();checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 function buyGoal(id){const g=FAMILY_GOALS.find(x=>x.id===id);if(S.family.bought.includes(id)||S.money<g.cost)return;
   S.money-=g.cost;S.family.bought.push(id);sfx('fanfare');saveGame();
-  say([{who:'mom',text:id==='house'?"{name}... a whole new house? I... I don't know what to say. Come here, let me hug you!":`Oh, {name}! ${g.say}`},
-    {who:'none',text:`🏠 Family helped: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
+  say([{who:'mom',text:id==='house'?tl("{name}... a whole new house? I... I don't know what to say. Come here, let me hug you!",'{name}... uma casa nova? Eu... nem sei o que dizer. Anda cá, deixa-me abraçar-te!'):`${tl('Oh','Ai')}, {name}! ${g.say}`},
+    {who:'none',text:`🏠 ${tl('Family helped','Família ajudada')}: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 
 // ---------- MARKET: shop and a part-time job ----------
 function openMarket(){const pay=workPay();
   const items=SHOP.map(it=>{const own=it.gear&&(S.gear[it.gear]||0)>=it.lvl,lock=it.need&&!S.gear.gloves,cant=S.money<it.cost||own||lock||(it.id==='shake'&&S.shakesToday>=2);
-    return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · you have ${S.groceries}`:''}</div>`}).join('');
-  panel(`<h2>Market</h2><p class="sub">Nico works here. You have <b>$${S.money}</b>.</p>
-    <button class="b" data-a="work" ${S.part<3&&S.energy>=20?'':'disabled'}>💼 Work a shift with Nico (+$${pay}, −20 energy)</button>
-    <div class="grid">${items}</div><button class="b dark" data-a="out">⬅ Back to the street</button>`,
+    return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · ${tl('you have','tens')} ${S.groceries}`:''}</div>`}).join('');
+  panel(`<h2>${tl('Market','Mercado')}</h2><p class="sub">${tl('Nico works here. You have','O Nico trabalha aqui. Tens')} <b>$${S.money}</b>.</p>
+    <button class="b" data-a="work" ${S.part<3&&S.energy>=20?'':'disabled'}>💼 ${tl('Work a shift with Nico','Trabalhar um turno com o Nico')} (+$${pay}, −20 ${tl('energy','energia')})</button>
+    <div class="grid">${items}</div><button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),work:()=>workShift(),buy:id=>{const it=SHOP.find(x=>x.id===id);if(S.money<it.cost)return;S.money-=it.cost;sfx('coin');
-    if(id==='groceries')S.groceries+=3;else if(id==='shake'){S.shakesToday++;S.energy=Math.min(maxEnergy(),S.energy+25);toast('⚡ +25 energy')}
-    else if(id==='flowers'){S.flowers=(S.flowers||0)+1;toast('💐 Give them at the park')}
-    else if(id==='toy'){S.family.time++;toast('🧸 The kids love it! Family time +1')}
+    if(id==='groceries')S.groceries+=3;else if(id==='shake'){S.shakesToday++;S.energy=Math.min(maxEnergy(),S.energy+25);toast(tl('⚡ +25 energy','⚡ +25 energia'))}
+    else if(id==='flowers'){S.flowers=(S.flowers||0)+1;toast(tl('💐 Give them at the park','💐 Oferece-as no parque'))}
+    else if(id==='toy'){S.family.time++;toast(tl('🧸 The kids love it! Family time +1','🧸 Os miúdos adoram! Tempo em família +1'))}
     else if(it.gear){S.gear[it.gear]=it.lvl;if(it.col&&it.gear==='gloves')S.look.gloves=it.col;if(it.gear==='shoes')S.look.shoes=it.col;toast(`✨ ${it.name}!`)}
     saveGame();openMarket()}})}
 function workPay(){return 18+(S.rel.nico>=30?6:0)+(S.rel.nico>=60?8:0)+(S.legend?20:0)}
@@ -889,17 +1068,17 @@ const WORK_TALK=[
   "My mom says hi. She's got your fight poster on her fridge!","Lift with the legs, not the back! Ha, listen to me, giving advice to an athlete.",
   "When you're famous, don't forget the little guys, ok?","Did you see the new girl at the bakery? Never mind. Focus, Nico, focus!"];
 function workShift(){useEnergy(20);earn(workPay());S.workShifts++;S.rel.nico=Math.min(100,S.rel.nico+3);spendTime(1);const before=S.rel.nico;
-  say([{who:'nico',text:WORK_TALK[S.workShifts%WORK_TALK.length]},{who:'none',text:`💰 You earned $${workPay()}. Friendship with Nico +3.`}],()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
+  say([{who:'nico',text:WORK_TALK[S.workShifts%WORK_TALK.length]},{who:'none',text:tl(`💰 You earned $${workPay()}. Friendship with Nico +3.`,`💰 Ganhaste $${workPay()}. Amizade com o Nico +3.`)}],()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
 
 // ---------- PARK: friends and love ----------
 const DATES=[{id:'walk',name:'Walk in the park',cost:0,rel:5},{id:'ice',name:'Ice cream',cost:6,rel:8},{id:'movie',name:'Go to the movies',cost:15,rel:12},{id:'dinner',name:'Dinner out',cost:25,rel:16}];
 function openPark(){const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
-  panel(`<h2>The Park</h2><p class="sub">A quiet place with trees, a pond and a basketball court.</p>
-    <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 Hang out with Nico</button>
-    <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 Morning run (Stamina +, −15 energy)</button>
-    ${p?`<h3>${P.name} ❤️ ${bar(S.rel[p],100,'p')}</h3><div class="grid">${DATES.map(d=>`<div class="card ${S.money<d.cost||busy?'off':''}" data-a="${S.money<d.cost||busy?'':'date'}" data-v="${d.id}"><b>${d.name}</b>${d.cost?`$${d.cost}`:'Free'} · Love +${d.rel}</div>`).join('')}
-      ${S.flowers?`<div class="card" data-a="flowers"><b>💐 Give flowers</b>Love +10</div>`:''}</div>`:S.flags.meet?`<p class="sub">Lena and Leo wave at you from a bench.</p><button class="b small dark" data-a="rechoose">Talk to Lena or Leo</button>`:''}
-    <button class="b dark" data-a="out">⬅ Back to the street</button>`,
+  panel(`<h2>${tl('The Park','O Parque')}</h2><p class="sub">${tl('A quiet place with trees, a pond and a basketball court.','Um sítio calmo com árvores, um lago e um campo de basquete.')}</p>
+    <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 ${tl('Hang out with Nico','Estar com o Nico')}</button>
+    <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 ${tl('Morning run (Stamina +, −15 energy)','Corrida (Resistência +, −15 energia)')}</button>
+    ${p?`<h3>${P.name} ❤️ ${bar(S.rel[p],100,'p')}</h3><div class="grid">${DATES.map(d=>`<div class="card ${S.money<d.cost||busy?'off':''}" data-a="${S.money<d.cost||busy?'':'date'}" data-v="${d.id}"><b>${d.name}</b>${d.cost?`$${d.cost}`:tl('Free','Grátis')} · ${tl('Love','Amor')} +${d.rel}</div>`).join('')}
+      ${S.flowers?`<div class="card" data-a="flowers"><b>💐 ${tl('Give flowers','Oferecer flores')}</b>${tl('Love','Amor')} +10</div>`:''}</div>`:S.flags.meet?`<p class="sub">${tl('Lena and Leo wave at you from a bench.','A Lena e o Leo acenam-te de um banco.')}</p><button class="b small dark" data-a="rechoose">${tl('Talk to Lena or Leo','Falar com a Lena ou o Leo')}</button>`:''}
+    <button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),nico:()=>hangNico(),date:id=>goDate(id),run:()=>parkRun(),
    flowers:()=>{S.flowers--;S.rel[S.partner]=Math.min(100,S.rel[S.partner]+10);sfx('heart');say([{who:S.partner,text:'Flowers? For me? {name}, you are so sweet!'}],()=>{loveEvents();if(!dlg.open)openPark()})},
    rechoose:()=>{say([{who:'none',text:'Who do you want to get to know better?',choices:[{t:'Lena',f:()=>{S.partner='lena';saveGame();openPark()}},{t:'Leo',f:()=>{S.partner='leo';saveGame();openPark()}},{t:'Nobody for now',f:()=>openPark()}]}])}})}
@@ -911,10 +1090,10 @@ const NICO_TALK=[
   [{who:'none',text:'You and Nico feed the ducks and talk about nothing at all. It is perfect.'}]];
 function hangNico(){S.rel.nico=Math.min(100,S.rel.nico+8);spendTime(1);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('heart');
   const k=Math.floor(S.rel.nico/8)%NICO_TALK.length;say(NICO_TALK[k].concat([{who:'none',text:'🧢 Friendship with Nico +8. A good friend gives you heart.'}]),()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
-function parkRun(){useEnergy(15);spendTime(1);const g=trainGain('stamina',.55);toast(`🏃 Stamina +${g.toFixed(1)}`);saveGame();TOWN.reopen()}
+function parkRun(){useEnergy(15);spendTime(1);const g=trainGain('stamina',.55);toast(`🏃 ${STAT_NAMES.stamina} +${g.toFixed(1)}`);saveGame();TOWN.reopen()}
 const DATE_TALK={walk:'You walk around the pond and talk about your dreams.',ice:'Two scoops each. Somehow you end up with ice cream on your nose.',movie:'A silly comedy. You both laugh so hard people turn around.',dinner:'A little restaurant with candles. You talk until they close.'};
 function goDate(id){const d=DATES.find(x=>x.id===id),p=S.partner;if(S.money<d.cost)return;S.money-=d.cost;S.rel[p]=Math.min(100,S.rel[p]+d.rel);S.dates++;spendTime(1);sfx('heart');
-  say([{who:'none',text:DATE_TALK[id]},{who:p,text:pick(["I really like spending time with you, {name}.","You're not like the other fighters. You're kind.","Next time, I pick the place!","Promise you'll be careful in the ring, ok?"])},{who:'none',text:`❤️ Love +${d.rel}`}],()=>{loveEvents();if(!dlg.open)TOWN.reopen()})}
+  say([{who:'none',text:DATE_TALK[id]},{who:p,text:pick(["I really like spending time with you, {name}.","You're not like the other fighters. You're kind.","Next time, I pick the place!","Promise you'll be careful in the ring, ok?"])},{who:'none',text:`❤️ ${tl('Love','Amor')} +${d.rel}`}],()=>{loveEvents();if(!dlg.open)TOWN.reopen()})}
 function loveEvents(){const p=S.partner;if(!p)return;
   if(!S.couple&&S.rel[p]>=50){S.couple=true;saveGame();sfx('fanfare');
     say([{who:p,text:"{name}... can I tell you something? I think about you all the time."},{who:'hero',text:"Me too. Do you... want to be together?"},{who:p,text:"Yes! A thousand times yes!"},{who:'none',text:'❤️ You are now a couple! Love gives you +10 max energy every day and more heart in the ring.'}]);return}
@@ -925,30 +1104,30 @@ function friendEvents(){if(S.rel.nico>=30&&!S.flags.nico30){S.flags.nico30=true;
 
 // ---------- ALLEY: street fights for cash ----------
 function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
-  panel(`<h2>The Back Alley</h2><p class="sub">Street fights for cash. No rules, no referee... well, almost.</p>
-    <p>Tonight: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>Prize: <b>$${prize}</b> · Needs 30 energy</p>
-    ${S.toursWon.length?'<p class="sub">Coach Sal won\'t like it if he hears you still fight in the streets...</p>':''}
-    <button class="b red" data-a="fight" ${S.energy>=30?'':'disabled'}>🥊 Fight!</button><button class="b dark" data-a="out">⬅ Leave</button>`,
+  panel(`<h2>${tl('The Back Alley','O Beco')}</h2><p class="sub">${tl('Street fights for cash. No rules, no referee... well, almost.','Lutas de rua a dinheiro. Sem regras, sem árbitro... bem, quase.')}</p>
+    <p>${tl('Tonight','Esta noite')}: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>${tl('Prize','Prémio')}: <b>$${prize}</b> · ${tl('Needs 30 energy','Precisa de 30 de energia')}</p>
+    ${S.toursWon.length?`<p class="sub">${tl("Coach Sal won't like it if he hears you still fight in the streets...",'O treinador Sal não vai gostar se souber que ainda lutas na rua...')}</p>`:''}
+    <button class="b red" data-a="fight" ${S.energy>=30?'':'disabled'}>🥊 ${tl('Fight!','Lutar!')}</button><button class="b dark" data-a="out">⬅ ${tl('Leave','Sair')}</button>`,
   {out:()=>TOWN.reopen(),fight:()=>startFight({opp:o,kind:'street',prize,rounds:2,arena:-1})})}
 
 // ---------- ARENA: tournaments and exhibitions ----------
 function nextTour(){return TOURS.find(t=>!S.toursWon.includes(t.id))}
 function openArena(){const nt=nextTour(),cur=S.tour,ov=overall();
   const cards=TOURS.map(t=>{const won=S.toursWon.includes(t.id),isNext=nt&&nt.id===t.id;
-    return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>Needs overall ${t.req} · Rank after: #${t.rank}<br>Prizes $${t.prize.join(' / $')}</div>`}).join('');
+    return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>${tl('Needs overall','Precisa de geral')} ${t.req} · ${tl('Rank after','Ranking depois')}: #${t.rank}<br>${tl('Prizes','Prémios')} $${t.prize.join(' / $')}</div>`}).join('');
   let main='';
   if(cur){const t=TOURS.find(x=>x.id===cur.id),o=OPP[t.fights[cur.idx]];
-    main=`<h3>${t.name} — ${['Quarter-final','Semi-final','FINAL'][cur.idx]}</h3><p>Opponent: <b>${o.name}</b> "${o.nick}" · ${STYLE_INFO[o.style]}</p>
-      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 Fight now</button><p class="sub">Needs 30 energy. One fight per day.</p>`}
-  else if(nt){main=`<button class="b red" data-a="enter" ${ov>=nt.req&&S.money>=nt.fee?'':'disabled'}>📝 Enter the ${nt.name}${nt.fee?` ($${nt.fee})`:''}</button>${ov<nt.req?`<p class="sub">Coach Sal: "Not yet, kid. Get your overall to ${nt.req} first." (now ${ov})</p>`:''}`}
-  if(S.legend)main+=`<h3>👑 Title defense #${S.defenses+1}</h3><button class="b red" data-a="defend" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 Defend the belt ($${1500+S.defenses*250})</button>`;
-  panel(`<h2>The Arena</h2><p class="sub">Your rank: <b>${rankText(S.rank)}</b> · Overall ${ov}</p>${main}
+    main=`<h3>${t.name} — ${roundName(cur.idx)}</h3><p>${tl('Opponent','Adversário')}: <b>${o.name}</b> "${o.nick}" · ${STYLE_INFO[o.style]}</p>
+      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Fight now','Lutar agora')}</button><p class="sub">${tl('Needs 30 energy. One fight per day.','Precisa de 30 de energia. Uma luta por dia.')}</p>`}
+  else if(nt){main=`<button class="b red" data-a="enter" ${ov>=nt.req&&S.money>=nt.fee?'':'disabled'}>📝 ${tl('Enter the','Inscrever no')} ${nt.name}${nt.fee?` ($${nt.fee})`:''}</button>${ov<nt.req?`<p class="sub">${tl(`Coach Sal: "Not yet, kid. Get your overall to ${nt.req} first." (now ${ov})`,`Treinador Sal: "Ainda não, miúdo. Primeiro chega a ${nt.req} de geral." (agora ${ov})`)}</p>`:''}`}
+  if(S.legend)main+=`<h3>👑 ${tl('Title defense','Defesa do título')} #${S.defenses+1}</h3><button class="b red" data-a="defend" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Defend the belt','Defender o cinturão')} ($${1500+S.defenses*250})</button>`;
+  panel(`<h2>${tl('The Arena','A Arena')}</h2><p class="sub">${tl('Your rank','O teu ranking')}: <b>${rankText(S.rank)}</b> · ${tl('Overall','Geral')} ${ov}</p>${main}
     <div class="grid">${cards}</div>
-    <button class="b" data-a="exh" ${S.part<=2&&S.energy>=30?'':'disabled'}>🎟️ Exhibition fight (small prize, rank up)</button>
-    <button class="b dark" data-a="out">⬅ Back to the street</button>`,
+    <button class="b" data-a="exh" ${S.part<=2&&S.energy>=30?'':'disabled'}>🎟️ ${tl('Exhibition fight (small prize, rank up)','Luta de exibição (prémio pequeno, sobe no ranking)')}</button>
+    <button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),enter:()=>enterTour(),tfight:()=>tourFight(),exh:()=>exhibition(),defend:()=>titleDefense()})}
 function enterTour(){const t=nextTour();if(!t||overall()<t.req||S.money<t.fee)return;S.money-=t.fee;S.tour={id:t.id,idx:0};saveGame();sfx('bell');
-  const lines=[{who:'ann',text:`Welcome to the ${t.name}! Three fights stand between you and the trophy.`}];
+  const lines=[{who:'ann',text:tl(`Welcome to the ${t.name}! Three fights stand between you and the trophy.`,`Bem-vindos ao ${t.name}! Três lutas separam-te do troféu.`)}];
   if(t.id==='regional')lines.push({who:'dante',text:"So you're Sal's new pet? Diamond Gym fighters eat alley rats like you for breakfast."},{who:'sal',text:"Ignore him, kid. Let your fists do the talking."});
   if(t.id==='world')lines.push({who:'kane',text:"Twelve years undefeated. Enjoy the view from the bottom, little one."},{who:'sal',text:"Every giant falls, {name}. Every single one."});
   say(lines,()=>openArena())}
@@ -990,14 +1169,14 @@ const SCORE_UNIT={bench:'reps',situps:'sit-ups',bag:'points',speedbag:'hits',rop
 const GYM={hud:true,t:0,sessions:0,
   enter(back){this.t=0;startMusic('gym');if(!back)this.sessions=0;this.reopen()},
   reopen(){updateHud();const ch=todayChallenge(),cm=MACHINES.find(m=>m.id===ch.m);const can=S.energy>=TRAIN_COST;
-    const mc=MACHINES.map(m=>`<div class="card ${can?'':'off'}" data-a="${can?'m':''}" data-v="${m.id}"><b>${m.icon} ${m.name}</b>Trains <span class="c">${STAT_NAMES[m.stat]}</span> (${S.stats[m.stat].toFixed(0)})<br><span class="sub">Best: ${S.best[m.id]||0} ${SCORE_UNIT[m.id]}</span></div>`).join('');
+    const mc=MACHINES.map(m=>`<div class="card ${can?'':'off'}" data-a="${can?'m':''}" data-v="${m.id}"><b>${m.icon} ${m.name}</b>${tl('Trains','Treina')} <span class="c">${STAT_NAMES[m.stat]}</span> (${S.stats[m.stat].toFixed(0)})<br><span class="sub">${tl('Best','Recorde')}: ${S.best[m.id]||0} ${SCORE_UNIT[m.id]}</span></div>`).join('');
     const ls=LESSONS.filter(l=>!S.moves.includes(l.id)).slice(0,2).map(l=>{const okS=Object.keys(l.req).every(k=>S.stats[k]>=l.req[k]),okT=!l.needTour||S.toursWon.includes(l.needTour),ok=okS&&okT&&S.energy>=LESSON_COST;
-      const need=Object.keys(l.req).map(k=>`<span class="${S.stats[k]>=l.req[k]?'c':'r'}">${STAT_NAMES[k]} ${l.req[k]}</span>`).join(', ')+(l.needTour?`, <span class="${okT?'c':'r'}">win the Regional</span>`:'');
-      return`<div class="card ${ok?'':'off'}" data-a="${ok?'lesson':''}" data-v="${l.id}"><b>🥊 ${l.name}</b>${l.teach}<br>Needs: ${need}</div>`}).join('');
-    panel(`<h2>Sal's Gym</h2><p class="sub">Each machine costs ${TRAIN_COST} energy. ${this.sessions?'Leaving the gym will use up this part of the day.':''}</p>
-      <p>📣 <b>Sal's challenge today:</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?'✅ done!':'→ reward $10 and extra training'}</p>
-      <div class="grid">${mc}</div>${ls?`<h3>Lessons with Coach Sal (${LESSON_COST} energy)</h3><div class="grid">${ls}</div>`:'<p class="sub">You have learned every move Sal knows!</p>'}
-      <button class="b dark" data-a="out">⬅ Leave the gym</button>`,
+      const need=Object.keys(l.req).map(k=>`<span class="${S.stats[k]>=l.req[k]?'c':'r'}">${STAT_NAMES[k]} ${l.req[k]}</span>`).join(', ')+(l.needTour?`, <span class="${okT?'c':'r'}">${tl('win the Regional','ganhar o Regional')}</span>`:'');
+      return`<div class="card ${ok?'':'off'}" data-a="${ok?'lesson':''}" data-v="${l.id}"><b>🥊 ${l.name}</b>${l.teach}<br>${tl('Needs','Precisa de')}: ${need}</div>`}).join('');
+    panel(`<h2>${tl("Sal's Gym",'Ginásio do Sal')}</h2><p class="sub">${tl(`Each machine costs ${TRAIN_COST} energy.`,`Cada máquina gasta ${TRAIN_COST} de energia.`)} ${this.sessions?tl('Leaving the gym will use up this part of the day.','Sair do ginásio gasta esta parte do dia.'):''}</p>
+      <p>📣 <b>${tl("Sal's challenge today:",'Desafio do Sal para hoje:')}</b> ${cm.name}, ${ch.target} ${SCORE_UNIT[ch.m]} ${ch.done?tl('✅ done!','✅ feito!'):tl('→ reward $10 and extra training','→ prémio $10 e treino extra')}</p>
+      <div class="grid">${mc}</div>${ls?`<h3>${tl('Lessons with Coach Sal','Aulas com o treinador Sal')} (${LESSON_COST} ${tl('energy','energia')})</h3><div class="grid">${ls}</div>`:`<p class="sub">${tl('You have learned every move Sal knows!','Já aprendeste todos os golpes que o Sal sabe!')}</p>`}
+      <button class="b dark" data-a="out">⬅ ${tl('Leave the gym','Sair do ginásio')}</button>`,
     {m:id=>{if(S.energy<TRAIN_COST)return;startMini(id)},lesson:id=>startLesson(id),out:()=>{if(this.sessions){spendTime(1)}setScene(TOWN)}},'wide');},
   update(dt){this.t+=dt},
   draw(c){drawGymBg(c,this.t);drawGymProps(c,this.t);drawPerson(c,860,490,1,-1,PEOPLE.sal.look,{t:this.t})}};
@@ -1014,18 +1193,18 @@ function startMini(id){useEnergy(TRAIN_COST);GYM.sessions++;MG=Object.assign({id
 function mgPop(txt,x,y,col='#ffd56a'){MG.fx.push({txt,x,y,col,t:0})}
 const MINI={hud:false,
   enter(){closePanel();const id=MG.id;
-    if(id==='speedbag')showPad(true,[{k:'left',t:'◀',s:'LEFT'}],[{k:'right',t:'▶',s:'RIGHT'}]);
-    else if(id==='run')showPad(true,[{k:'left',t:'◀',s:'LEFT'}],[{k:'right',t:'▶',s:'RIGHT'}]);
-    else if(id==='situps')showPad(true,[],[{k:'up',t:'▲',s:'UP'},{k:'down',t:'▼',s:'DOWN'}])},
+    if(id==='speedbag')showPad(true,[{k:'left',t:'◀',s:tl('LEFT','ESQ')}],[{k:'right',t:'▶',s:tl('RIGHT','DIR')}]);
+    else if(id==='run')showPad(true,[{k:'left',t:'◀',s:tl('LEFT','ESQ')}],[{k:'right',t:'▶',s:tl('RIGHT','DIR')}]);
+    else if(id==='situps')showPad(true,[],[{k:'up',t:'▲',s:tl('UP','CIMA')},{k:'down',t:'▼',s:tl('DOWN','BAIXO')}])},
   update(dt){if(!MG.ready||MG.done)return;if(MG.count>0){const b=Math.ceil(MG.count);MG.count-=dt;if(Math.ceil(MG.count)!==b&&MG.count>0)sfx('count');if(MG.count<=0){sfx('bell');MG.msg=''}return}
     MG.t+=dt;if(MG.time<99){MG.time-=dt;if(MG.time<=0){MG.time=0;finishMini();return}}
     MINIS[MG.id].update(dt);for(const f of MG.fx)f.t+=dt;MG.fx=MG.fx.filter(f=>f.t<1)},
   draw(c){drawGymBg(c,0);c.fillStyle='rgba(10,8,16,.35)';c.fillRect(0,0,W,H);c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);MINIS[MG.id].draw(c);
     // HUD
     const m=MACHINES.find(x=>x.id===MG.id);textC(c,m.name.toUpperCase(),480,36,30,'#ffd56a');
-    textC(c,`${MG.score} ${MG.id==='run'?'s in zone':SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
-    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done)textP(c,`Sal's challenge: ${ch.target}`,480,68,15,MG.score>=ch.target?'#8fe36a':'#c8bda8','center');
-    for(const f of MG.fx){c.globalAlpha=1-f.t;textC(c,f.txt,f.x,f.y-f.t*40,26,f.col);c.globalAlpha=1}
+    textC(c,`${MG.score} ${MG.id==='run'?tl('s in zone','s na zona'):SCORE_UNIT[MG.id]}`,24,36,26,'#fff','900','left');if(MG.time<99)textC(c,`⏱ ${Math.ceil(MG.time)}`,760,36,28,MG.time<5?'#ff6a55':'#fff');
+    const ch=S.challenge;if(ch&&ch.m===MG.id&&!ch.done)textP(c,`${tl("Sal's challenge",'Desafio do Sal')}: ${ch.target}`,480,68,15,MG.score>=ch.target?'#8fe36a':'#c8bda8','center');
+    for(const f of MG.fx){c.globalAlpha=1-f.t;textC(c,T(f.txt),f.x,f.y-f.t*40,26,f.col);c.globalAlpha=1}
     if(MG.ready&&MG.count>0)textC(c,Math.ceil(MG.count),480,270,120,'#ffd56a');
     if(MG.msg)textC(c,MG.msg,480,120,30,'#fff')},
   pointerDown(x,y){if(!this.live())return;const M=MINIS[MG.id];M.tap&&M.tap(x,y)},
@@ -1040,13 +1219,13 @@ function finishMini(){MG.done=true;sfx('bell3');showPad(false);const M=MINIS[MG.
   const perf=clamp(M.perf(),0.1,1.3);let gain=trainGain(m.stat,perf);if(MG.id==='rope'&&S.gear.rope)gain+=trainGain('defense',perf*.15);
   S.rel.sal=Math.min(100,S.rel.sal+1);
   const rec=MG.score>(S.best[MG.id]||0);if(rec)S.best[MG.id]=MG.score;
-  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=ch.target){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>Challenge complete!</b> +$10 and extra training.</p>`;sfx('fanfare')}
+  const ch=S.challenge;let chMsg='';if(ch&&ch.m===MG.id&&!ch.done&&MG.score>=ch.target){ch.done=true;S.money+=10;const g2=trainGain(m.stat,.6);gain+=g2;chMsg=`<p>📣 <b>${tl('Challenge complete!','Desafio cumprido!')}</b> ${tl('+$10 and extra training.','+$10 e treino extra.')}</p>`;sfx('fanfare')}
   saveGame();
-  const grade=perf>=1.1?'AMAZING!':perf>=.85?'Great job!':perf>=.55?'Good work.':'Keep practising.';
-  setTimeout(()=>{panel(`<h2>${grade}</h2><p style="font-size:22px"><b>${MG.score}</b> ${SCORE_UNIT[MG.id]}${rec?' — 🏅 new best!':''}</p>
+  const grade=perf>=1.1?tl('AMAZING!','INCRÍVEL!'):perf>=.85?tl('Great job!','Muito bem!'):perf>=.55?tl('Good work.','Bom trabalho.'):tl('Keep practising.','Continua a treinar.');
+  setTimeout(()=>{panel(`<h2>${grade}</h2><p style="font-size:22px"><b>${MG.score}</b> ${SCORE_UNIT[MG.id]}${rec?tl(' — 🏅 new best!',' — 🏅 novo recorde!'):''}</p>
     <p>${STAT_NAMES[m.stat]} <span class="c">+${gain.toFixed(1)}</span> → ${S.stats[m.stat].toFixed(1)}</p>${chMsg}
-    <p class="sub">Energy left: ${Math.round(S.energy)}</p>
-    <button class="b" data-a="again" ${S.energy>=TRAIN_COST?'':'disabled'}>Again (−${TRAIN_COST} energy)</button><button class="b dark" data-a="back">Back to the gym</button>`,
+    <p class="sub">${tl('Energy left','Energia que resta')}: ${Math.round(S.energy)}</p>
+    <button class="b" data-a="again" ${S.energy>=TRAIN_COST?'':'disabled'}>${tl('Again','Outra vez')} (−${TRAIN_COST} ${tl('energy','energia')})</button><button class="b dark" data-a="back">${tl('Back to the gym','Voltar ao ginásio')}</button>`,
     {again:()=>{closePanel();startMini(MG.id)},back:()=>{setScene(GYM,true)}})},700)}
 
 // helper: the hero lying down (bench) or doing sit-ups, drawn from simple parts
@@ -1078,7 +1257,7 @@ const MINIS={
       const by=hand.hy;c.fillStyle='#bbb';c.fillRect(300,by-4,320,8);c.fillStyle='#222';for(const x of[300,620]){rr(c,x-12,by-40,24,80,6);c.fill();rr(c,x-(x<400?26:-2),by-32,14,64,5);c.fill()}
       // power meter
       c.fillStyle='rgba(0,0,0,.5)';rr(c,820,150,40,260,10);c.fill();c.fillStyle=MG.h>.8?'#8fe36a':'#f0a430';rr(c,826,404-MG.h*248,28,MG.h*248,8);c.fill();
-      textP(c,TOUCH?'TAP TAP TAP!':'CLICK FAST! (or Space)',480,470,22,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('TAP TAP TAP!','TOCA TOCA TOCA!'):tl('CLICK FAST! (or Space)','CLICA DEPRESSA! (ou Espaço)'),480,470,22,'#ffd56a','center','900')}},
   // ---- SIT-UPS: drag up and down ----
   situps:{init:()=>({a:0,aim:0,wasDown:true,drag:false,keyUp:false,keyDown:false}),
     update(dt){if(MG.keyUp)MG.aim=1;else if(MG.keyDown)MG.aim=0;const sp=dt*(2.6+S.stats.stamina/60);MG.a+=clamp(MG.aim-MG.a,-sp,sp);
@@ -1090,8 +1269,8 @@ const MINIS={
     draw(c){c.fillStyle='#2a6ad0';rr(c,240,410,460,22,8);c.fill();drawLying(c,520,402,S.look,MG.a*1.2,null,{mouth:MG.a>.5?'grit':'set',sweat:MG.t>8});
       // pointer guide
       c.fillStyle='rgba(0,0,0,.45)';rr(c,800,170,60,260,30);c.fill();c.fillStyle='#ffd56a';c.beginPath();c.arc(830,420-MG.a*240,22,0,7);c.fill();
-      const goUp=MG.wasDown;textC(c,goUp?'▲ UP!':'▼ DOWN!',830,goUp?140:460,26,goUp?'#8fe36a':'#ff9a6a');
-      textP(c,TOUCH?'Hold your finger and drag up & down':'Hold the mouse button and drag up & down (or ↑ ↓)',480,500,19,'#ffd56a','center','900')}},
+      const goUp=MG.wasDown;textC(c,goUp?tl('▲ UP!','▲ CIMA!'):tl('▼ DOWN!','▼ BAIXO!'),830,goUp?140:460,26,goUp?'#8fe36a':'#ff9a6a');
+      textP(c,TOUCH?tl('Hold your finger and drag up & down','Mantém o dedo e arrasta para cima e para baixo'):tl('Hold the mouse button and drag up & down (or ↑ ↓)','Carrega no rato e arrasta para cima e para baixo (ou ↑ ↓)'),480,500,19,'#ffd56a','center','900')}},
   // ---- HEAVY BAG: timing rings ----
   bag:{init:()=>({n:0,max:12,ring:null,gap:.6,swing:0,pose:0,pt:0,misses:0}),
     update(dt){MG.swing*=Math.pow(.05,dt);MG.pt=Math.max(0,MG.pt-dt);
@@ -1107,7 +1286,7 @@ const MINIS={
       drawBoxer(c,380,480,1,1,S.look,MG.pt>0?(MG.pose?POSES.cross:POSES.jab):POSES.guard,{});
       const R=MG.ring;if(R){c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(R.x,R.y,18,0,7);c.stroke();c.fillStyle='rgba(255,213,106,.35)';c.fill();
         c.strokeStyle=Math.abs(R.r-18)<6?'#8fe36a':'#ffd56a';c.lineWidth=5;c.beginPath();c.arc(R.x,R.y,Math.max(1,R.r),0,7);c.stroke()}
-      textP(c,`Target ${MG.n}/${MG.max}`,760,470,18,'#c8bda8','center');textP(c,TOUCH?'Tap when the ring touches the circle':'Click or Space when the ring touches the circle',480,505,19,'#ffd56a','center','900')}},
+      textP(c,`${tl('Target','Alvo')} ${MG.n}/${MG.max}`,760,470,18,'#c8bda8','center');textP(c,TOUCH?tl('Tap when the ring touches the circle','Toca quando o anel tocar no círculo'):tl('Click or Space when the ring touches the circle','Clica ou Espaço quando o anel tocar no círculo'),480,505,19,'#ffd56a','center','900')}},
   // ---- SPEED BAG: alternate left and right ----
   speedbag:{init:()=>({last:null,rb:0,ang:0,combo:0}),
     update(dt){MG.rb=Math.max(0,MG.rb-dt);MG.ang*=Math.pow(.004,dt)},
@@ -1121,7 +1300,7 @@ const MINIS={
       drawGlove(c,420+(lp?30:0),260-(lp?30:0),26,L.gloves,false);drawGlove(c,540-(rp?30:0),260-(rp?30:0),26,L.gloves,false);
       textC(c,'◀',300,300,60,MG.last==='right'?'#8fe36a':'rgba(255,255,255,.4)');textC(c,'▶',660,300,60,MG.last!=='right'?'#8fe36a':'rgba(255,255,255,.4)');
       if(MG.combo>2)textC(c,`Combo ${MG.combo}`,480,400,30,'#ffd56a');
-      textP(c,TOUCH?'Tap left, right, left, right... in rhythm':'← → ← → (or A / D) in rhythm',480,490,20,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('Tap left, right, left, right... in rhythm','Toca esquerda, direita, esquerda, direita... com ritmo'):tl('← → ← → (or A / D) in rhythm','← → ← → (ou A / D) com ritmo'),480,490,20,'#ffd56a','center','900')}},
   // ---- JUMP ROPE: jump when the rope reaches your feet ----
   rope:{init:()=>({th:-Math.PI/2,sp:5.4,air:0,trip:0,passed:false}),
     update(dt){if(MG.trip>0){MG.trip-=dt;return}MG.air=Math.max(0,MG.air-dt);const prev=MG.th;MG.th+=MG.sp*dt;
@@ -1138,7 +1317,7 @@ const MINIS={
       const drawRope=()=>{c.strokeStyle='#ffd56a';c.lineWidth=4;c.beginPath();c.moveTo(cx-50,cy-120);c.quadraticCurveTo(cx,cy-120+ry+rx*10,cx+50,cy-120);c.stroke()};
       if(!front)drawRope();drawPerson(c,cx,cy,1.1,1,{skin:L.skin,hairStyle:L.hairStyle,hairCol:L.hairCol,shirt:'#f4f1ea',pants:L.trunks,beard:L.beard,shoes:L.shoes},{t:MG.t,mouth:MG.trip>0?'ouch':'smile'});
       if(front)drawRope();c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(cx,474,40,7,0,0,7);c.fill();
-      textP(c,TOUCH?'Tap to jump when the rope reaches your feet':'Space to jump when the rope reaches your feet',480,505,20,'#ffd56a','center','900')}},
+      textP(c,TOUCH?tl('Tap to jump when the rope reaches your feet','Toca para saltar quando a corda chega aos pés'):tl('Space to jump when the rope reaches your feet','Espaço para saltar quando a corda chega aos pés'),480,505,20,'#ffd56a','center','900')}},
   // ---- TREADMILL: alternate to run, stay in the green zone ----
   run:{init:()=>({v:0,last:null,zone:4,zt:0,in:0,leg:0}),
     update(dt){MG.v=Math.max(0,MG.v-dt*2.4);MG.zt+=dt;const z=4+Math.sin(MG.zt*.45)*1.6+MG.t*.06;MG.zone=z;MG.leg+=MG.v*dt*2;
@@ -1154,12 +1333,12 @@ const MINIS={
       const mx=200,mw=560,y=110;c.fillStyle='rgba(0,0,0,.5)';rr(c,mx,y,mw,26,13);c.fill();
       c.fillStyle='rgba(80,200,90,.65)';c.fillRect(mx+(MG.zone-.9)/10*mw,y,1.8/10*mw,26);
       c.fillStyle='#ffd56a';c.beginPath();c.arc(mx+MG.v/10*mw,y+13,14,0,7);c.fill();
-      textP(c,MG.v<MG.zone-.9?'Faster!':MG.v>MG.zone+.9?'Slow down!':'Perfect pace!',480,160,22,MG.v<MG.zone-.9||MG.v>MG.zone+.9?'#ff9a6a':'#8fe36a','center','900');
-      textP(c,TOUCH?'Tap ◀ ▶ one after the other to run':'← → one after the other to run (or A / D)',480,505,20,'#ffd56a','center','900')}}};
+      textP(c,MG.v<MG.zone-.9?tl('Faster!','Mais depressa!'):MG.v>MG.zone+.9?tl('Slow down!','Mais devagar!'):tl('Perfect pace!','Ritmo perfeito!'),480,160,22,MG.v<MG.zone-.9||MG.v>MG.zone+.9?'#ff9a6a':'#8fe36a','center','900');
+      textP(c,TOUCH?tl('Tap ◀ ▶ one after the other to run','Toca ◀ ▶ alternadamente para correr'):tl('← → one after the other to run (or A / D)','← → alternadamente para correr (ou A / D)'),480,505,20,'#ffd56a','center','900')}}};
 
 // ---------- LESSONS: copy Sal's combo on the pads ----------
 const LESSON_SCENE={hud:false,
-  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:'DUCK',s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:MOVES[m].name.toUpperCase(),s:MOVES[m].key})))},
+  enter(){closePanel();const k=lessonKeys();showPad(true,k.includes('dodge')?[{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A'}]:[],k.filter(m=>m!=='dodge').map(m=>({k:m,t:MOVES[m].name.toUpperCase(),s:MOVES[m].key})))},
   update(dt){const L=LS;if(!L||L.done)return;L.t+=dt;L.pt=Math.max(0,L.pt-dt);
     if(L.phase==='show'){L.st+=dt;if(L.st>.55){L.st=0;L.si++;if(L.si<L.combo.length){sfx('whoosh')}else{L.phase='input';L.inT=0;L.pos=0}}}
     else if(L.phase==='input'){L.inT+=dt;if(L.inT>1.6)lessonFail('Too slow!')}
@@ -1177,15 +1356,15 @@ const LESSON_SCENE={hud:false,
     c.strokeStyle='#3a4a6a';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(605,330);c.lineTo(px+12,py+6);c.stroke();
     c.fillStyle=show?'#ffd56a':'#f0a430';c.beginPath();c.ellipse(px,py,18,24,0,0,7);c.fill();if(show){c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}
     c.fillStyle='rgba(10,8,16,.85)';c.fillRect(0,0,W,84);
-    textC(c,LESSONS.find(x=>x.id===L.id).name.toUpperCase(),480,36,30,'#ffd56a');textP(c,`Combo ${Math.min(L.ok+1,3)} of 3 · mistakes ${L.fails}/2`,480,66,16,'#c8bda8','center');
+    textC(c,LESSONS.find(x=>x.id===L.id).name.toUpperCase(),480,36,30,'#ffd56a');textP(c,tl(`Combo ${Math.min(L.ok+1,3)} of 3 · mistakes ${L.fails}/2`,`Combinação ${Math.min(L.ok+1,3)} de 3 · erros ${L.fails}/2`),480,66,16,'#c8bda8','center');
     // the combo strip
     const n=L.combo.length,x0=480-(n-1)*45;for(let i=0;i<n;i++){const m=L.combo[i],x=x0+i*90,lit=L.phase==='show'?i<=L.si:i<L.pos;
       c.fillStyle=lit?(L.phase==='show'?'#f0a430':'#4fbf6a'):'rgba(255,255,255,.12)';rr(c,x-40,100,80,54,10);c.fill();
-      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?'DUCK':MOVES[m].name.toUpperCase(),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
+      if(L.phase!=='input'||i<L.pos||L.phase==='show'){textC(c,m==='dodge'?tl('DUCK','BAIXAR'):MOVES[m].name.toUpperCase(),x,120,15,'#fff');textP(c,m==='dodge'?'A':MOVES[m].key,x,141,13,'#1d0f08','center','900')}
       else textC(c,'?',x,127,26,'#fff')}
-    if(L.phase==='input'){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(380,170,200,8);c.fillStyle='#ffd56a';c.fillRect(380,170,200*(1-L.inT/1.6),8);textP(c,'Your turn! Repeat the combo',480,196,20,'#8fe36a','center','900')}
-    else if(L.phase==='show')textP(c,'Watch Sal\'s pads...',480,196,20,'#ffd56a','center','900');
-    if(L.msg)textC(c,L.msg,480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
+    if(L.phase==='input'){c.fillStyle='rgba(0,0,0,.5)';c.fillRect(380,170,200,8);c.fillStyle='#ffd56a';c.fillRect(380,170,200*(1-L.inT/1.6),8);textP(c,tl('Your turn! Repeat the combo','A tua vez! Repete a combinação'),480,196,20,'#8fe36a','center','900')}
+    else if(L.phase==='show')textP(c,tl('Watch Sal\'s pads...','Vê as manoplas do Sal...'),480,196,20,'#ffd56a','center','900');
+    if(L.msg)textC(c,T(L.msg),480,250,40,L.msg==='YES!'?'#8fe36a':'#ff6a55')}};
 let LS=null;
 function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
 function startLesson(id){const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
@@ -1196,8 +1375,8 @@ function lessonNext(first){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.msg='';
 function lessonFail(msg){const L=LS;L.fails++;L.msg=msg;sfx('miss');if(L.fails>=2){L.done=true;showPad(false);
     setTimeout(()=>say([{who:'sal',text:"Not today, kid. Rest, train, and we'll try again. Even I needed a hundred tries."}],()=>setScene(GYM,true)),700)}else{L.phase='pause';L.st=0;L.ok=Math.max(0,L.ok)}}
 function lessonPass(){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.done=true;showPad(false);S.moves.push(les.id);S.rel.sal=Math.min(100,S.rel.sal+6);saveGame();sfx('fanfare');
-  const how={hook:'Press L (or the HOOK button) in a fight.',dodge:'Press A or ↓ (or DUCK) just before a punch lands.',body:'Press U (or BODY) in a fight.',upper:'Press I (or UPPERCUT) in a fight.',counter:'Dodge a punch, then punch right away for double damage.',special:'Land punches to fill the comet bar, then press O (or COMET).'}[les.id];
-  say([{who:'sal',text:"That's it! That's the one. You've earned it."},{who:'none',text:`🥊 New skill: ${les.name}! ${how}`}],()=>setScene(GYM,true))}
+  const how=(LANG==='pt'?{hook:'Carrega no L (ou no botão GANCHO) numa luta.',dodge:'Carrega no A ou ↓ (ou BAIXAR) mesmo antes de um soco chegar.',body:'Carrega no U (ou CORPO) numa luta.',upper:'Carrega no I (ou UPPERCUT) numa luta.',counter:'Esquiva um soco e responde logo para fazer o dobro do dano.',special:'Acerta socos para encher a barra do cometa e depois carrega no O (ou COMETA).'}:{hook:'Press L (or the HOOK button) in a fight.',dodge:'Press A or ↓ (or DUCK) just before a punch lands.',body:'Press U (or BODY) in a fight.',upper:'Press I (or UPPERCUT) in a fight.',counter:'Dodge a punch, then punch right away for double damage.',special:'Land punches to fill the comet bar, then press O (or COMET).'})[les.id];
+  say([{who:'sal',text:"That's it! That's the one. You've earned it."},{who:'none',text:`🥊 ${tl('New skill','Nova técnica')}: ${les.name}! ${how}`}],()=>setScene(GYM,true))}
 
 // ===================== THE FIGHT =====================
 const ROUND_T=45,PX=398,EX=548,FY=448,FS=1.12;
@@ -1221,11 +1400,11 @@ function startFight(cfg){closePanel();const o=OPP[cfg.opp];
   setScene(FIGHT)}
 const FIGHT={hud:false,
   enter(){startMusic('fight');$('corner').classList.add('low');sfx('crowd',1.3);const has=m=>S.moves.includes(m);
-    showPad(true,[{k:'block',t:'BLOCK',s:'Space'},{k:'dodge',t:'DUCK',s:'A',cls:has('dodge')?'':'lock'}],
-      [{k:'jab',t:'JAB',s:'J'},{k:'cross',t:'CROSS',s:'K'},{k:'hook',t:'HOOK',s:'L',cls:has('hook')?'':'lock'},{k:'upper',t:'UPPER',s:'I',cls:has('upper')?'':'lock'},{k:'body',t:'BODY',s:'U',cls:has('body')?'':'lock'},{k:'special',t:'COMET',s:'O',cls:'sp'+(has('special')?'':' lock')}]);
-    const o=F.O,cfg=F.cfg;const title=cfg.kind==='tour'?`${TOURS.find(t=>t.id===cfg.tour).name} · ${['Quarter-final','Semi-final','FINAL'][cfg.idx]}`:cfg.kind==='street'?'Back alley fight':cfg.kind==='defense'?'World title defense':'Exhibition';
+    showPad(true,[{k:'block',t:tl('BLOCK','DEFESA'),s:tl('Space','Espaço')},{k:'dodge',t:tl('DUCK','BAIXAR'),s:'A',cls:has('dodge')?'':'lock'}],
+      [{k:'jab',t:'JAB',s:'J'},{k:'cross',t:tl('CROSS','DIRETO'),s:'K'},{k:'hook',t:tl('HOOK','GANCHO'),s:'L',cls:has('hook')?'':'lock'},{k:'upper',t:'UPPER',s:'I',cls:has('upper')?'':'lock'},{k:'body',t:tl('BODY','CORPO'),s:'U',cls:has('body')?'':'lock'},{k:'special',t:tl('COMET','COMETA'),s:'O',cls:'sp'+(has('special')?'':' lock')}]);
+    const o=F.O,cfg=F.cfg;const title=cfg.kind==='tour'?`${TOURS.find(t=>t.id===cfg.tour).name} · ${roundName(cfg.idx)}`:cfg.kind==='street'?tl('Back alley fight','Luta no beco'):cfg.kind==='defense'?tl('World title defense','Defesa do título mundial'):tl('Exhibition','Exibição');
     F.title=title;
-    const lines=[{who:'ann',text:`${title}! In the blue corner... ${o.name}${o.nick?` "${o.nick}"`:''}! And in the red corner... {name}!`},{who:'sal',text:`${STYLE_INFO[o.style]}${S.moves.includes('dodge')?'':' Keep your guard up: hold BLOCK when you see the "!"'}`}];
+    const lines=[{who:'ann',text:tl(`${title}! In the blue corner... ${o.name}${o.nick?` "${o.nick}"`:''}! And in the red corner... {name}!`,`${title}! No canto azul... ${o.name}${o.nick?` "${o.nick}"`:''}! E no canto vermelho... {name}!`)},{who:'sal',text:`${STYLE_INFO[o.style]}${S.moves.includes('dodge')?'':tl(' Keep your guard up: hold BLOCK when you see the "!"',' Mantém a guarda: carrega em DEFESA quando vires o "!"')}`}];
     if(o.rival&&cfg.idx===2&&cfg.tour==='national')lines.push({who:'dante',text:"This time there's no luck to save you, alley rat."});
     if(o.champ)lines.push({who:'kane',text:'Come then. Show me this famous heart.'});
     say(lines,()=>{F.phase='ready';F.t=0})},
@@ -1327,7 +1506,7 @@ function getUp(f){f.st='idle';f.hp=f.maxHp*(f===F.P?.4:Math.max(.25,.45-.1*f.dow
 function endRound(){sfx('bell3');if(F.round>=F.cfg.rounds){fightOver(F.P.pts>=F.E.pts,'Decision');return}
   F.phase='between';F.bt=4;for(const f of[F.P,F.E]){f.hp=Math.min(f.maxHp,f.hp+(f.maxHp-f.hp)*.25);f.sta=f.maxSta;f.st='idle';f.blockHeld=false;setPose(f,POSES.guard)}
   F.tip=pick(["Watch for the \"!\" — block or duck!","Body shots slow him down. Then go upstairs!","Don't punch when you're tired. Breathe!","Hit him while he winds up: that's when he's open!","Jab, jab, then the big one. Mix it up!"])}
-function startRound(){F.round++;F.clock=ROUND_T;F.phase='fight';sfx('bell');fxText(`ROUND ${F.round}`,480,200,'#ffd56a',50,1.2)}
+function startRound(){F.round++;F.clock=ROUND_T;F.phase='fight';sfx('bell');fxText(`${tl('ROUND','ASSALTO')} ${F.round}`,480,200,'#ffd56a',50,1.2)}
 
 // ---------- after the fight ----------
 function fightOver(win,how){if(F.phase==='over')return;F.phase='over';F.result={win,how};sfx(win?'fanfare':'sad');sfx('crowd',2);
@@ -1341,16 +1520,16 @@ function fightOver(win,how){if(F.phase==='over')return;F.phase='over';F.result={
   if(cfg.kind==='defense'&&win)S.defenses++;
   if(cfg.kind==='tour'){const t=TOURS.find(x=>x.id===cfg.tour);
     if(win){S.tour.idx++;if(S.tour.idx>=3){S.toursWon.push(t.id);S.tour=null;S.rank=t.rank;after=()=>trophy(t)}}
-    else{S.tour=null;lines.push({who:'sal',text:`You're out of the ${t.name}. It happens to everyone. Train, then sign up again.`})}}
+    else{S.tour=null;lines.push({who:'sal',text:tl(`You're out of the ${t.name}. It happens to everyone. Train, then sign up again.`,`Estás fora do ${t.name}. Acontece a todos. Treina e inscreve-te outra vez.`)})}}
   S.money+=money;spendTime(1);saveGame();
-  setTimeout(()=>{showPad(false);panel(`<h2>${win?'YOU WIN!':'You lost...'}</h2><p style="font-size:18px">${how==='KO'?(win?'Knockout! 💥':'Knocked out.'):'Decision of the judges'} · Round ${F.round}</p>
-    <p>Punches landed: <b>${P.landed}</b> of ${P.thrown} · Damage ${Math.round(P.pts)} vs ${Math.round(F.E.pts)}</p>
-    ${money?`<p>💰 Prize: <b>$${money}</b></p>`:''}${S.rank?`<p>🏆 World rank: <b>#${S.rank}</b></p>`:''}
-    <p class="sub">−35 energy. Every fight makes you a little better at everything.</p><button class="b" data-a="ok">Continue</button>`,
+  setTimeout(()=>{showPad(false);panel(`<h2>${win?tl('YOU WIN!','GANHASTE!'):tl('You lost...','Perdeste...')}</h2><p style="font-size:18px">${how==='KO'?(win?tl('Knockout! 💥','KO! 💥'):tl('Knocked out.','Foste ao tapete.')):tl('Decision of the judges','Decisão dos juízes')} · ${tl('Round','Assalto')} ${F.round}</p>
+    <p>${tl('Punches landed','Socos certeiros')}: <b>${P.landed}</b> ${tl('of','de')} ${P.thrown} · ${tl('Damage','Dano')} ${Math.round(P.pts)} vs ${Math.round(F.E.pts)}</p>
+    ${money?`<p>💰 ${tl('Prize','Prémio')}: <b>$${money}</b></p>`:''}${S.rank?`<p>🏆 ${tl('World rank','Ranking mundial')}: <b>#${S.rank}</b></p>`:''}
+    <p class="sub">${tl('−35 energy. Every fight makes you a little better at everything.','−35 de energia. Cada luta torna-te um pouco melhor em tudo.')}</p><button class="b" data-a="ok">${tl('Continue','Continuar')}</button>`,
     {ok:()=>{closePanel();const go=()=>{if(after)after();else setScene(TOWN)};if(lines.length)say(lines,go);else go()}})},2200)}
 function lastTourRank(){let r=1000;for(const t of TOURS)if(S.toursWon.includes(t.id))r=t.rank;return r}
 function trophy(t){setScene(TOWN);sfx('fanfare');
-  const lines=[{who:'ann',text:`Ladies and gentlemen... the winner of the ${t.name}... {name}!`},{who:'none',text:`🏆 You won the ${t.name}! You are now ranked #${t.rank} in the world.`}];
+  const lines=[{who:'ann',text:tl(`Ladies and gentlemen... the winner of the ${t.name}... {name}!`,`Senhoras e senhores... o vencedor do ${t.name}... {name}!`)},{who:'none',text:tl(`🏆 You won the ${t.name}! You are now ranked #${t.rank} in the world.`,`🏆 Ganhaste o ${t.name}! Agora és o nº ${t.rank} do mundo.`)}];
   const extra={city:[{who:'sal',text:"Not bad for an alley kid. Now the real work starts."},{who:'mom',text:'Bia and Tito made a poster with your name! It is on the fridge... well, on the wall.'}],
     regional:[{who:'dante',text:"This isn't over. We'll meet again at the Nationals."},{who:'sal',text:"I think you're ready for the Comet Punch. Come see me at the gym."}],
     national:[{who:'dante',text:'...Good fight. You earned it. Next time I win.'},{who:'nico',text:"NATIONAL CHAMPION! I'm going to cry. I'm already crying!"}],
@@ -1382,30 +1561,30 @@ function drawFight(c){if(!F)return;const t=F.t;c.save();if(F.shake>0)c.translate
   if(E.st==='wind'||E.st==='strike'){draws[0]();draws[1]()}else{draws[1]();draws[0]()}
   // the warning "!" while the opponent winds up
   if(E.st==='wind'&&E.t<E.dur-.02){const big=MOVES[E.mv].heavy;const pulse=1+Math.sin(t*30)*.12;textC(c,'!',EX-10,FY-300,52*pulse,big?'#ff6a55':'#ffd56a');
-    if(MOVES[E.mv].low)textP(c,'body',EX-10,FY-262,14,'#ffd56a','center','900')}
-  if(F.counterT>0)textC(c,'COUNTER!',PX,FY-300,22,'#8fe36a');
+    if(MOVES[E.mv].low)textP(c,tl('body','corpo'),EX-10,FY-262,14,'#ffd56a','center','900')}
+  if(F.counterT>0)textC(c,tl('COUNTER!','CONTRA!'),PX,FY-300,22,'#8fe36a');
   // effects
   for(const f of F.fx){const k=f.t/(f.life||.9);if(f.spark){c.strokeStyle='#fff8c0';c.lineWidth=4;const r=(f.big?50:30)*(.4+k);c.globalAlpha=1-k;
       for(let i=0;i<8;i++){const a=i*Math.PI/4+.3;c.beginPath();c.moveTo(f.x+Math.cos(a)*r*.4,f.y+Math.sin(a)*r*.4);c.lineTo(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r);c.stroke()}c.globalAlpha=1;continue}
-    c.globalAlpha=k>.7?(1-k)/.3:1;textC(c,f.txt,f.x,f.y-k*30,f.size,f.col);c.globalAlpha=1}
+    c.globalAlpha=k>.7?(1-k)/.3:1;textC(c,T(f.txt),f.x,f.y-k*30,f.size,f.col);c.globalAlpha=1}
   c.restore();
   // HUD
   drawFightBars(c,30,20,P,S.name,false);drawFightBars(c,W-30,20,E,F.O.name,true);
   c.fillStyle='rgba(10,8,16,.85)';rr(c,420,14,120,62,12);c.fill();c.strokeStyle='#f0a430';c.lineWidth=2;c.stroke();
-  textC(c,`ROUND ${F.round}/${F.cfg.rounds}`,480,32,15,'#ffd56a','900','center',false);
+  textC(c,`${tl('ROUND','ASSALTO')} ${F.round}/${F.cfg.rounds}`,480,32,15,'#ffd56a','900','center',false);
   const s=Math.ceil(F.clock);textC(c,`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`,480,58,26,s<=10?'#ff6a55':'#fff','900','center',false);
   if(S.moves.includes('special')){c.fillStyle='rgba(0,0,0,.6)';rr(c,30,92,180,12,6);c.fill();c.fillStyle=F.comet>=100?'#ff6a3a':'#ff9a6a';rr(c,30,92,180*F.comet/100,12,6);c.fill();
-    textP(c,F.comet>=100?'COMET READY! (O)':'comet',36,112,12,F.comet>=100?'#ffd56a':'#c8bda8');
+    textP(c,F.comet>=100?tl('COMET READY! (O)','COMETA PRONTO! (O)'):tl('comet','cometa'),36,112,12,F.comet>=100?'#ffd56a':'#c8bda8');
     const b=$('pad_special');if(b)b.classList.toggle('ready',F.comet>=100)}
   textP(c,F.title||'',480,96,13,'#c8bda8','center');
   if(F.phase==='down'){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(0,0,W,H);textC(c,`${F.count||''}`,480,300,110,'#fff');
-    if(F.downWho==='P'){const f=F.P;textC(c,f.downs>=3?'Three knockdowns...':TOUCH?'TAP TAP TAP TO GET UP!':'CLICK or PRESS SPACE FAST TO GET UP!',480,170,30,'#ffd56a');
+    if(F.downWho==='P'){const f=F.P;textC(c,f.downs>=3?tl('Three knockdowns...','Três quedas...'):TOUCH?tl('TAP TAP TAP TO GET UP!','TOCA TOCA TOCA PARA TE LEVANTARES!'):tl('CLICK or PRESS SPACE FAST TO GET UP!','CLICA OU CARREGA NO ESPAÇO DEPRESSA PARA TE LEVANTARES!'),480,170,LANG==='pt'?24:30,'#ffd56a');
       c.fillStyle='rgba(0,0,0,.6)';rr(c,300,390,360,24,12);c.fill();c.fillStyle='#ff6a55';rr(c,300,390,360*clamp(F.mash/F.mashNeed,0,1),24,12);c.fill();
-      textP(c,`Heart ${heart().toFixed(2)}× — your family and friends are cheering!`,480,432,15,'#ffd56a','center')}}
-  if(F.phase==='between'){c.fillStyle='rgba(0,0,0,.45)';c.fillRect(0,0,W,H);textC(c,`END OF ROUND ${F.round}`,480,200,46,'#ffd56a');textP(c,`Sal: "${F.tip}"`,480,260,20,'#fff','center');
-    textP(c,`Score so far: you ${Math.round(F.P.pts)} · ${F.O.name} ${Math.round(F.E.pts)}`,480,300,16,'#c8bda8','center')}
-  if(F.phase==='over'){const w=F.result.win;textC(c,w?(F.result.how==='KO'?'KNOCKOUT!':'YOU WIN!'):(F.result.how==='KO'?'KNOCKED OUT':'DEFEAT'),480,220,70,w?'#ffd56a':'#ff6a55')}
-  if(F.phase==='ready')textC(c,'GET READY',480,220,50,'#fff')}
+      textP(c,tl(`Heart ${heart().toFixed(2)}× — your family and friends are cheering!`,`Coração ${heart().toFixed(2)}× — a tua família e os teus amigos estão a apoiar-te!`),480,432,15,'#ffd56a','center')}}
+  if(F.phase==='between'){c.fillStyle='rgba(0,0,0,.45)';c.fillRect(0,0,W,H);textC(c,tl(`END OF ROUND ${F.round}`,`FIM DO ${F.round}º ASSALTO`),480,200,46,'#ffd56a');textP(c,`Sal: "${T(F.tip)}"`,480,260,20,'#fff','center');
+    textP(c,`${tl('Score so far: you','Pontos até agora: tu')} ${Math.round(F.P.pts)} · ${F.O.name} ${Math.round(F.E.pts)}`,480,300,16,'#c8bda8','center')}
+  if(F.phase==='over'){const w=F.result.win;textC(c,w?(F.result.how==='KO'?tl('KNOCKOUT!','KO!'):tl('YOU WIN!','GANHASTE!')):(F.result.how==='KO'?tl('KNOCKED OUT','AO TAPETE'):tl('DEFEAT','DERROTA')),480,220,70,w?'#ffd56a':'#ff6a55')}
+  if(F.phase==='ready')textC(c,tl('GET READY','PREPARA-TE'),480,220,50,'#fff')}
 function drawFightBars(c,x,y,f,name,right){const w=330,d=right?-1:1,x0=right?x-w:x;
   textC(c,name.toUpperCase(),right?x:x,y+8,18,'#fff','900',right?'right':'left');
   c.fillStyle='rgba(0,0,0,.6)';rr(c,x0,y+22,w,20,8);c.fill();const hp=f.hp/f.maxHp;c.fillStyle=hp>.5?'#4fbf6a':hp>.25?'#f0a430':'#e0442a';
@@ -1418,6 +1597,7 @@ let lastT=performance.now();
 function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(scene){scene.update&&scene.update(dt);ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);scene.draw&&scene.draw(ctx)}
   dlgTick(dt);IN.pressed.clear();requestAnimationFrame(frame)}
+LANG=SET.lang||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en');applyLang();
 resize();updateSoundBtns();loadDB();setScene(TITLE);requestAnimationFrame(frame);
 // test hook
 window.__belt={get S(){return S},set S(v){S=v},get F(){return F},get MG(){return MG},setScene,TOWN,GYM,HOME,TITLE,startFight,startMini,saveGame,newChar,familyPct,overall};

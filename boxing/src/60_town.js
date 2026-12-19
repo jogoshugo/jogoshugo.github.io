@@ -14,7 +14,7 @@ const TOWN={hud:true,t:0,hover:null,
     const btns=PLACES.map(p=>`<button class="b small ${placeOpen(p.id)?'':'dark'}" data-a="go" data-v="${p.id}" ${placeOpen(p.id)?'':'disabled'}>${p.name}</button>`).join('');
     view.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:6px;text-align:center">${btns}</div>`;
     panelActs={go:id=>this.go(id)};
-    if(S.part>=3&&!dlg.open)toast('🌙 It\'s night. Go home to sleep.')},
+    if(S.part>=3&&!dlg.open)toast(tl('🌙 It\'s night. Go home to sleep.','🌙 É noite. Vai para casa dormir.'))},
   go(id){if(!placeOpen(id))return;sfx('click');
     if(id==='home')setScene(HOME);else if(id==='gym')setScene(GYM);else if(id==='market')openMarket();else if(id==='park')openPark();else if(id==='arena')openArena();else if(id==='alley')openAlley()},
   pointerMove(x,y){this.hover=null;for(const p of PLACES)if(x>p.x&&x<p.x+p.w&&y>150&&y<430)this.hover=p.id;cv.style.cursor=this.hover&&placeOpen(this.hover)?'pointer':'default'},
@@ -57,10 +57,10 @@ function spendTime(n=1){S.part=Math.min(3,S.part+n);saveGame();updateHud()}
 function useEnergy(e){S.energy=clamp(S.energy-e,0,maxEnergy());updateHud()}
 function earn(m){S.money+=m;if(m>0)sfx('coin');updateHud()}
 function newDay(){S.day++;S.part=0;const hungry=S.food<25;S.energy=hungry?65:maxEnergy();S.food=Math.max(0,S.food-30);S.shakesToday=0;S.family.timeToday=false;S.flags.gymToday=0;
-  const msgs=[];if(hungry)msgs.push('😟 You went to bed hungry: only 65 energy today.');
+  const msgs=[];if(hungry)msgs.push(tl('😟 You went to bed hungry: only 65 energy today.','😟 Foste dormir com fome: só 65 de energia hoje.'));
   if(S.day>=S.family.nextBill){S.family.nextBill+=BILL_DAYS;
-    if(S.money>=BILL){S.money-=BILL;S.family.bills++;msgs.push(`🧾 You paid the family's weekly bills ($${BILL}). Mom smiles.`)}
-    else msgs.push(`🧾 You couldn't pay the weekly bills ($${BILL}). Mom looks worried...`)}
+    if(S.money>=BILL){S.money-=BILL;S.family.bills++;msgs.push(tl(`🧾 You paid the family's weekly bills ($${BILL}). Mom smiles.`,`🧾 Pagaste as contas da semana da família ($${BILL}). A mãe sorri.`))}
+    else msgs.push(tl(`🧾 You couldn't pay the weekly bills ($${BILL}). Mom looks worried...`,`🧾 Não conseguiste pagar as contas da semana ($${BILL}). A mãe parece preocupada...`))}
   saveGame();return msgs}
 
 // ---------- story events that trigger in town ----------
@@ -81,19 +81,19 @@ function checkStoryEvents(){if(dlg.open)return;
 const HOME={hud:true,t:0,
   enter(){this.t=0;startMusic('town');this.reopen()},
   reopen(){updateHud();const F=S.family,eat=S.groceries>0&&S.food<100,ft=!F.timeToday&&S.part<3;
-    const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · Family +${g.pct}%`}</div>`}).join('');
-    const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?'Only when you are a couple':own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
-    panel(`<h2>Home</h2><p class="sub">Family helped: <b>${familyPct()}%</b> ${bar(familyPct(),100,'g')} · Meals in the cupboard: <b>${S.groceries}</b> · Bills ($${BILL}) due on day ${F.nextBill}</p>
-      <button class="b" data-a="eat" ${eat?'':'disabled'}>🍲 Eat a meal</button>
-      <button class="b" data-a="time" ${ft?'':'disabled'}>👨‍👩‍👧‍👦 Family time</button>
-      <button class="b red" data-a="sleep">😴 Sleep${S.part<3?' (end the day)':''}</button>
-      <h3>Help the family</h3><div class="grid">${goals}</div>
-      <p class="sub">Also counts: family time (${Math.min(10,F.time)}/10) and weeks of bills paid (${Math.min(10,F.bills)}/10).</p>
-      ${S.legend?`<h3>Champion life</h3><div class="grid">${extra}</div>`:''}
-      <button class="b dark" data-a="out">⬅ Go out</button>`,
-    {eat:()=>{S.groceries--;const f=S.family.bought.includes('fridge')?55:40;S.food=Math.min(100,S.food+f);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('good');toast(`🍲 Yum! Food +${f}`);saveGame();this.reopen()},
+    const goals=FAMILY_GOALS.map(g=>{const own=F.bought.includes(g.id);return`<div class="card ${own?'done':S.money<g.cost?'off':''}" data-a="${own?'':'buy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span> · ${tl('Family','Família')} +${g.pct}%`}</div>`}).join('');
+    const extra=S.legend?LEGEND_BUYS.map(g=>{const own=S.flags['lb_'+g.id];const lock=g.couple&&!S.couple;return`<div class="card ${own?'done':(S.money<g.cost||lock)?'off':''}" data-a="${own||lock?'':'lbuy'}" data-v="${g.id}"><b>${own?'✅ ':''}${g.name}</b>${lock?tl('Only when you are a couple','Só quando estiverem a namorar'):own?g.say:`<span class="${S.money>=g.cost?'c':'r'}">$${g.cost}</span>`}</div>`}).join(''):'';
+    panel(`<h2>${tl('Home','Casa')}</h2><p class="sub">${tl('Family helped','Família ajudada')}: <b>${familyPct()}%</b> ${bar(familyPct(),100,'g')} · ${tl('Meals in the cupboard','Refeições no armário')}: <b>${S.groceries}</b> · ${tl(`Bills ($${BILL}) due on day ${F.nextBill}`,`Contas ($${BILL}) a pagar no dia ${F.nextBill}`)}</p>
+      <button class="b" data-a="eat" ${eat?'':'disabled'}>🍲 ${tl('Eat a meal','Comer uma refeição')}</button>
+      <button class="b" data-a="time" ${ft?'':'disabled'}>👨‍👩‍👧‍👦 ${tl('Family time','Tempo em família')}</button>
+      <button class="b red" data-a="sleep">😴 ${tl('Sleep','Dormir')}${S.part<3?tl(' (end the day)',' (acabar o dia)'):''}</button>
+      <h3>${tl('Help the family','Ajudar a família')}</h3><div class="grid">${goals}</div>
+      <p class="sub">${tl('Also counts','Também conta')}: ${tl('family time','tempo em família')} (${Math.min(10,F.time)}/10) ${tl('and weeks of bills paid','e semanas de contas pagas')} (${Math.min(10,F.bills)}/10).</p>
+      ${S.legend?`<h3>${tl('Champion life','Vida de campeão')}</h3><div class="grid">${extra}</div>`:''}
+      <button class="b dark" data-a="out">⬅ ${tl('Go out','Sair')}</button>`,
+    {eat:()=>{S.groceries--;const f=S.family.bought.includes('fridge')?55:40;S.food=Math.min(100,S.food+f);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('good');toast(tl(`🍲 Yum! Food +${f}`,`🍲 Que bom! Comida +${f}`));saveGame();this.reopen()},
      time:()=>familyTime(),sleep:()=>this.sleep(),out:()=>setScene(TOWN),buy:id=>buyGoal(id),lbuy:id=>legendBuy(id)});},
-  sleep(){closePanel();this.night=1;const msgs=newDay();setTimeout(()=>{this.night=0;msgs.forEach(m=>toast(m));toast(`☀️ Day ${S.day}`);sfx('up');updateHud();setScene(TOWN)},1100)},
+  sleep(){closePanel();this.night=1;const msgs=newDay();setTimeout(()=>{this.night=0;msgs.forEach(m=>toast(m));toast(`☀️ ${tl('Day','Dia')} ${S.day}`);sfx('up');updateHud();setScene(TOWN)},1100)},
   update(dt){this.t+=dt},
   draw(c){drawHome(c,this.t,S,S.part>=2);const P=PEOPLE;drawPerson(c,700,470,1,-1,P.mom.look,{t:this.t});drawPerson(c,330,440,1,1,P.bia.look,{t:this.t,ph:1});drawPerson(c,410,440,1,1,P.tito.look,{t:this.t,ph:2});
     if(this.night){c.fillStyle='rgba(0,0,10,.85)';c.fillRect(0,0,W,H);textC(c,'Zzz...',480,270,60,'#fff')}}};
@@ -107,23 +107,23 @@ const FAMILY_TALK=[
   [{who:'tito',text:'I told everyone at school my brother is going to be the best boxer in the world!'}],
   [{who:'none',text:'You help Mom fold the laundry while the kids tell you everything about their day.'}]];
 function familyTime(){S.family.time++;S.family.timeToday=true;spendTime(1);sfx('heart');const k=(S.family.time-1)%FAMILY_TALK.length;
-  say(FAMILY_TALK[k].concat([{who:'none',text:`❤️ Family time ${Math.min(10,S.family.time)}/10. Your heart feels stronger.`}]),()=>{saveGame();checkStoryEvents();if(!dlg.open)HOME.reopen()})}
+  say(FAMILY_TALK[k].concat([{who:'none',text:tl(`❤️ Family time ${Math.min(10,S.family.time)}/10. Your heart feels stronger.`,`❤️ Tempo em família ${Math.min(10,S.family.time)}/10. O teu coração fica mais forte.`)}]),()=>{saveGame();checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 function buyGoal(id){const g=FAMILY_GOALS.find(x=>x.id===id);if(S.family.bought.includes(id)||S.money<g.cost)return;
   S.money-=g.cost;S.family.bought.push(id);sfx('fanfare');saveGame();
-  say([{who:'mom',text:id==='house'?"{name}... a whole new house? I... I don't know what to say. Come here, let me hug you!":`Oh, {name}! ${g.say}`},
-    {who:'none',text:`🏠 Family helped: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
+  say([{who:'mom',text:id==='house'?tl("{name}... a whole new house? I... I don't know what to say. Come here, let me hug you!",'{name}... uma casa nova? Eu... nem sei o que dizer. Anda cá, deixa-me abraçar-te!'):`${tl('Oh','Ai')}, {name}! ${g.say}`},
+    {who:'none',text:`🏠 ${tl('Family helped','Família ajudada')}: ${familyPct()}%`}],()=>{checkStoryEvents();if(!dlg.open)HOME.reopen()})}
 
 // ---------- MARKET: shop and a part-time job ----------
 function openMarket(){const pay=workPay();
   const items=SHOP.map(it=>{const own=it.gear&&(S.gear[it.gear]||0)>=it.lvl,lock=it.need&&!S.gear.gloves,cant=S.money<it.cost||own||lock||(it.id==='shake'&&S.shakesToday>=2);
-    return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · you have ${S.groceries}`:''}</div>`}).join('');
-  panel(`<h2>Market</h2><p class="sub">Nico works here. You have <b>$${S.money}</b>.</p>
-    <button class="b" data-a="work" ${S.part<3&&S.energy>=20?'':'disabled'}>💼 Work a shift with Nico (+$${pay}, −20 energy)</button>
-    <div class="grid">${items}</div><button class="b dark" data-a="out">⬅ Back to the street</button>`,
+    return`<div class="card ${own?'done':cant?'off':''}" data-a="${cant?'':'buy'}" data-v="${it.id}"><b>${own?'✅ ':''}${it.name}</b>${it.desc}<br><span class="${S.money>=it.cost?'c':'r'}">$${it.cost}</span>${it.id==='groceries'?` · ${tl('you have','tens')} ${S.groceries}`:''}</div>`}).join('');
+  panel(`<h2>${tl('Market','Mercado')}</h2><p class="sub">${tl('Nico works here. You have','O Nico trabalha aqui. Tens')} <b>$${S.money}</b>.</p>
+    <button class="b" data-a="work" ${S.part<3&&S.energy>=20?'':'disabled'}>💼 ${tl('Work a shift with Nico','Trabalhar um turno com o Nico')} (+$${pay}, −20 ${tl('energy','energia')})</button>
+    <div class="grid">${items}</div><button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),work:()=>workShift(),buy:id=>{const it=SHOP.find(x=>x.id===id);if(S.money<it.cost)return;S.money-=it.cost;sfx('coin');
-    if(id==='groceries')S.groceries+=3;else if(id==='shake'){S.shakesToday++;S.energy=Math.min(maxEnergy(),S.energy+25);toast('⚡ +25 energy')}
-    else if(id==='flowers'){S.flowers=(S.flowers||0)+1;toast('💐 Give them at the park')}
-    else if(id==='toy'){S.family.time++;toast('🧸 The kids love it! Family time +1')}
+    if(id==='groceries')S.groceries+=3;else if(id==='shake'){S.shakesToday++;S.energy=Math.min(maxEnergy(),S.energy+25);toast(tl('⚡ +25 energy','⚡ +25 energia'))}
+    else if(id==='flowers'){S.flowers=(S.flowers||0)+1;toast(tl('💐 Give them at the park','💐 Oferece-as no parque'))}
+    else if(id==='toy'){S.family.time++;toast(tl('🧸 The kids love it! Family time +1','🧸 Os miúdos adoram! Tempo em família +1'))}
     else if(it.gear){S.gear[it.gear]=it.lvl;if(it.col&&it.gear==='gloves')S.look.gloves=it.col;if(it.gear==='shoes')S.look.shoes=it.col;toast(`✨ ${it.name}!`)}
     saveGame();openMarket()}})}
 function workPay(){return 18+(S.rel.nico>=30?6:0)+(S.rel.nico>=60?8:0)+(S.legend?20:0)}
@@ -132,17 +132,17 @@ const WORK_TALK=[
   "My mom says hi. She's got your fight poster on her fridge!","Lift with the legs, not the back! Ha, listen to me, giving advice to an athlete.",
   "When you're famous, don't forget the little guys, ok?","Did you see the new girl at the bakery? Never mind. Focus, Nico, focus!"];
 function workShift(){useEnergy(20);earn(workPay());S.workShifts++;S.rel.nico=Math.min(100,S.rel.nico+3);spendTime(1);const before=S.rel.nico;
-  say([{who:'nico',text:WORK_TALK[S.workShifts%WORK_TALK.length]},{who:'none',text:`💰 You earned $${workPay()}. Friendship with Nico +3.`}],()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
+  say([{who:'nico',text:WORK_TALK[S.workShifts%WORK_TALK.length]},{who:'none',text:tl(`💰 You earned $${workPay()}. Friendship with Nico +3.`,`💰 Ganhaste $${workPay()}. Amizade com o Nico +3.`)}],()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
 
 // ---------- PARK: friends and love ----------
 const DATES=[{id:'walk',name:'Walk in the park',cost:0,rel:5},{id:'ice',name:'Ice cream',cost:6,rel:8},{id:'movie',name:'Go to the movies',cost:15,rel:12},{id:'dinner',name:'Dinner out',cost:25,rel:16}];
 function openPark(){const p=S.partner,P=p&&PEOPLE[p],busy=S.part>=3;
-  panel(`<h2>The Park</h2><p class="sub">A quiet place with trees, a pond and a basketball court.</p>
-    <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 Hang out with Nico</button>
-    <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 Morning run (Stamina +, −15 energy)</button>
-    ${p?`<h3>${P.name} ❤️ ${bar(S.rel[p],100,'p')}</h3><div class="grid">${DATES.map(d=>`<div class="card ${S.money<d.cost||busy?'off':''}" data-a="${S.money<d.cost||busy?'':'date'}" data-v="${d.id}"><b>${d.name}</b>${d.cost?`$${d.cost}`:'Free'} · Love +${d.rel}</div>`).join('')}
-      ${S.flowers?`<div class="card" data-a="flowers"><b>💐 Give flowers</b>Love +10</div>`:''}</div>`:S.flags.meet?`<p class="sub">Lena and Leo wave at you from a bench.</p><button class="b small dark" data-a="rechoose">Talk to Lena or Leo</button>`:''}
-    <button class="b dark" data-a="out">⬅ Back to the street</button>`,
+  panel(`<h2>${tl('The Park','O Parque')}</h2><p class="sub">${tl('A quiet place with trees, a pond and a basketball court.','Um sítio calmo com árvores, um lago e um campo de basquete.')}</p>
+    <button class="b" data-a="nico" ${busy?'disabled':''}>🧢 ${tl('Hang out with Nico','Estar com o Nico')}</button>
+    <button class="b" data-a="run" ${busy||S.energy<15?'disabled':''}>🏃 ${tl('Morning run (Stamina +, −15 energy)','Corrida (Resistência +, −15 energia)')}</button>
+    ${p?`<h3>${P.name} ❤️ ${bar(S.rel[p],100,'p')}</h3><div class="grid">${DATES.map(d=>`<div class="card ${S.money<d.cost||busy?'off':''}" data-a="${S.money<d.cost||busy?'':'date'}" data-v="${d.id}"><b>${d.name}</b>${d.cost?`$${d.cost}`:tl('Free','Grátis')} · ${tl('Love','Amor')} +${d.rel}</div>`).join('')}
+      ${S.flowers?`<div class="card" data-a="flowers"><b>💐 ${tl('Give flowers','Oferecer flores')}</b>${tl('Love','Amor')} +10</div>`:''}</div>`:S.flags.meet?`<p class="sub">${tl('Lena and Leo wave at you from a bench.','A Lena e o Leo acenam-te de um banco.')}</p><button class="b small dark" data-a="rechoose">${tl('Talk to Lena or Leo','Falar com a Lena ou o Leo')}</button>`:''}
+    <button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),nico:()=>hangNico(),date:id=>goDate(id),run:()=>parkRun(),
    flowers:()=>{S.flowers--;S.rel[S.partner]=Math.min(100,S.rel[S.partner]+10);sfx('heart');say([{who:S.partner,text:'Flowers? For me? {name}, you are so sweet!'}],()=>{loveEvents();if(!dlg.open)openPark()})},
    rechoose:()=>{say([{who:'none',text:'Who do you want to get to know better?',choices:[{t:'Lena',f:()=>{S.partner='lena';saveGame();openPark()}},{t:'Leo',f:()=>{S.partner='leo';saveGame();openPark()}},{t:'Nobody for now',f:()=>openPark()}]}])}})}
@@ -154,10 +154,10 @@ const NICO_TALK=[
   [{who:'none',text:'You and Nico feed the ducks and talk about nothing at all. It is perfect.'}]];
 function hangNico(){S.rel.nico=Math.min(100,S.rel.nico+8);spendTime(1);S.energy=Math.min(maxEnergy(),S.energy+5);sfx('heart');
   const k=Math.floor(S.rel.nico/8)%NICO_TALK.length;say(NICO_TALK[k].concat([{who:'none',text:'🧢 Friendship with Nico +8. A good friend gives you heart.'}]),()=>{friendEvents();if(!dlg.open)TOWN.reopen()})}
-function parkRun(){useEnergy(15);spendTime(1);const g=trainGain('stamina',.55);toast(`🏃 Stamina +${g.toFixed(1)}`);saveGame();TOWN.reopen()}
+function parkRun(){useEnergy(15);spendTime(1);const g=trainGain('stamina',.55);toast(`🏃 ${STAT_NAMES.stamina} +${g.toFixed(1)}`);saveGame();TOWN.reopen()}
 const DATE_TALK={walk:'You walk around the pond and talk about your dreams.',ice:'Two scoops each. Somehow you end up with ice cream on your nose.',movie:'A silly comedy. You both laugh so hard people turn around.',dinner:'A little restaurant with candles. You talk until they close.'};
 function goDate(id){const d=DATES.find(x=>x.id===id),p=S.partner;if(S.money<d.cost)return;S.money-=d.cost;S.rel[p]=Math.min(100,S.rel[p]+d.rel);S.dates++;spendTime(1);sfx('heart');
-  say([{who:'none',text:DATE_TALK[id]},{who:p,text:pick(["I really like spending time with you, {name}.","You're not like the other fighters. You're kind.","Next time, I pick the place!","Promise you'll be careful in the ring, ok?"])},{who:'none',text:`❤️ Love +${d.rel}`}],()=>{loveEvents();if(!dlg.open)TOWN.reopen()})}
+  say([{who:'none',text:DATE_TALK[id]},{who:p,text:pick(["I really like spending time with you, {name}.","You're not like the other fighters. You're kind.","Next time, I pick the place!","Promise you'll be careful in the ring, ok?"])},{who:'none',text:`❤️ ${tl('Love','Amor')} +${d.rel}`}],()=>{loveEvents();if(!dlg.open)TOWN.reopen()})}
 function loveEvents(){const p=S.partner;if(!p)return;
   if(!S.couple&&S.rel[p]>=50){S.couple=true;saveGame();sfx('fanfare');
     say([{who:p,text:"{name}... can I tell you something? I think about you all the time."},{who:'hero',text:"Me too. Do you... want to be together?"},{who:p,text:"Yes! A thousand times yes!"},{who:'none',text:'❤️ You are now a couple! Love gives you +10 max energy every day and more heart in the ring.'}]);return}
@@ -168,30 +168,30 @@ function friendEvents(){if(S.rel.nico>=30&&!S.flags.nico30){S.flags.nico30=true;
 
 // ---------- ALLEY: street fights for cash ----------
 function openAlley(){const o=STREET[Math.min(STREET.length-1,Math.floor(S.streetWins/2))];const O=OPP[o];const prize=20+OPP[o].lvl*8;
-  panel(`<h2>The Back Alley</h2><p class="sub">Street fights for cash. No rules, no referee... well, almost.</p>
-    <p>Tonight: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>Prize: <b>$${prize}</b> · Needs 30 energy</p>
-    ${S.toursWon.length?'<p class="sub">Coach Sal won\'t like it if he hears you still fight in the streets...</p>':''}
-    <button class="b red" data-a="fight" ${S.energy>=30?'':'disabled'}>🥊 Fight!</button><button class="b dark" data-a="out">⬅ Leave</button>`,
+  panel(`<h2>${tl('The Back Alley','O Beco')}</h2><p class="sub">${tl('Street fights for cash. No rules, no referee... well, almost.','Lutas de rua a dinheiro. Sem regras, sem árbitro... bem, quase.')}</p>
+    <p>${tl('Tonight','Esta noite')}: <b>${O.name}</b> "${O.nick}" — ${STYLE_INFO[O.style]}<br>${tl('Prize','Prémio')}: <b>$${prize}</b> · ${tl('Needs 30 energy','Precisa de 30 de energia')}</p>
+    ${S.toursWon.length?`<p class="sub">${tl("Coach Sal won't like it if he hears you still fight in the streets...",'O treinador Sal não vai gostar se souber que ainda lutas na rua...')}</p>`:''}
+    <button class="b red" data-a="fight" ${S.energy>=30?'':'disabled'}>🥊 ${tl('Fight!','Lutar!')}</button><button class="b dark" data-a="out">⬅ ${tl('Leave','Sair')}</button>`,
   {out:()=>TOWN.reopen(),fight:()=>startFight({opp:o,kind:'street',prize,rounds:2,arena:-1})})}
 
 // ---------- ARENA: tournaments and exhibitions ----------
 function nextTour(){return TOURS.find(t=>!S.toursWon.includes(t.id))}
 function openArena(){const nt=nextTour(),cur=S.tour,ov=overall();
   const cards=TOURS.map(t=>{const won=S.toursWon.includes(t.id),isNext=nt&&nt.id===t.id;
-    return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>Needs overall ${t.req} · Rank after: #${t.rank}<br>Prizes $${t.prize.join(' / $')}</div>`}).join('');
+    return`<div class="card ${won?'done':isNext&&ov>=t.req?'':'off'}"><b>${won?'🏆 ':''}${t.name}</b>${ARENAS[t.arena]}<br>${tl('Needs overall','Precisa de geral')} ${t.req} · ${tl('Rank after','Ranking depois')}: #${t.rank}<br>${tl('Prizes','Prémios')} $${t.prize.join(' / $')}</div>`}).join('');
   let main='';
   if(cur){const t=TOURS.find(x=>x.id===cur.id),o=OPP[t.fights[cur.idx]];
-    main=`<h3>${t.name} — ${['Quarter-final','Semi-final','FINAL'][cur.idx]}</h3><p>Opponent: <b>${o.name}</b> "${o.nick}" · ${STYLE_INFO[o.style]}</p>
-      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 Fight now</button><p class="sub">Needs 30 energy. One fight per day.</p>`}
-  else if(nt){main=`<button class="b red" data-a="enter" ${ov>=nt.req&&S.money>=nt.fee?'':'disabled'}>📝 Enter the ${nt.name}${nt.fee?` ($${nt.fee})`:''}</button>${ov<nt.req?`<p class="sub">Coach Sal: "Not yet, kid. Get your overall to ${nt.req} first." (now ${ov})</p>`:''}`}
-  if(S.legend)main+=`<h3>👑 Title defense #${S.defenses+1}</h3><button class="b red" data-a="defend" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 Defend the belt ($${1500+S.defenses*250})</button>`;
-  panel(`<h2>The Arena</h2><p class="sub">Your rank: <b>${rankText(S.rank)}</b> · Overall ${ov}</p>${main}
+    main=`<h3>${t.name} — ${roundName(cur.idx)}</h3><p>${tl('Opponent','Adversário')}: <b>${o.name}</b> "${o.nick}" · ${STYLE_INFO[o.style]}</p>
+      <button class="b red" data-a="tfight" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Fight now','Lutar agora')}</button><p class="sub">${tl('Needs 30 energy. One fight per day.','Precisa de 30 de energia. Uma luta por dia.')}</p>`}
+  else if(nt){main=`<button class="b red" data-a="enter" ${ov>=nt.req&&S.money>=nt.fee?'':'disabled'}>📝 ${tl('Enter the','Inscrever no')} ${nt.name}${nt.fee?` ($${nt.fee})`:''}</button>${ov<nt.req?`<p class="sub">${tl(`Coach Sal: "Not yet, kid. Get your overall to ${nt.req} first." (now ${ov})`,`Treinador Sal: "Ainda não, miúdo. Primeiro chega a ${nt.req} de geral." (agora ${ov})`)}</p>`:''}`}
+  if(S.legend)main+=`<h3>👑 ${tl('Title defense','Defesa do título')} #${S.defenses+1}</h3><button class="b red" data-a="defend" ${S.part<=2&&S.energy>=30?'':'disabled'}>🥊 ${tl('Defend the belt','Defender o cinturão')} ($${1500+S.defenses*250})</button>`;
+  panel(`<h2>${tl('The Arena','A Arena')}</h2><p class="sub">${tl('Your rank','O teu ranking')}: <b>${rankText(S.rank)}</b> · ${tl('Overall','Geral')} ${ov}</p>${main}
     <div class="grid">${cards}</div>
-    <button class="b" data-a="exh" ${S.part<=2&&S.energy>=30?'':'disabled'}>🎟️ Exhibition fight (small prize, rank up)</button>
-    <button class="b dark" data-a="out">⬅ Back to the street</button>`,
+    <button class="b" data-a="exh" ${S.part<=2&&S.energy>=30?'':'disabled'}>🎟️ ${tl('Exhibition fight (small prize, rank up)','Luta de exibição (prémio pequeno, sobe no ranking)')}</button>
+    <button class="b dark" data-a="out">⬅ ${tl('Back to the street','Voltar à rua')}</button>`,
   {out:()=>TOWN.reopen(),enter:()=>enterTour(),tfight:()=>tourFight(),exh:()=>exhibition(),defend:()=>titleDefense()})}
 function enterTour(){const t=nextTour();if(!t||overall()<t.req||S.money<t.fee)return;S.money-=t.fee;S.tour={id:t.id,idx:0};saveGame();sfx('bell');
-  const lines=[{who:'ann',text:`Welcome to the ${t.name}! Three fights stand between you and the trophy.`}];
+  const lines=[{who:'ann',text:tl(`Welcome to the ${t.name}! Three fights stand between you and the trophy.`,`Bem-vindos ao ${t.name}! Três lutas separam-te do troféu.`)}];
   if(t.id==='regional')lines.push({who:'dante',text:"So you're Sal's new pet? Diamond Gym fighters eat alley rats like you for breakfast."},{who:'sal',text:"Ignore him, kid. Let your fists do the talking."});
   if(t.id==='world')lines.push({who:'kane',text:"Twelve years undefeated. Enjoy the view from the bottom, little one."},{who:'sal',text:"Every giant falls, {name}. Every single one."});
   say(lines,()=>openArena())}

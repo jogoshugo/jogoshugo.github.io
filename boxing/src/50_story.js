@@ -42,7 +42,7 @@ function drawAlley(c,t){sky(c,'#0e1020','#2a2038');brickWall(c,0,40,W,380,'#4a2a
   c.fillStyle='#5a6068';rr(c,60,350,60,72,6);c.fill();c.fillStyle='#6a7078';c.fillRect(54,344,72,10);
   c.fillStyle='#8a6a40';c.fillRect(830,360,90,62);c.fillRect(850,320,60,42);c.strokeStyle='#5a4020';c.strokeRect(830,360,90,62);
   // graffiti
-  c.globalAlpha=.5;textC(c,'NO PAIN',220,200,40,'#3fa6c0','900','center',false);textC(c,'★',760,160,60,'#e05aa0','900','center',false);c.globalAlpha=1}
+  c.globalAlpha=.5;textC(c,tl('NO PAIN','SEM DOR'),220,200,40,'#3fa6c0','900','center',false);textC(c,'★',760,160,60,'#e05aa0','900','center',false);c.globalAlpha=1}
 
 function drawGymBg(c,t){// old brick gym with machines along the wall
   c.fillStyle='#5a3a30';c.fillRect(0,0,W,H);brickWall(c,0,0,W,380,'#7a4a3a','#5a3228');
@@ -50,7 +50,7 @@ function drawGymBg(c,t){// old brick gym with machines along the wall
   c.fillStyle='rgba(255,255,255,.06)';c.fillRect(0,380,W,6);
   // banner
   c.fillStyle='#d1262e';c.fillRect(300,30,360,64);c.fillStyle='#f0a430';c.fillRect(300,30,360,6);c.fillRect(300,88,360,6);
-  textC(c,"SAL'S BOXING GYM",480,62,34,'#fff');
+  textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DE BOXE DO SAL'),480,62,34,'#fff');
   // posters
   c.fillStyle='#e8d8b0';c.fillRect(70,90,90,120);c.fillStyle='#2a2a2a';c.font='900 14px Impact';c.textAlign='center';c.fillText('FIGHT',115,110);c.fillText('NIGHT',115,128);
   c.fillStyle='#c0392b';c.beginPath();c.arc(115,170,24,0,7);c.fill();
@@ -64,7 +64,7 @@ function drawRain(c,t){c.strokeStyle='rgba(180,200,255,.35)';c.lineWidth=1.5;c.b
 function drawStreetNight(c,t){sky(c,'#0a0c1c','#2a2a48');
   // gym building with a lit sign
   c.fillStyle='#3a2a2a';c.fillRect(420,80,540,380);brickWall(c,420,80,540,380,'#4a3230','#2a1c1a');
-  c.fillStyle='#ffd56a';c.globalAlpha=.85+Math.sin(t*9)*.1;c.fillRect(470,120,440,60);c.globalAlpha=1;textC(c,"SAL'S BOXING GYM",690,150,34,'#d1262e','900','center',false);
+  c.fillStyle='#ffd56a';c.globalAlpha=.85+Math.sin(t*9)*.1;c.fillRect(470,120,440,60);c.globalAlpha=1;textC(c,tl("SAL'S BOXING GYM",'GINÁSIO DO SAL'),690,150,34,'#d1262e','900','center',false);
   c.fillStyle='#ffe8a8';c.fillRect(600,240,120,220);c.fillStyle='rgba(255,220,140,.25)';c.beginPath();c.moveTo(600,460);c.lineTo(720,460);c.lineTo(780,540);c.lineTo(540,540);c.fill();
   c.fillStyle='#1a1a26';c.fillRect(0,460,W,80);c.fillStyle='#2a2a3a';c.fillRect(0,456,W,6);
   // street lamp
@@ -75,15 +75,15 @@ const TITLE={hud:false,t:0,
   enter(){this.t=0;loadDB();S=null;startMusic('town');{const a=$('arcadeLink');if(a)a.hidden=false};this.reopen()},
   leave(){{const a=$('arcadeLink');if(a)a.hidden=true}},
   reopen(){const ch=DB.chars.slice().sort((a,b)=>(b.saved||0)-(a.saved||0));
-    const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>Overall ${overall(f.stats)} · ${rankText(f.rank)}<br>Day ${f.day} · ${f.wins} wins · Family ${familyPctOf(f)}%<br><span class="sub">${f.legend?'World Champion':TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
-    panel(`<p class="sub">From the back alleys to the world title</p>
-      ${ch.length?`<h3>Your fighters</h3><div class="grid">${cards}</div>`:''}
-      <button class="b red" data-a="new">＋ New fighter</button>${ch.length?'<button class="b dark small" data-a="del">Delete a fighter…</button>':''}<button class="b dark small" data-a="help">How to play</button>`,
+    const cards=ch.map(f=>`<div class="card" data-a="play" data-v="${f.id}"><b>${f.legend?'👑 ':''}${esc(f.name)}</b>${tl('Overall','Geral')} ${overall(f.stats)} · ${rankText(f.rank)}<br>${tl('Day','Dia')} ${f.day} · ${f.wins} ${tl('wins','vitórias')} · ${tl('Family','Família')} ${familyPctOf(f)}%<br><span class="sub">${f.legend?tl('World Champion','Campeão do Mundo'):TOURS.find(x=>!f.toursWon.includes(x.id))?.name||''}</span></div>`).join('');
+    panel(`<p class="sub">${tl('From the back alleys to the world title','Dos becos ao título mundial')}</p>
+      ${ch.length?`<h3>${tl('Your fighters','Os teus lutadores')}</h3><div class="grid">${cards}</div>`:''}
+      <button class="b red" data-a="new">＋ ${tl('New fighter','Novo lutador')}</button>${ch.length?`<button class="b dark small" data-a="del">${tl('Delete a fighter…','Apagar um lutador…')}</button>`:''}<button class="b dark small" data-a="help">${tl('How to play','Como jogar')}</button><br><button class="b small ${LANG==='en'?'':'dark'}" data-a="lang" data-v="en">🇬🇧 English</button><button class="b small ${LANG==='pt'?'':'dark'}" data-a="lang" data-v="pt">🇵🇹 Português</button>`,
     {new:()=>{closePanel();S=newChar();setScene(STORY)},play:id=>{S=DB.chars.find(c=>c.id===id);if(!S)return;migrate(S);DB.cur=S.id;saveDB();setScene(TOWN)},
-     del:()=>this.delMenu(),help:()=>helpPanel(()=>this.reopen())},'title');
+     lang:v=>setLang(v),del:()=>this.delMenu(),help:()=>helpPanel(()=>this.reopen())},'title');
     },
-  delMenu(){panel(`<h2>Delete a fighter</h2><p class="sub">This can't be undone.</p><div class="grid">${DB.chars.map(f=>`<button class="b dark small" data-a="d" data-v="${f.id}">🗑 ${esc(f.name)}</button>`).join('')}</div><button class="b" data-a="back">Back</button>`,
-    {back:()=>this.reopen(),d:id=>{const f=DB.chars.find(c=>c.id===id);panel(`<h2>Delete ${esc(f.name)}?</h2><p>All of ${esc(f.name)}'s progress will be gone forever.</p><button class="b red" data-a="yes">Yes, delete</button><button class="b" data-a="no">No</button>`,
+  delMenu(){panel(`<h2>${tl('Delete a fighter','Apagar um lutador')}</h2><p class="sub">${tl("This can't be undone.",'Isto não se pode desfazer.')}</p><div class="grid">${DB.chars.map(f=>`<button class="b dark small" data-a="d" data-v="${f.id}">🗑 ${esc(f.name)}</button>`).join('')}</div><button class="b" data-a="back">${tl('Back','Voltar')}</button>`,
+    {back:()=>this.reopen(),d:id=>{const f=DB.chars.find(c=>c.id===id);panel(`<h2>${tl('Delete','Apagar')} ${esc(f.name)}?</h2><p>${tl(`All of ${esc(f.name)}'s progress will be gone forever.`,`Todo o progresso de ${esc(f.name)} desaparece para sempre.`)}</p><button class="b red" data-a="yes">${tl('Yes, delete','Sim, apagar')}</button><button class="b" data-a="no">${tl('No','Não')}</button>`,
       {yes:()=>{DB.chars=DB.chars.filter(c=>c.id!==id);saveDB();this.reopen()},no:()=>this.reopen()})}})},
   update(dt){this.t+=dt},
   draw(c){const t=this.t;sky(c,'#120e1e','#3a1a2a');
@@ -92,11 +92,17 @@ const TITLE={hud:false,t:0,
       c.fillStyle=g;c.beginPath();c.moveTo(x-20,0);c.lineTo(x+20,0);c.lineTo(560,440);c.lineTo(400,440);c.fill()}
     drawRing(c,t,1,true);
     const L=defaultLook();L.build=.6;drawBoxer(c,250,440,1.05,1,L,POSES.win,{});
-    textC(c,'ROAD TO THE BELT',480,64,64,'#ffd56a');}};
+    textC(c,tl('ROAD TO THE BELT','A ESTRADA DO CINTURÃO'),480,64,LANG==='pt'?54:64,'#ffd56a');}};
 function familyPctOf(f){const s=S;S=f;const p=familyPct();S=s;return p}
 function migrate(f){const d=newChar();for(const k in d)if(f[k]===undefined)f[k]=d[k];for(const k in d.rel)if(f.rel[k]===undefined)f.rel[k]=d.rel[k]}
 
-function helpPanel(back){panel(`<h2>How to play</h2>
+function helpPanel(back){panel(LANG==='pt'?`<h2>Como jogar</h2>
+  <p>📅 Cada dia tem <b>manhã, tarde e noite</b>. Cada sítio que visitas gasta tempo e energia. Dorme em casa para começar um novo dia.</p>
+  <p>🏋️ No <b>ginásio</b>, treina nas máquinas para aumentar a Força, Velocidade, Resistência e Defesa. O treinador Sal ensina golpes novos quando estiveres pronto.</p>
+  <p>🥊 <b>Lutas:</b> J jab · K direto · L gancho · I uppercut · U corpo · O soco cometa · Espaço/S defender · A/↓ esquivar. Ou usa os botões. Atenção ao <b>!</b> por cima do adversário: defende ou esquiva!</p>
+  <p>⬇️ Se caíres, <b>clica/toca/carrega no Espaço depressa</b> para te levantares antes do 10. A família, os amigos e o amor dão-te mais Coração.</p>
+  <p>🏆 Ganha os cinco torneios para seres Campeão do Mundo e ajuda a tua família a 100% para acabar a história.</p>
+  <button class="b" data-a="ok">OK</button>`:`<h2>How to play</h2>
   <p>📅 Every day has a <b>morning, afternoon and evening</b>. Each place you visit uses up time and energy. Sleep at home to start a new day.</p>
   <p>🏋️ At the <b>gym</b>, train on the machines to grow your Power, Speed, Stamina and Defense. Coach Sal teaches new punches when you are ready.</p>
   <p>🥊 <b>Fights:</b> J jab · K cross · L hook · I uppercut · U body · O comet punch · Space/S block · A/↓ dodge. Or use the buttons. Watch for the <b>!</b> above your opponent: block or dodge!</p>
@@ -116,7 +122,7 @@ function drawRing(c,t,tier=0,title){const cols=[['#2a5fd0','#d1262e'],['#1f6a4a'
 const STORY_PANELS=[
   {draw:(c,t)=>{drawHome(c,t,null,true);const P=PEOPLE;drawPerson(c,640,440,1,-1,P.mom.look,{t,mouth:'set'});drawPerson(c,350,410,1,1,P.bia.look,{t,eyes:'shut'});drawPerson(c,430,410,1,1,P.tito.look,{t,eyes:'shut',ph:1})},
    text:'At the edge of the big city lived a family with very little money.'},
-  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,620,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,'BILLS',700,200,48,'#ff6a55')},
+  {draw:(c,t)=>{drawHome(c,t,null,true);drawPerson(c,620,440,1.2,1,PEOPLE.mom.look,{t,mouth:'set'});c.fillStyle='rgba(0,0,0,.4)';c.fillRect(0,0,W,H);textC(c,tl('BILLS','CONTAS'),700,200,48,'#ff6a55')},
    text:'Mom worked two jobs, day and night, but the bills kept piling up on the table.'},
   {draw:(c,t)=>{drawAlley(c,t);const L=Object.assign(defaultLook(),{});const ph=Math.sin(t*3);
     drawBoxer(c,380,450,.95,1,Object.assign({},L,{gloves:L.skin,trunks:'#4a4a5a',trim:'#4a4a5a'}),ph>0?POSES.jab:POSES.guard,{});
@@ -132,7 +138,7 @@ const STORY_PANELS=[
      {who:'sal',text:"What's your name, kid?"}]}];
 const STORY={hud:false,t:0,i:0,
   enter(){this.i=0;this.t=0;startMusic('town');this.show();
-    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">Skip story ▸▸</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
+    view.innerHTML='<button class="b dark small" id="skipStory" style="position:absolute;right:8px;top:46px">'+tl('Skip story ▸▸','Saltar história ▸▸')+'</button>';$('skipStory').onclick=()=>{dlg.open=false;$('dialog').classList.remove('open');setScene(CREATE)}},
   show(){const P=STORY_PANELS[this.i];this.t=0;const next=()=>{this.i++;if(this.i>=STORY_PANELS.length)setScene(CREATE);else this.show()};
     if(P.talk)say(P.talk,next);else say([{who:'none',text:P.text}],next)},
   update(dt){this.t+=dt},
@@ -144,14 +150,14 @@ const STORY={hud:false,t:0,i:0,
 const CREATE={hud:false,t:0,
   enter(){this.t=0;if(!S)S=newChar();if(S.name==='???')S.name='';this.open()},
   open(){const L=S.look;const sw=(arr,key)=>arr.map(v=>`<span class="sw ${L[key]===v?'on':''}" style="background:${v}" data-a="set" data-v="${key}|${v}"></span>`).join('');
-    panel(`<h2>Your fighter</h2>
-      <div class="row"><input class="txt" id="nameIn" maxlength="14" placeholder="NAME" value="${esc(S.name)}" autocomplete="off" spellcheck="false"></div>
-      <div class="row"><span class="lb">Skin</span>${sw(SKINS,'skin')}</div>
-      <div class="row"><span class="lb">Hair</span>${HAIR_STYLES.map((h,i)=>`<button class="b small ${L.hairStyle===i?'':'dark'}" data-a="hair" data-v="${i}">${h}</button>`).join('')}</div>
-      <div class="row"><span class="lb">Hair colour</span>${sw(HAIRS,'hairCol')}</div>
-      <div class="row"><span class="lb">Shorts</span>${sw(TRUNKS,'trunks')}</div>
-      <div class="row"><span class="lb">Beard</span><button class="b small ${L.beard?'':'dark'}" data-a="beard">${L.beard?'Yes':'No'}</button></div>
-      <button class="b red" data-a="go">Start the journey ▸</button>`,
+    panel(`<h2>${tl('Your fighter','O teu lutador')}</h2>
+      <div class="row"><input class="txt" id="nameIn" maxlength="14" placeholder="${tl('NAME','NOME')}" value="${esc(S.name)}" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><span class="lb">${tl('Skin','Pele')}</span>${sw(SKINS,'skin')}</div>
+      <div class="row"><span class="lb">${tl('Hair','Cabelo')}</span>${HAIR_STYLES.map((h,i)=>`<button class="b small ${L.hairStyle===i?'':'dark'}" data-a="hair" data-v="${i}">${h}</button>`).join('')}</div>
+      <div class="row"><span class="lb">${tl('Hair colour','Cor do cabelo')}</span>${sw(HAIRS,'hairCol')}</div>
+      <div class="row"><span class="lb">${tl('Shorts','Calções')}</span>${sw(TRUNKS,'trunks')}</div>
+      <div class="row"><span class="lb">${tl('Beard','Barba')}</span><button class="b small ${L.beard?'':'dark'}" data-a="beard">${L.beard?tl('Yes','Sim'):tl('No','Não')}</button></div>
+      <button class="b red" data-a="go">${tl('Start the journey ▸','Começar a jornada ▸')}</button>`,
     {set:v=>{const[k,c]=v.split('|');S.look[k]=c;if(k==='trunks')S.look.trim=c==='#f4f1ea'?'#d1262e':'#ffffff';this.keep()},hair:v=>{S.look.hairStyle=+v;this.keep()},beard:()=>{S.look.beard=!S.look.beard;this.keep()},
      go:()=>{const n=$('nameIn').value.trim().replace(/\s+/g,' ');if(!n){$('nameIn').focus();$('nameIn').style.borderColor='#ff6a55';return}S.name=n.slice(0,14);startCareer()}});
     const p=view.querySelector('.panel');p.style.left='auto';p.style.right='2%';p.style.transform='translate(0,-50%)';p.style.maxWidth='560px'},
