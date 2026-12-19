@@ -298,7 +298,8 @@ function drawBoxer(c,x,y,s,face,look,pose,o={}){
   if(o.downT!=null){const k=Math.min(1,o.downT*2.2);c.translate(-face*20*k,-16*k);c.rotate(-face*Math.PI/2*.94*k)}
   c.scale(face*s,s);
   const cr=p.crouch,hipY=-96+cr+p.bob,shY=-166+cr+p.bob+Math.abs(p.lean)*6,lean=p.lean;
-  const hipX=0,shX=Math.sin(lean)*70,headX=shX+Math.sin(lean)*26+p.headX+2,headY=shY-26+p.headY;
+  const hipX=0,shX=Math.sin(lean)*70,nTh=(-96+cr+p.bob)-shY,nA=lean*.9,neckX=hipX+Math.sin(nA)*nTh,neckY=(-96+cr+p.bob)-Math.cos(nA)*nTh;
+  const hl=lean+clamp(p.headX,-12,12)/40,headX=neckX+Math.sin(hl)*26+2,headY=neckY-Math.cos(hl)*26+p.headY*.5;
   const skin=look.skin,skinD=shade(skin,-.22),tr=look.trunks,glove=look.gloves||'#d1262e';
   // shadow
   if(!o.noShadow&&o.downT==null){c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(0,2,58,9,0,0,7);c.fill()}
@@ -332,6 +333,9 @@ function drawBoxer(c,x,y,s,face,look,pose,o={}){
   c.fillStyle=tr;rr(c,-ww-5,-12,ww*2+11,30,7);c.fill();
   c.fillStyle=look.trim||'#fff';c.fillRect(-ww-5,-14,ww*2+11,7);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(-1,4,2,14);
   c.restore();
+  // neck: always joins the head to the shoulders
+  c.strokeStyle=skinD;c.lineCap='round';c.lineWidth=17+b*4;c.beginPath();c.moveTo(neckX,neckY+8);c.lineTo(headX-2,headY+12);c.stroke();
+  c.strokeStyle=skin;c.lineWidth=13+b*4;c.beginPath();c.moveTo(neckX+1,neckY+8);c.lineTo(headX-1,headY+12);c.stroke();
   // head
   drawHead(c,headX,headY,look,p,o);
   // front arm (jab hand)
