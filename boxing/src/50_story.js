@@ -2,7 +2,7 @@
 function newChar(){return{id:'f'+Date.now().toString(36)+Math.floor(Math.random()*1e4),name:'???',look:defaultLook(),created:Date.now(),
   day:1,part:0,energy:100,food:70,money:15,stats:{power:5,speed:5,stamina:5,defense:5},moves:['jab','cross'],rank:0,wins:0,losses:0,kos:0,
   rel:{nico:10,sal:10,lena:0,leo:0},partner:null,couple:false,family:{bought:[],time:0,bills:0,nextBill:BILL_DAYS+1,timeToday:false},
-  groceries:2,shakesToday:0,gear:{},tour:null,toursWon:[],flags:{},challenge:null,legend:false,defenses:0,best:{},streetWins:0,workShifts:0,dates:0,ended:false}}
+  diff:'normal',groceries:2,shakesToday:0,gear:{},tour:null,toursWon:[],flags:{},challenge:null,legend:false,defenses:0,best:{},streetWins:0,workShifts:0,dates:0,ended:false}}
 
 // ---------- shared scenery ----------
 function drawHome(c,t,S_,night){const b=S_?S_.family.bought:[];
@@ -153,6 +153,7 @@ const STORY={hud:false,t:0,i:0,
     c.strokeStyle='#111';c.lineWidth=14;c.strokeRect(0,0,W,H)}};
 
 // ---------- name & look ----------
+function diffButtons(){return['easy','normal','hard'].map(d=>`<button class="b small ${(S.diff||'normal')===d?'':'dark'}" data-a="diff" data-v="${d}">${{easy:tl('Easy','Fácil'),normal:tl('Normal','Normal'),hard:tl('Hard','Difícil')}[d]}</button>`).join('')}
 const CREATE={hud:false,t:0,
   enter(){this.t=0;if(!S)S=newChar();if(S.name==='???')S.name='';this.open()},
   open(){const L=S.look;const sw=(arr,key)=>arr.map(v=>`<span class="sw ${L[key]===v?'on':''}" style="background:${v}" data-a="set" data-v="${key}|${v}"></span>`).join('');
@@ -163,8 +164,9 @@ const CREATE={hud:false,t:0,
       <div class="row"><span class="lb">${tl('Hair colour','Cor do cabelo')}</span>${sw(HAIRS,'hairCol')}</div>
       <div class="row"><span class="lb">${tl('Shorts','Calções')}</span>${sw(TRUNKS,'trunks')}</div>
       <div class="row"><span class="lb">${tl('Beard','Barba')}</span><button class="b small ${L.beard?'':'dark'}" data-a="beard">${L.beard?tl('Yes','Sim'):tl('No','Não')}</button></div>
+      <div class="row"><span class="lb">${tl('Fights','Lutas')}</span>${diffButtons()}</div>
       <button class="b red" data-a="go">${tl('Start the journey ▸','Começar a jornada ▸')}</button>`,
-    {set:v=>{const[k,c]=v.split('|');S.look[k]=c;if(k==='trunks')S.look.trim=c==='#f4f1ea'?'#d1262e':'#ffffff';this.keep()},hair:v=>{S.look.hairStyle=+v;this.keep()},beard:()=>{S.look.beard=!S.look.beard;this.keep()},
+    {set:v=>{const[k,c]=v.split('|');S.look[k]=c;if(k==='trunks')S.look.trim=c==='#f4f1ea'?'#d1262e':'#ffffff';this.keep()},hair:v=>{S.look.hairStyle=+v;this.keep()},beard:()=>{S.look.beard=!S.look.beard;this.keep()},diff:v=>{S.diff=v;this.keep()},
      go:()=>{const n=$('nameIn').value.trim().replace(/\s+/g,' ');if(!n){$('nameIn').focus();$('nameIn').style.borderColor='#ff6a55';return}S.name=n.slice(0,14);startCareer()}});
     const p=view.querySelector('.panel');p.style.left='auto';p.style.right='2%';p.style.transform='translate(0,-50%)';p.style.maxWidth='560px'},
   keep(){S.name=$('nameIn').value;this.open()},

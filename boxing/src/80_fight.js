@@ -3,11 +3,15 @@ const ROUND_T=45,PX=398,EX=548,FY=448,FS=1.12;
 let F=null;
 function playerFighter(){const st=S.stats,gl=1+.08*(S.gear.gloves||0);
   return mkFighter({hp:100+st.stamina+st.defense*.4,sta:100+st.stamina*1.2,regen:9+st.stamina*.11,dmg:(.45+st.power/110)*gl,spd:Math.max(.6,1.15-st.speed/180),def:1-st.defense/220,look:S.look})}
-function enemyFighter(id,boost=0){const o=OPP[id],lv=o.lvl+boost,e=4+lv*3.9;
+// how strong an opponent is: its own level, plus most of the player's extra training (so fights stay a challenge), plus the difficulty
+const DIFFS={easy:{lv:-1.5,dmg:.8,tele:1.2,blk:-.06},normal:{lv:0,dmg:1,tele:1,blk:0},hard:{lv:1.5,dmg:1.05,tele:.85,blk:.06}};
+function diffOf(){return DIFFS[S&&S.diff]||DIFFS.normal}
+function enemyLevel(o,boost=0){const plv=(overall()-4)/3.9,base=o.lvl+boost;return Math.max(1,base+Math.max(0,plv-base)*.35+diffOf().lv)}
+function enemyFighter(id,boost=0){const o=OPP[id],lv=enemyLevel(o,boost),e=4+lv*3.9,D=diffOf();
   const mod={brawler:{p:7,s:-8,d:-6,h:1.05},boxer:{p:0,s:0,d:6,h:1},speed:{p:-6,s:14,d:0,h:.95},counter:{p:-4,s:6,d:8,h:1},tank:{p:2,s:-10,d:8,h:1.25}}[o.style];
   const p=e+mod.p,s=e+mod.s,d=e+mod.d;
-  const f=mkFighter({hp:(170+e*2.3)*mod.h*clamp(.7+lv*.02,.7,.9),sta:100+e,regen:9+e*.11,dmg:(.95+p/58)*1.25*clamp(.5+lv*.025,.5,.62),spd:Math.max(.62,1.15-s/180),def:1-d/240,look:o.look});
-  f.ai={lvl:lv,style:o.style,tele:clamp(.6-lv*.022,.2,.6),block:clamp(.2+d/260,.18,.5)*(o.style==='counter'?.7:1),dodge:o.style==='counter'?.22:o.style==='speed'?.15:.05,aggr:{brawler:1.4,boxer:1.1,speed:1.5,counter:.85,tank:.9}[o.style]*(1+lv*.035),think:1.2,
+  const f=mkFighter({hp:(170+e*2.3)*mod.h*clamp(.7+lv*.02,.7,.9),sta:100+e,regen:9+e*.11,dmg:(.95+p/58)*1.25*clamp(.5+lv*.025,.5,.62)*D.dmg,spd:Math.max(.62,1.15-s/180),def:1-d/240,look:o.look});
+  f.ai={lvl:lv,style:o.style,tele:Math.max(.22,clamp(.6-lv*.022,.2,.6)*D.tele),block:clamp(.2+d/260+D.blk,.12,.58)*(o.style==='counter'?.7:1),dodge:o.style==='counter'?.22:o.style==='speed'?.15:.05,aggr:{brawler:1.4,boxer:1.1,speed:1.3,counter:.85,tank:.9}[o.style]*(1+lv*.035),think:1.2,
     moves:{brawler:['jab','cross','hook','hook','upper'],boxer:['jab','jab','cross','body','hook'],speed:['jab','jab','jab','cross','body'],counter:['jab','cross','upper','hook'],tank:['jab','cross','body','body','hook','upper']}[o.style].filter(m=>lv>=3||!['upper','hook'].includes(m))};
   return f}
 function mkFighter(o){return{maxHp:o.hp,hp:o.hp,maxSta:o.sta,sta:o.sta,regen:o.regen,dmg:o.dmg,spd:o.spd,def:o.def,look:o.look,
@@ -72,7 +76,7 @@ function stepFighter(f,o,dt,isP){f.t+=dt;
     case'wind':if(f.t>=f.dur){f.st='strike';f.t=0;f.dur=.11;setPose(f,POSES[MOVES[f.mv].pose]);resolveHit(f,o,f.mv)}break;
     case'strike':if(f.t>=f.dur){f.st='rec';f.t=0;f.dur=MOVES[f.mv].rec*f.spd*(f.bounced?1.6:1);f.bounced=0}break;
     case'rec':if(f.t>=f.dur*.4&&f.pose!==POSES.guard)setPose(f,POSES.guard);
-      if(f.t>=f.dur){f.st='idle';if(f.queued){const q=f.queued;f.queued=null;startPunch(f,q,0)}else if(isP&&f.blockHeld){f.st='block';setPose(f,POSES.block)}}break;
+      if(f.t>=f.dur){f.st='idle';if(f.queued){const q=f.queued;f.queued=null;startPunch(f,q,f.ai?.12:0)}else if(isP&&f.blockHeld){f.st='block';setPose(f,POSES.block)}}break;
     case'dodge':f.inv=f.t>.03&&f.t<f.dur*.85;if(f.t>=f.dur){f.st='idle';f.inv=false;setPose(f,POSES.guard);if(isP&&f.blockHeld){f.st='block';setPose(f,POSES.block)}}break;
     case'hit':if(f.t>=f.dur){f.st='idle';setPose(f,f.sta<20?POSES.tired:POSES.guard);if(isP&&f.blockHeld){f.st='block';setPose(f,POSES.block)}}break;
     case'eblock':if(f.t>=f.dur){f.st='idle';setPose(f,POSES.guard);if(f.punish){f.punish=false;const op=f.ai.moves.filter(m=>m!=='body');startPunch(f,pick(op),f.ai.tele*.75)}}break;

@@ -54,8 +54,9 @@ function showStats(back){const st=S.stats;const fam=familyPct();
   <h3>${tl('People','Pessoas')}</h3><div><span class="pill">🏠 ${tl('Family','Família')} ${bar(fam,100,'g')} ${fam}%</span> <span class="pill">🧢 Nico ${bar(S.rel.nico,100,'bl')}</span> <span class="pill">🥊 Sal ${bar(S.rel.sal,100,'bl')}</span>
   ${S.partner?`<span class="pill">❤️ ${PEOPLE[S.partner].name} ${bar(S.rel[S.partner],100,'p')}${S.couple?tl(' (together)',' (namorados)'):''}</span>`:''}</div>
   <p class="sub">${tl('Heart (how fast you get up after a knockdown)','Coração (a rapidez com que te levantas depois de cair)')}: <b>${heart().toFixed(2)}×</b></p>
+  <p class="sub">${tl('Fights','Lutas')}: ${diffButtons()}<br>${tl('Opponents get stronger as you train, so every fight stays a challenge.','Os adversários ficam mais fortes à medida que treinas, para cada luta ser um desafio.')}</p>
   <div class="foot"><button class="b" data-a="ok">OK</button><button class="b dark small" data-a="lang">${tl('🇵🇹 Português','🇬🇧 English')}</button><button class="b dark small" data-a="menu">${tl('Save & quit to menu','Guardar e voltar ao menu')}</button></div>`,
-  {ok:()=>{closePanel();if(back)back();else if(scene===TOWN&&TOWN.place)reopenPlace();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
+  {ok:()=>{closePanel();if(back)back();else if(scene===TOWN&&TOWN.place)reopenPlace();else if(scene.reopen)scene.reopen()},menu:()=>{saveGame();setScene(TITLE)},diff:v=>{S.diff=v;saveGame();showStats(back)},lang:()=>{setLang(LANG==='pt'?'en':'pt');showStats(back)}})}
 function heart(){return 1+familyPct()/120+S.rel.nico/300+(S.partner?S.rel[S.partner]/250:0)}
 function familyPct(){if(!S)return 0;let p=0;for(const g of FAMILY_GOALS)if(S.family.bought.includes(g.id))p+=g.pct;
   p+=Math.min(10,S.family.time)+Math.min(10,S.family.bills);return Math.min(100,p)}
