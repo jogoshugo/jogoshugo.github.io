@@ -197,7 +197,8 @@ const AI_NAMES=['General Rex','Admiral Oda','Baroness Vex','Marshal Kato','Capta
 const DIFFS={easy:{n:['Easy','Fácil'],think:3.2,gold:0.8,troops:0.85},normal:{n:['Normal','Normal'],think:2,gold:1,troops:1},hard:{n:['Hard','Difícil'],think:1.1,gold:1.25,troops:1.15}};
 
 // ---------- helpers, language, links between countries ----------
-let LANG=(localStorage.getItem('erLang')||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en'));
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let LANG=(LS.get('erLang')||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en'));
 const tr=(en,pt)=>LANG==='pt'?pt:en;          // inline text in both languages
 const tn=a=>a[LANG==='pt'?1:0];               // [en,pt] pairs from the data tables
 const $=s=>document.querySelector(s);
@@ -363,9 +364,9 @@ function randomEvent(){
 }
 // ---------- saving ----------
 const SAVE_KEY='empireRushSave';
-function saveGame(){if(G&&!G.over)try{localStorage.setItem(SAVE_KEY,JSON.stringify(G))}catch(e){}}
-function loadGame(){try{const g=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(g&&g.v===1&&g.terr&&g.players)return g}catch(e){}return null}
-const clearSave=()=>localStorage.removeItem(SAVE_KEY);
+function saveGame(){if(G&&!G.over)try{LS.set(SAVE_KEY,JSON.stringify(G))}catch(e){}}
+function loadGame(){try{const g=JSON.parse(LS.get(SAVE_KEY)||'null');if(g&&g.v===1&&g.terr&&g.players)return g}catch(e){}return null}
+const clearSave=()=>LS.del(SAVE_KEY);
 
 // ---------- computer rivals ----------
 // distance (in links) from each of my countries to the nearest country that isn't mine
@@ -627,8 +628,8 @@ function renderTitle(){
   const c=$('#bCont');if(c)c.onclick=()=>{G=loadGame();G.paused=false;startPlay(false)};
   $('#bNew').onclick=()=>{renderSetup();screen('#setup')};
   $('#bHow').onclick=()=>{renderHow();screen('#howto')};
-  $('#bLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';localStorage.setItem('erLang',LANG);relabel();renderTitle()};
-  $('#bMute').onclick=()=>{muted=!muted;localStorage.setItem('erMute',muted?'1':'0');renderTitle()};
+  $('#bLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';LS.set('erLang',LANG);relabel();renderTitle()};
+  $('#bMute').onclick=()=>{muted=!muted;LS.set('erMute',muted?'1':'0');renderTitle()};
 }
 function renderHow(){
   $('#howto').innerHTML=`<div class="card"><h2>${tr('How to play','Como se joga')}</h2><ul class="how">${tr(
@@ -655,7 +656,7 @@ function renderHow(){
   $('#bBack').onclick=()=>{renderTitle();screen('#title')};
 }
 // ---------- new game set-up ----------
-const SET=Object.assign({p1:'Hugo',c1:0,two:false,p2:tr('Player 2','Jogador 2'),c2:1,ais:3,diff:'normal',fog:true},JSON.parse(localStorage.getItem('erSetup')||'{}'));
+const SET=Object.assign({p1:'Hugo',c1:0,two:false,p2:tr('Player 2','Jogador 2'),c2:1,ais:3,diff:'normal',fog:true},JSON.parse(LS.get('erSetup')||'{}'));
 function renderSetup(){
   const sw=(sel,cur,key)=>COLORS.map((c,i)=>`<button class="sw${cur===i?' on':''}" data-k="${key}" data-v="${i}" style="background:${c.c}" aria-label="${tn(c.n)}"></button>`).join('');
   const maxAI=SET.two?4:5,minAI=SET.two?0:1;SET.ais=Math.min(maxAI,Math.max(minAI,SET.ais));
@@ -675,7 +676,7 @@ function renderSetup(){
   $('#setup').querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{keep();SET.ais=+b.dataset.ai;renderSetup()});
   $('#setup').querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{keep();SET.diff=b.dataset.diff;renderSetup()});
   $('#bBack2').onclick=()=>{keep();renderTitle();screen('#title')};
-  $('#bGo').onclick=()=>{keep();localStorage.setItem('erSetup',JSON.stringify(SET));
+  $('#bGo').onclick=()=>{keep();LS.set('erSetup',JSON.stringify(SET));
     const humans=[{name:SET.p1,color:SET.c1}];if(SET.two)humans.push({name:SET.p2,color:SET.c2});
     newGame({humans,ais:SET.ais,diff:SET.diff,fog:SET.fog});startPlay(true)};
 }
@@ -808,14 +809,14 @@ function openMenu(){
   show('#menu');
   $('#mRes').onclick=()=>{show('#menu',false);G.paused=false};
   $('#mHow').onclick=()=>{renderHow();show('#howto');$('#bBack').onclick=()=>show('#howto',false)};
-  $('#mLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';localStorage.setItem('erLang',LANG);relabel();buildHud();openMenu()};
-  $('#mMute').onclick=()=>{muted=!muted;localStorage.setItem('erMute',muted?'1':'0');openMenu()};
+  $('#mLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';LS.set('erLang',LANG);relabel();buildHud();openMenu()};
+  $('#mMute').onclick=()=>{muted=!muted;LS.set('erMute',muted?'1':'0');openMenu()};
   $('#mQuit').onclick=()=>{G.paused=false;saveGame();G=null;renderTitle();screen('#title')};
   $('#mNew').onclick=()=>{clearSave();G=null;renderSetup();screen('#setup')};
 }
 
 // ---------- small synth sound effects ----------
-let AC=null,muted=localStorage.getItem('erMute')==='1';
+let AC=null,muted=LS.get('erMute')==='1';
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
 function tone(f,d,type='square',v=0.08,slide=0,delay=0){
   if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+delay;

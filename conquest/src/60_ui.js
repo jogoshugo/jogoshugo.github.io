@@ -15,8 +15,8 @@ function renderTitle(){
   const c=$('#bCont');if(c)c.onclick=()=>{G=loadGame();G.paused=false;startPlay(false)};
   $('#bNew').onclick=()=>{renderSetup();screen('#setup')};
   $('#bHow').onclick=()=>{renderHow();screen('#howto')};
-  $('#bLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';localStorage.setItem('erLang',LANG);relabel();renderTitle()};
-  $('#bMute').onclick=()=>{muted=!muted;localStorage.setItem('erMute',muted?'1':'0');renderTitle()};
+  $('#bLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';LS.set('erLang',LANG);relabel();renderTitle()};
+  $('#bMute').onclick=()=>{muted=!muted;LS.set('erMute',muted?'1':'0');renderTitle()};
 }
 function renderHow(){
   $('#howto').innerHTML=`<div class="card"><h2>${tr('How to play','Como se joga')}</h2><ul class="how">${tr(
@@ -43,7 +43,7 @@ function renderHow(){
   $('#bBack').onclick=()=>{renderTitle();screen('#title')};
 }
 // ---------- new game set-up ----------
-const SET=Object.assign({p1:'Hugo',c1:0,two:false,p2:tr('Player 2','Jogador 2'),c2:1,ais:3,diff:'normal',fog:true},JSON.parse(localStorage.getItem('erSetup')||'{}'));
+const SET=Object.assign({p1:'Hugo',c1:0,two:false,p2:tr('Player 2','Jogador 2'),c2:1,ais:3,diff:'normal',fog:true},JSON.parse(LS.get('erSetup')||'{}'));
 function renderSetup(){
   const sw=(sel,cur,key)=>COLORS.map((c,i)=>`<button class="sw${cur===i?' on':''}" data-k="${key}" data-v="${i}" style="background:${c.c}" aria-label="${tn(c.n)}"></button>`).join('');
   const maxAI=SET.two?4:5,minAI=SET.two?0:1;SET.ais=Math.min(maxAI,Math.max(minAI,SET.ais));
@@ -63,7 +63,7 @@ function renderSetup(){
   $('#setup').querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{keep();SET.ais=+b.dataset.ai;renderSetup()});
   $('#setup').querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{keep();SET.diff=b.dataset.diff;renderSetup()});
   $('#bBack2').onclick=()=>{keep();renderTitle();screen('#title')};
-  $('#bGo').onclick=()=>{keep();localStorage.setItem('erSetup',JSON.stringify(SET));
+  $('#bGo').onclick=()=>{keep();LS.set('erSetup',JSON.stringify(SET));
     const humans=[{name:SET.p1,color:SET.c1}];if(SET.two)humans.push({name:SET.p2,color:SET.c2});
     newGame({humans,ais:SET.ais,diff:SET.diff,fog:SET.fog});startPlay(true)};
 }
@@ -196,8 +196,8 @@ function openMenu(){
   show('#menu');
   $('#mRes').onclick=()=>{show('#menu',false);G.paused=false};
   $('#mHow').onclick=()=>{renderHow();show('#howto');$('#bBack').onclick=()=>show('#howto',false)};
-  $('#mLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';localStorage.setItem('erLang',LANG);relabel();buildHud();openMenu()};
-  $('#mMute').onclick=()=>{muted=!muted;localStorage.setItem('erMute',muted?'1':'0');openMenu()};
+  $('#mLang').onclick=()=>{LANG=LANG==='pt'?'en':'pt';LS.set('erLang',LANG);relabel();buildHud();openMenu()};
+  $('#mMute').onclick=()=>{muted=!muted;LS.set('erMute',muted?'1':'0');openMenu()};
   $('#mQuit').onclick=()=>{G.paused=false;saveGame();G=null;renderTitle();screen('#title')};
   $('#mNew').onclick=()=>{clearSave();G=null;renderSetup();screen('#setup')};
 }

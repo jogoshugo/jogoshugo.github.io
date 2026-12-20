@@ -1,5 +1,5 @@
 // ---------- small synth sound effects ----------
-let AC=null,muted=localStorage.getItem('erMute')==='1';
+let AC=null,muted=LS.get('erMute')==='1';
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
 function tone(f,d,type='square',v=0.08,slide=0,delay=0){
   if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+delay;

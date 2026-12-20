@@ -127,6 +127,6 @@ function randomEvent(){
 }
 // ---------- saving ----------
 const SAVE_KEY='empireRushSave';
-function saveGame(){if(G&&!G.over)try{localStorage.setItem(SAVE_KEY,JSON.stringify(G))}catch(e){}}
-function loadGame(){try{const g=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(g&&g.v===1&&g.terr&&g.players)return g}catch(e){}return null}
-const clearSave=()=>localStorage.removeItem(SAVE_KEY);
+function saveGame(){if(G&&!G.over)try{LS.set(SAVE_KEY,JSON.stringify(G))}catch(e){}}
+function loadGame(){try{const g=JSON.parse(LS.get(SAVE_KEY)||'null');if(g&&g.v===1&&g.terr&&g.players)return g}catch(e){}return null}
+const clearSave=()=>LS.del(SAVE_KEY);

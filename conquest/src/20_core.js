@@ -1,5 +1,6 @@
 // ---------- helpers, language, links between countries ----------
-let LANG=(localStorage.getItem('erLang')||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en'));
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let LANG=(LS.get('erLang')||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en'));
 const tr=(en,pt)=>LANG==='pt'?pt:en;          // inline text in both languages
 const tn=a=>a[LANG==='pt'?1:0];               // [en,pt] pairs from the data tables
 const $=s=>document.querySelector(s);
