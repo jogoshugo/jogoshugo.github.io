@@ -25,6 +25,7 @@ function renderHow(){
     <li>Combat is simple: the bigger army wins and keeps the difference. 15 against 10 wins with 5 left.</li>
     <li>But <b>walls 🏰</b> make defenders count more: each level adds 25%. A capital counts 50% more.</li>
     <li>Tap a country to build: <b>market 💰</b> (gold), <b>barracks ⛺</b> (troops), <b>walls 🏰</b> (defence).</li>
+    <li><b>Supply routes 🚚</b>: tap one of your countries and choose where its new troops should go. Every 5 seconds it sends them (keeping 2 at home) through your own land.</li>
     <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (much slower). Storms can close them.</li>
     <li>The game starts with a <b>truce 🕊</b>: for a while nobody can attack another player, only free land.</li>
     <li>Lose your capital and your gold income is cut in half until you take it back.</li>
@@ -35,6 +36,7 @@ function renderHow(){
     <li>O combate é simples: o exército maior ganha e fica com a diferença. 15 contra 10 ganha e sobram 5.</li>
     <li>Mas as <b>muralhas 🏰</b> fazem os defensores valer mais: cada nível dá +25%. Uma capital vale +50%.</li>
     <li>Toca num país para construir: <b>mercado 💰</b> (ouro), <b>quartel ⛺</b> (tropas), <b>muralhas 🏰</b> (defesa).</li>
+    <li><b>Rotas de abastecimento 🚚</b>: toca num país teu e escolhe para onde vão as tropas novas. A cada 5 segundos ele envia-as (ficam 2 em casa) pelas tuas terras.</li>
     <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (muito mais lentas). As tempestades podem fechá-las.</li>
     <li>O jogo começa com <b>tréguas 🕊</b>: durante algum tempo ninguém pode atacar outro jogador, só terras livres.</li>
     <li>Se perderes a capital, o teu ouro cai para metade até a reconquistares.</li>
@@ -109,15 +111,30 @@ function updateHud(){
 }
 // ---------- country panel ----------
 UI.select=id=>{
+  if(UI.pick){pickRoute(id);return}
   if(!id||!G){closePanel();return}
   UI.sel=id;SFX.hold&&0;show('#panel');updatePanel(true);
 };
-function closePanel(){UI.sel=null;show('#panel',false)}
+function closePanel(){UI.sel=null;show('#panel',false);endPick()}
+// choosing where a supply route goes
+function startPick(pid,from){
+  UI.pick={pid,from};
+  for(const id of IDS)if(id!==from&&G.terr[id].owner===pid&&ownPath(pid,from,id))TV[id].path.classList.add('pick');
+  banner(tr(`Tap the country that should receive the troops from ${tn(TNAMES[from])}`,`Toca no país que vai receber as tropas de ${tn(TNAMES[from])}`),'#b8ffcf',6000);
+}
+function endPick(){if(!UI.pick)return;UI.pick=null;for(const id of IDS)TV[id].path.classList.remove('pick')}
+function pickRoute(id){
+  const {pid,from}=UI.pick;endPick();
+  if(!id||id===from){updatePanel(true);return}
+  if(setRoute(pid,from,id)){SFX.coin();banner(tr(`Supply route: ${tn(TNAMES[from])} → ${tn(TNAMES[id])}`,`Rota de abastecimento: ${tn(TNAMES[from])} → ${tn(TNAMES[id])}`),'#b8ffcf',2500);G.routeT=0.3}
+  else{SFX.no();UI.toast(tr('Pick one of your countries that is connected through your land.','Escolhe um país teu ligado pelas tuas terras.'))}
+  UI.sel=from;updatePanel(true);
+}
 function updatePanel(full){
   const id=UI.sel,t=G.terr[id],vis=visible(id),pan=$('#panel');
   const o=t.owner>=0?G.players[t.owner]:null;
   const mine=o&&o.human&&o.alive;
-  const key=[id,t.owner,vis,t.lv.income,t.lv.recruit,t.lv.defense,mine?Math.floor(o.gold/5):0,isCapital(id)].join('|');
+  const key=[id,t.owner,vis,t.lv.income,t.lv.recruit,t.lv.defense,mine?Math.floor(o.gold/5):0,isCapital(id),G.routes&&G.routes[id]].join('|');
   if(!full&&pan.dataset.key===key){const n=pan.querySelector('.tro');if(n)n.textContent=vis?fmt(t.troops):'?';return}
   pan.dataset.key=key;
   const cap=capitalOf(id);
@@ -132,12 +149,16 @@ function updatePanel(full){
   if(mine){
     h+=`<div class="builds">`+Object.entries(BUILD).map(([b,B])=>{const l=t.lv[b],c=upCost(id,b);const can=o.gold>=c;
       return `<button class="bd${can?'':' off'}" data-b="${b}" ${l>=B.max?'disabled':''}><span class="ic">${B.icon}</span><span class="tx"><b>${tn(B.n)} ${'★'.repeat(l)}${'☆'.repeat(B.max-l)}</b><small>${tn(B.d)}</small></span><span class="cost">${l>=B.max?'MAX':'💰'+c}</span></button>`}).join('')+`</div>`;
+    const rt=G.routes&&G.routes[id];
+    h+=rt?`<div class="rt">🚚 <span>${tr('New troops go to','Tropas novas vão para')} <b>${tn(TNAMES[rt])}</b></span><button class="stop" id="pRoute">${tr('Stop','Parar')}</button></div>`
+         :`<div class="rt">🚚 <span>${tr('Supply route','Rota de abastecimento')}</span><button id="pRoute">${tr('Send troops to…','Enviar tropas para…')}</button></div>`;
     h+=`<div class="hint">${tr('Drag from here to a neighbour to send troops.','Arrasta daqui para um vizinho para enviar tropas.')}</div>`;
   }else if(vis){
     h+=`<div class="lvls">${Object.entries(BUILD).map(([b,B])=>`<span>${B.icon} ${tn(B.n)} ${t.lv[b]}</span>`).join('')}</div>`;
   }else h+=`<div class="hint">${tr('Hidden by the fog of war. Get closer to see it.','Escondido pelo nevoeiro de guerra. Aproxima-te para ver.')}</div>`;
   pan.innerHTML=h;
   $('#pClose').onclick=closePanel;
+  const rb=$('#pRoute');if(rb)rb.onclick=()=>{if(G.routes&&G.routes[id]){setRoute(o.id,id,null);updatePanel(true)}else startPick(o.id,id)};
   pan.querySelectorAll('.bd').forEach(b=>b.onclick=()=>{if(upgrade(o.id,id,b.dataset.b)){SFX.coin();updatePanel(true)}else{SFX.no();UI.toast(tr('Not enough gold','Não tens ouro suficiente'))}});
 }
 // ---------- messages ----------
@@ -167,6 +188,7 @@ const FX={
     if(kind==='storm')banner(tr(`⛈ A storm closes the sea route ${tn(TNAMES[a])} – ${tn(TNAMES[b])} for 40 s!`,`⛈ Uma tempestade fecha a rota ${tn(TNAMES[a])} – ${tn(TNAMES[b])} durante 40 s!`),'#9fd3ff',4500);
   },
   truceOver(){SFX.event();banner(tr('The truce is over! Now anyone can attack anyone.','Acabaram as tréguas! Agora todos podem atacar todos.'),'#ffd56a',4000)},
+  routeEnd(from){floatText(from,tr('Route ended','Rota terminada'),'#ffb0b0')},
   gameOver(){setTimeout(showOver,1200)},
 };
 function showOver(){

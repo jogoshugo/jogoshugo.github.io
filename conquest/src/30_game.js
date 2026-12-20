@@ -59,20 +59,27 @@ const stormed=(a,b)=>G.storms[linkKey(a,b)]>0;
 const inTruce=()=>(G.truce||0)>G.t;
 const truceBlocks=(pid,to)=>inTruce()&&G.terr[to].owner>=0&&G.terr[to].owner!==pid;
 // send troops along a link. n = how many (one always stays home)
-function sendArmy(pid,from,to,n){
+function sendArmy(pid,from,to,n,via){
   const t=G.terr[from];const l=linkOf(from,to);
   if(!l||t.owner!==pid||stormed(from,to)||truceBlocks(pid,to))return false;
   n=Math.min(Math.floor(n),Math.floor(t.troops)-1);if(n<1)return false;
   t.troops-=n;
   const segs=linkPath(from,to);
   const dur=pathLen(segs)/ECON.armySpeed/(l.sea?ECON.seaSlow:1);
-  G.armies.push({id:G.aid++,owner:pid,from,to,n,t:0,dur:Math.max(0.8,dur),sea:l.sea});
-  G.stats[pid].sent+=n;FX.send(pid,from,to,n);return true;
+  G.armies.push(newArmy(pid,from,to,n,via));
+  G.stats[pid].sent+=n;if(!via)FX.send(pid,from,to,n);return true;
+}
+function newArmy(pid,from,to,n,via){
+  const l=linkOf(from,to);const dur=pathLen(linkPath(from,to))/ECON.armySpeed/(l.sea?ECON.seaSlow:1);
+  return {id:G.aid++,owner:pid,from,to,n,t:0,dur:Math.max(0.8,dur),sea:l.sea,via:via&&via.length?via:null};
 }
 // a fight: attackers against the troops in a country (walls and capitals make defenders count more)
 function resolveBattle(a){
   const t=G.terr[a.to];
-  if(t.owner===a.owner){t.troops+=a.n;return}
+  if(t.owner===a.owner){
+    // troops on a supply route keep walking through your own countries
+    if(a.via){const nx=a.via[0];if(linkOf(a.to,nx)&&!stormed(a.to,nx)){G.armies.push(newArmy(a.owner,a.to,nx,a.n,a.via.slice(1)));return}}
+    t.troops+=a.n;return}
   if(truceBlocks(a.owner,a.to)&&G.terr[a.from].owner===a.owner){G.terr[a.from].troops+=a.n;return}
   const mult=defenceMult(a.to),def=t.troops*mult;
   const old=t.owner;
@@ -92,6 +99,7 @@ function step(dt){
   for(const p of G.players)if(p.alive){p.rate=goldRate(p);p.gold+=p.rate*dt}
   for(const id of IDS){const t=G.terr[id];if(t.owner>=0)t.troops+=troopRate(id)*dt;if(t.rush>0)t.rush-=dt}
   for(const k in G.storms){G.storms[k]-=dt;if(G.storms[k]<=0)delete G.storms[k]}
+  runRoutes(dt);
   for(const a of G.armies)a.t+=dt;
   const arrived=G.armies.filter(a=>a.t>=a.dur);
   if(arrived.length){G.armies=G.armies.filter(a=>a.t<a.dur);for(const a of arrived)resolveBattle(a)}
@@ -108,6 +116,33 @@ function checkEnd(){
   const alive=G.players.filter(p=>p.alive);
   if(alive.length<=1){G.over=true;G.winner=alive.length?alive[0].id:-1;FX.gameOver()}
   else if(!alive.some(p=>p.human)){G.over=true;G.winner=-1;FX.gameOver()}
+}
+// ---------- supply routes: a country keeps sending its new troops to another of your countries ----------
+const ROUTE_EVERY=5,ROUTE_KEEP=2;
+// shortest way through your own countries (no stormy seas)
+function ownPath(pid,from,to){
+  const prev={[from]:null},q=[from];
+  while(q.length){const id=q.shift();if(id===to)break;
+    for(const l of NB[id])if(!(l.to in prev)&&G.terr[l.to].owner===pid&&!stormed(id,l.to)){prev[l.to]=id;q.push(l.to)}}
+  if(!(to in prev))return null;
+  const p=[];for(let x=to;x!==null;x=prev[x])p.unshift(x);return p;
+}
+function setRoute(pid,from,to){
+  if(!G.routes)G.routes={};
+  if(!to){delete G.routes[from];return true}
+  if(from===to||G.terr[from].owner!==pid||G.terr[to].owner!==pid||!ownPath(pid,from,to))return false;
+  G.routes[from]=to;return true;
+}
+function runRoutes(dt){
+  if(!G.routes)return;
+  G.routeT=(G.routeT||ROUTE_EVERY)-dt;if(G.routeT>0)return;G.routeT=ROUTE_EVERY;
+  for(const from in G.routes){
+    const to=G.routes[from],pid=G.terr[from].owner;
+    if(pid<0||G.terr[to].owner!==pid){delete G.routes[from];if(isHuman(pid))FX.routeEnd(from);continue}
+    const path=ownPath(pid,from,to);if(!path)continue; // blocked for now (storm or cut off): try again later
+    const n=Math.floor(G.terr[from].troops)-ROUTE_KEEP;
+    if(n>=1)sendArmy(pid,from,path[1],n,path.slice(2));
+  }
 }
 // ---------- surprises ----------
 function randomEvent(){

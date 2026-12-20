@@ -24,6 +24,7 @@ function buildMap(){
   L.terr=el('g',{},L.world);
   for(const id of IDS){const p=el('path',{d:MAPDATA.t[id].d,class:'land','data-id':id},L.terr);TV[id]={path:p}}
   L.routes=el('g',{class:'routes'},L.world);
+  L.supply=el('g',{class:'supply'},L.world);
   L.armies=el('g',{},L.world);
   L.badges=el('g',{},L.world);
   for(const id of IDS){
@@ -100,6 +101,13 @@ function render(){
     const sel=UI.sel===id;if(last.sel!==sel){v.path.classList.toggle('sel',sel);v.g.classList.toggle('sel',sel);last.sel=sel}
   }
   for(const l of LINKS){if(!l.sea)continue;const s=stormed(l.a,l.b);if(l.storm!==s){l.storm=s;for(const p of l.els)p.classList.toggle('storm',s)}}
+  // supply routes of the human players
+  const rk=G.routes?Object.entries(G.routes).filter(([f])=>isHuman(G.terr[f].owner)).map(([f,t])=>{const p=ownPath(G.terr[f].owner,f,t);return p?G.terr[f].owner+':'+p.join('>'):''}).join('|'):'';
+  if(rk!==L.supply.dataset.k){L.supply.dataset.k=rk;L.supply.innerHTML='';
+    for(const r of rk.split('|').filter(Boolean)){const [pid,ps]=r.split(':');const ids=ps.split('>');
+      const pts=[];for(let i=1;i<ids.length;i++)for(const seg of linkPath(ids[i-1],ids[i]))pts.push(seg);
+      for(const seg of pts){const pl=el('polyline',{points:seg.map(q=>q.x+','+q.y).join(' ')},L.supply);pl.style.stroke=COLORS[G.players[+pid].color].l}
+      const e=POS[ids[ids.length-1]];el('circle',{cx:e.x,cy:e.y,r:17,class:'rdst'},L.supply).style.stroke=COLORS[G.players[+pid].color].l}}
   // armies on the move
   const seen=new Set();
   for(const a of G.armies){

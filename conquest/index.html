@@ -21,6 +21,13 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
 .land.target{stroke:#ffe27a;stroke-width:2;stroke-dasharray:5 3}
 .sea{fill:none;stroke:#9fd3ff;stroke-opacity:.45;stroke-width:1.6;stroke-dasharray:3 5}
 .sea.storm{stroke:#ff6b6b;stroke-opacity:.9;stroke-width:2.6;stroke-dasharray:2 3}
+.supply polyline{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:2 7;opacity:.9;animation:flow 1s linear infinite;pointer-events:none}
+.supply .rdst{fill:none;stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
+@keyframes flow{to{stroke-dashoffset:-9}}
+.land.pick{stroke:#b8ffcf;stroke-width:2.2;stroke-dasharray:5 3}
+.rt{display:flex;align-items:center;gap:6px;background:#132741;border-radius:10px;padding:6px 8px;margin-top:6px;font-size:13px}
+.rt button{margin-left:auto;font:800 13px "Trebuchet MS",sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:#ffd56a;color:#1d0f08}
+.rt button.stop{background:#ffb0b0}
 .route{fill:none;stroke-width:2;stroke-opacity:.5;stroke-dasharray:6 4}
 .badge{cursor:pointer}
 .badge .ring{stroke:#0d1826;stroke-width:1.2;filter:url(#shadow)}
@@ -301,20 +308,27 @@ const stormed=(a,b)=>G.storms[linkKey(a,b)]>0;
 const inTruce=()=>(G.truce||0)>G.t;
 const truceBlocks=(pid,to)=>inTruce()&&G.terr[to].owner>=0&&G.terr[to].owner!==pid;
 // send troops along a link. n = how many (one always stays home)
-function sendArmy(pid,from,to,n){
+function sendArmy(pid,from,to,n,via){
   const t=G.terr[from];const l=linkOf(from,to);
   if(!l||t.owner!==pid||stormed(from,to)||truceBlocks(pid,to))return false;
   n=Math.min(Math.floor(n),Math.floor(t.troops)-1);if(n<1)return false;
   t.troops-=n;
   const segs=linkPath(from,to);
   const dur=pathLen(segs)/ECON.armySpeed/(l.sea?ECON.seaSlow:1);
-  G.armies.push({id:G.aid++,owner:pid,from,to,n,t:0,dur:Math.max(0.8,dur),sea:l.sea});
-  G.stats[pid].sent+=n;FX.send(pid,from,to,n);return true;
+  G.armies.push(newArmy(pid,from,to,n,via));
+  G.stats[pid].sent+=n;if(!via)FX.send(pid,from,to,n);return true;
+}
+function newArmy(pid,from,to,n,via){
+  const l=linkOf(from,to);const dur=pathLen(linkPath(from,to))/ECON.armySpeed/(l.sea?ECON.seaSlow:1);
+  return {id:G.aid++,owner:pid,from,to,n,t:0,dur:Math.max(0.8,dur),sea:l.sea,via:via&&via.length?via:null};
 }
 // a fight: attackers against the troops in a country (walls and capitals make defenders count more)
 function resolveBattle(a){
   const t=G.terr[a.to];
-  if(t.owner===a.owner){t.troops+=a.n;return}
+  if(t.owner===a.owner){
+    // troops on a supply route keep walking through your own countries
+    if(a.via){const nx=a.via[0];if(linkOf(a.to,nx)&&!stormed(a.to,nx)){G.armies.push(newArmy(a.owner,a.to,nx,a.n,a.via.slice(1)));return}}
+    t.troops+=a.n;return}
   if(truceBlocks(a.owner,a.to)&&G.terr[a.from].owner===a.owner){G.terr[a.from].troops+=a.n;return}
   const mult=defenceMult(a.to),def=t.troops*mult;
   const old=t.owner;
@@ -334,6 +348,7 @@ function step(dt){
   for(const p of G.players)if(p.alive){p.rate=goldRate(p);p.gold+=p.rate*dt}
   for(const id of IDS){const t=G.terr[id];if(t.owner>=0)t.troops+=troopRate(id)*dt;if(t.rush>0)t.rush-=dt}
   for(const k in G.storms){G.storms[k]-=dt;if(G.storms[k]<=0)delete G.storms[k]}
+  runRoutes(dt);
   for(const a of G.armies)a.t+=dt;
   const arrived=G.armies.filter(a=>a.t>=a.dur);
   if(arrived.length){G.armies=G.armies.filter(a=>a.t<a.dur);for(const a of arrived)resolveBattle(a)}
@@ -350,6 +365,33 @@ function checkEnd(){
   const alive=G.players.filter(p=>p.alive);
   if(alive.length<=1){G.over=true;G.winner=alive.length?alive[0].id:-1;FX.gameOver()}
   else if(!alive.some(p=>p.human)){G.over=true;G.winner=-1;FX.gameOver()}
+}
+// ---------- supply routes: a country keeps sending its new troops to another of your countries ----------
+const ROUTE_EVERY=5,ROUTE_KEEP=2;
+// shortest way through your own countries (no stormy seas)
+function ownPath(pid,from,to){
+  const prev={[from]:null},q=[from];
+  while(q.length){const id=q.shift();if(id===to)break;
+    for(const l of NB[id])if(!(l.to in prev)&&G.terr[l.to].owner===pid&&!stormed(id,l.to)){prev[l.to]=id;q.push(l.to)}}
+  if(!(to in prev))return null;
+  const p=[];for(let x=to;x!==null;x=prev[x])p.unshift(x);return p;
+}
+function setRoute(pid,from,to){
+  if(!G.routes)G.routes={};
+  if(!to){delete G.routes[from];return true}
+  if(from===to||G.terr[from].owner!==pid||G.terr[to].owner!==pid||!ownPath(pid,from,to))return false;
+  G.routes[from]=to;return true;
+}
+function runRoutes(dt){
+  if(!G.routes)return;
+  G.routeT=(G.routeT||ROUTE_EVERY)-dt;if(G.routeT>0)return;G.routeT=ROUTE_EVERY;
+  for(const from in G.routes){
+    const to=G.routes[from],pid=G.terr[from].owner;
+    if(pid<0||G.terr[to].owner!==pid){delete G.routes[from];if(isHuman(pid))FX.routeEnd(from);continue}
+    const path=ownPath(pid,from,to);if(!path)continue; // blocked for now (storm or cut off): try again later
+    const n=Math.floor(G.terr[from].troops)-ROUTE_KEEP;
+    if(n>=1)sendArmy(pid,from,path[1],n,path.slice(2));
+  }
 }
 // ---------- surprises ----------
 function randomEvent(){
@@ -458,6 +500,7 @@ function buildMap(){
   L.terr=el('g',{},L.world);
   for(const id of IDS){const p=el('path',{d:MAPDATA.t[id].d,class:'land','data-id':id},L.terr);TV[id]={path:p}}
   L.routes=el('g',{class:'routes'},L.world);
+  L.supply=el('g',{class:'supply'},L.world);
   L.armies=el('g',{},L.world);
   L.badges=el('g',{},L.world);
   for(const id of IDS){
@@ -534,6 +577,13 @@ function render(){
     const sel=UI.sel===id;if(last.sel!==sel){v.path.classList.toggle('sel',sel);v.g.classList.toggle('sel',sel);last.sel=sel}
   }
   for(const l of LINKS){if(!l.sea)continue;const s=stormed(l.a,l.b);if(l.storm!==s){l.storm=s;for(const p of l.els)p.classList.toggle('storm',s)}}
+  // supply routes of the human players
+  const rk=G.routes?Object.entries(G.routes).filter(([f])=>isHuman(G.terr[f].owner)).map(([f,t])=>{const p=ownPath(G.terr[f].owner,f,t);return p?G.terr[f].owner+':'+p.join('>'):''}).join('|'):'';
+  if(rk!==L.supply.dataset.k){L.supply.dataset.k=rk;L.supply.innerHTML='';
+    for(const r of rk.split('|').filter(Boolean)){const [pid,ps]=r.split(':');const ids=ps.split('>');
+      const pts=[];for(let i=1;i<ids.length;i++)for(const seg of linkPath(ids[i-1],ids[i]))pts.push(seg);
+      for(const seg of pts){const pl=el('polyline',{points:seg.map(q=>q.x+','+q.y).join(' ')},L.supply);pl.style.stroke=COLORS[G.players[+pid].color].l}
+      const e=POS[ids[ids.length-1]];el('circle',{cx:e.x,cy:e.y,r:17,class:'rdst'},L.supply).style.stroke=COLORS[G.players[+pid].color].l}}
   // armies on the move
   const seen=new Set();
   for(const a of G.armies){
@@ -654,6 +704,7 @@ function renderHow(){
     <li>Combat is simple: the bigger army wins and keeps the difference. 15 against 10 wins with 5 left.</li>
     <li>But <b>walls 🏰</b> make defenders count more: each level adds 25%. A capital counts 50% more.</li>
     <li>Tap a country to build: <b>market 💰</b> (gold), <b>barracks ⛺</b> (troops), <b>walls 🏰</b> (defence).</li>
+    <li><b>Supply routes 🚚</b>: tap one of your countries and choose where its new troops should go. Every 5 seconds it sends them (keeping 2 at home) through your own land.</li>
     <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (much slower). Storms can close them.</li>
     <li>The game starts with a <b>truce 🕊</b>: for a while nobody can attack another player, only free land.</li>
     <li>Lose your capital and your gold income is cut in half until you take it back.</li>
@@ -664,6 +715,7 @@ function renderHow(){
     <li>O combate é simples: o exército maior ganha e fica com a diferença. 15 contra 10 ganha e sobram 5.</li>
     <li>Mas as <b>muralhas 🏰</b> fazem os defensores valer mais: cada nível dá +25%. Uma capital vale +50%.</li>
     <li>Toca num país para construir: <b>mercado 💰</b> (ouro), <b>quartel ⛺</b> (tropas), <b>muralhas 🏰</b> (defesa).</li>
+    <li><b>Rotas de abastecimento 🚚</b>: toca num país teu e escolhe para onde vão as tropas novas. A cada 5 segundos ele envia-as (ficam 2 em casa) pelas tuas terras.</li>
     <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (muito mais lentas). As tempestades podem fechá-las.</li>
     <li>O jogo começa com <b>tréguas 🕊</b>: durante algum tempo ninguém pode atacar outro jogador, só terras livres.</li>
     <li>Se perderes a capital, o teu ouro cai para metade até a reconquistares.</li>
@@ -738,15 +790,30 @@ function updateHud(){
 }
 // ---------- country panel ----------
 UI.select=id=>{
+  if(UI.pick){pickRoute(id);return}
   if(!id||!G){closePanel();return}
   UI.sel=id;SFX.hold&&0;show('#panel');updatePanel(true);
 };
-function closePanel(){UI.sel=null;show('#panel',false)}
+function closePanel(){UI.sel=null;show('#panel',false);endPick()}
+// choosing where a supply route goes
+function startPick(pid,from){
+  UI.pick={pid,from};
+  for(const id of IDS)if(id!==from&&G.terr[id].owner===pid&&ownPath(pid,from,id))TV[id].path.classList.add('pick');
+  banner(tr(`Tap the country that should receive the troops from ${tn(TNAMES[from])}`,`Toca no país que vai receber as tropas de ${tn(TNAMES[from])}`),'#b8ffcf',6000);
+}
+function endPick(){if(!UI.pick)return;UI.pick=null;for(const id of IDS)TV[id].path.classList.remove('pick')}
+function pickRoute(id){
+  const {pid,from}=UI.pick;endPick();
+  if(!id||id===from){updatePanel(true);return}
+  if(setRoute(pid,from,id)){SFX.coin();banner(tr(`Supply route: ${tn(TNAMES[from])} → ${tn(TNAMES[id])}`,`Rota de abastecimento: ${tn(TNAMES[from])} → ${tn(TNAMES[id])}`),'#b8ffcf',2500);G.routeT=0.3}
+  else{SFX.no();UI.toast(tr('Pick one of your countries that is connected through your land.','Escolhe um país teu ligado pelas tuas terras.'))}
+  UI.sel=from;updatePanel(true);
+}
 function updatePanel(full){
   const id=UI.sel,t=G.terr[id],vis=visible(id),pan=$('#panel');
   const o=t.owner>=0?G.players[t.owner]:null;
   const mine=o&&o.human&&o.alive;
-  const key=[id,t.owner,vis,t.lv.income,t.lv.recruit,t.lv.defense,mine?Math.floor(o.gold/5):0,isCapital(id)].join('|');
+  const key=[id,t.owner,vis,t.lv.income,t.lv.recruit,t.lv.defense,mine?Math.floor(o.gold/5):0,isCapital(id),G.routes&&G.routes[id]].join('|');
   if(!full&&pan.dataset.key===key){const n=pan.querySelector('.tro');if(n)n.textContent=vis?fmt(t.troops):'?';return}
   pan.dataset.key=key;
   const cap=capitalOf(id);
@@ -761,12 +828,16 @@ function updatePanel(full){
   if(mine){
     h+=`<div class="builds">`+Object.entries(BUILD).map(([b,B])=>{const l=t.lv[b],c=upCost(id,b);const can=o.gold>=c;
       return `<button class="bd${can?'':' off'}" data-b="${b}" ${l>=B.max?'disabled':''}><span class="ic">${B.icon}</span><span class="tx"><b>${tn(B.n)} ${'★'.repeat(l)}${'☆'.repeat(B.max-l)}</b><small>${tn(B.d)}</small></span><span class="cost">${l>=B.max?'MAX':'💰'+c}</span></button>`}).join('')+`</div>`;
+    const rt=G.routes&&G.routes[id];
+    h+=rt?`<div class="rt">🚚 <span>${tr('New troops go to','Tropas novas vão para')} <b>${tn(TNAMES[rt])}</b></span><button class="stop" id="pRoute">${tr('Stop','Parar')}</button></div>`
+         :`<div class="rt">🚚 <span>${tr('Supply route','Rota de abastecimento')}</span><button id="pRoute">${tr('Send troops to…','Enviar tropas para…')}</button></div>`;
     h+=`<div class="hint">${tr('Drag from here to a neighbour to send troops.','Arrasta daqui para um vizinho para enviar tropas.')}</div>`;
   }else if(vis){
     h+=`<div class="lvls">${Object.entries(BUILD).map(([b,B])=>`<span>${B.icon} ${tn(B.n)} ${t.lv[b]}</span>`).join('')}</div>`;
   }else h+=`<div class="hint">${tr('Hidden by the fog of war. Get closer to see it.','Escondido pelo nevoeiro de guerra. Aproxima-te para ver.')}</div>`;
   pan.innerHTML=h;
   $('#pClose').onclick=closePanel;
+  const rb=$('#pRoute');if(rb)rb.onclick=()=>{if(G.routes&&G.routes[id]){setRoute(o.id,id,null);updatePanel(true)}else startPick(o.id,id)};
   pan.querySelectorAll('.bd').forEach(b=>b.onclick=()=>{if(upgrade(o.id,id,b.dataset.b)){SFX.coin();updatePanel(true)}else{SFX.no();UI.toast(tr('Not enough gold','Não tens ouro suficiente'))}});
 }
 // ---------- messages ----------
@@ -796,6 +867,7 @@ const FX={
     if(kind==='storm')banner(tr(`⛈ A storm closes the sea route ${tn(TNAMES[a])} – ${tn(TNAMES[b])} for 40 s!`,`⛈ Uma tempestade fecha a rota ${tn(TNAMES[a])} – ${tn(TNAMES[b])} durante 40 s!`),'#9fd3ff',4500);
   },
   truceOver(){SFX.event();banner(tr('The truce is over! Now anyone can attack anyone.','Acabaram as tréguas! Agora todos podem atacar todos.'),'#ffd56a',4000)},
+  routeEnd(from){floatText(from,tr('Route ended','Rota terminada'),'#ffb0b0')},
   gameOver(){setTimeout(showOver,1200)},
 };
 function showOver(){
