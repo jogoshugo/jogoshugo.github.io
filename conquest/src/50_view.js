@@ -98,6 +98,7 @@ function render(){
     const dl=vis?t.lv.defense:0;
     if(last.dl!==dl){v.wall.style.display=dl?'':'none';v.wall.setAttribute('r',13.5+dl*1.1);v.wall.style.strokeWidth=1.6+dl*1.1;v.def.textContent=dl?'🏰'+dl:'';v.def.setAttribute('x',-(16+dl*1.2));v.name.setAttribute('y',22+dl*1.6);v.lv.setAttribute('y',31+dl*1.6);last.dl=dl}
     const r=t.rush>0;if(last.rush!==r){v.rush.style.display=r?'':'none';last.rush=r}
+    const nbr=!!(UI.sel&&UI.sel!==id&&linkOf(UI.sel,id));if(last.nbr!==nbr){v.path.classList.toggle('nbr',nbr);last.nbr=nbr}
     const sel=UI.sel===id;if(last.sel!==sel){v.path.classList.toggle('sel',sel);v.g.classList.toggle('sel',sel);last.sel=sel}
   }
   for(const l of LINKS){if(!l.sea)continue;const s=stormed(l.a,l.b);if(l.storm!==s){l.storm=s;for(const p of l.els)p.classList.toggle('storm',s)}}
@@ -142,10 +143,13 @@ const humanOwner=id=>{const o=G&&G.terr[id].owner;return o>=0&&G.players[o].huma
 const idAt=(sx,sy)=>{const e=document.elementFromPoint(sx,sy);const h=e&&e.closest&&e.closest('[data-id]');return h?h.dataset.id:null};
 function dropTarget(from,sx,sy){
   const m=toMap(sx,sy);
-  let id=idAt(sx,sy);if(id&&linkOf(from,id))return id;
-  // otherwise the neighbour whose badge is closest to the finger
+  const pid=G.terr[from].owner;
+  // neighbours can be attacked; any of your countries reachable through your land can get a supply route
+  const ok=id=>id&&id!==from&&(linkOf(from,id)||(G.terr[id].owner===pid&&ownPath(pid,from,id)));
+  const id=idAt(sx,sy);if(ok(id))return id;
+  // otherwise the country whose badge is closest to the finger
   let best=null,bd=Math.max(28,cam.w/30);
-  for(const l of NB[from]){const p=POS[l.to];const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;best=l.to}}
+  for(const c of IDS){const p=POS[c];const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd&&ok(c)){bd=d;best=c}}
   return best;
 }
 svg.addEventListener('pointerdown',e=>{
@@ -176,7 +180,7 @@ svg.addEventListener('pointermove',e=>{
   const tip=p.arrow.querySelector('.tip');tip.setAttribute('cx',end.x);tip.setAttribute('cy',end.y);tip.style.display=to?'':'none';
   const n=sendCount(p.pid,p.id);
   p.lbl.setAttribute('x',(from.x+end.x)/2);p.lbl.setAttribute('y',(from.y+end.y)/2-8);
-  p.lbl.textContent=to&&stormed(p.id,to)?'⛈':to&&truceBlocks(p.pid,to)?'🕊':n>0?String(n):'';
+  p.lbl.textContent=to&&G.terr[to].owner===p.pid?(G.routes&&G.routes[p.id]===to?'✖🚚':'🚚'):to&&stormed(p.id,to)?'⛈':to&&truceBlocks(p.pid,to)?'🕊':n>0?String(n):'';
   p.to=to;
 });
 function endPtr(e){
@@ -187,7 +191,13 @@ function endPtr(e){
     if(!p.moved){UI.select(p.id);return}
     if(e.type==='pointerup'&&p.to&&G&&!G.over){
       const n=sendCount(p.pid,p.id);
-      if(stormed(p.id,p.to)){UI.toast(tr('A storm blocks that sea route!','Uma tempestade bloqueia essa rota marítima!'));SFX.no()}
+      if(G.terr[p.to].owner===p.pid){ // your own country: start (or stop) a supply route
+        if(G.routes&&G.routes[p.id]===p.to){setRoute(p.pid,p.id,null);banner(tr('Supply route stopped','Rota de abastecimento parada'),'#ffb0b0',2000)}
+        else if(setRoute(p.pid,p.id,p.to)){SFX.coin();G.routeT=0.3;banner(tr(`Supply route: ${tn(TNAMES[p.id])} → ${tn(TNAMES[p.to])}`,`Rota de abastecimento: ${tn(TNAMES[p.id])} → ${tn(TNAMES[p.to])}`),'#b8ffcf',2500)}
+        else{SFX.no();UI.toast(tr('No way through your land','Não há caminho pelas tuas terras'))}
+        if(UI.sel===p.id)updatePanel(true);
+      }
+      else if(stormed(p.id,p.to)){UI.toast(tr('A storm blocks that sea route!','Uma tempestade bloqueia essa rota marítima!'));SFX.no()}
       else if(truceBlocks(p.pid,p.to)){UI.toast(tr('Truce! You can only take free land for now.','Tréguas! Por agora só podes conquistar terras livres.'));SFX.no()}
       else if(n<1){UI.toast(tr('Not enough troops to send','Não tens tropas para enviar'));SFX.no()}
       else sendArmy(p.pid,p.id,p.to,n);
@@ -199,4 +209,7 @@ function endPtr(e){
 svg.addEventListener('pointerup',endPtr);svg.addEventListener('pointercancel',endPtr);
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
 function sendCount(pid,id){const t=G.terr[id];const can=Math.floor(t.troops)-1;if(can<1)return 0;return Math.max(1,Math.floor(can*G.players[pid].sendPct))}
-function hiliteNeighbours(id,on){for(const l of NB[id]){TV[l.to].path.classList.toggle('target',on);TV[l.to].g.classList.toggle('target',on)}}
+function hiliteNeighbours(id,on){
+  for(const l of NB[id])if(G.terr[l.to].owner!==G.terr[id].owner){TV[l.to].path.classList.toggle('target',on);TV[l.to].g.classList.toggle('target',on)}
+  const pid=G.terr[id].owner;for(const c of IDS)if(c!==id&&(on?G.terr[c].owner===pid&&ownPath(pid,id,c):true))TV[c].path.classList.toggle('pick',on);
+}
