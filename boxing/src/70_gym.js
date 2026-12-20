@@ -240,7 +240,7 @@ const LESSON_SCENE={hud:false,
 let LS=null;
 // short names that fit on the round buttons and in the combo strip
 function moveLabel(m){return{jab:'JAB',cross:tl('CROSS','DIRETO'),hook:tl('HOOK','GANCHO'),upper:'UPPER',body:tl('BODY','CORPO'),special:tl('COMET','COMETA')}[m]||m.toUpperCase()}
-function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
+function lessonKeys(){const L=LESSONS.find(x=>x.id===LS.id);const set=new Set(['jab','cross',...S.moves.filter(m=>m!=='counter'),...L.combo,L.id]);if(L.id==='counter'||L.id==='dodge')set.add('dodge');return[...set].filter(m=>m==='dodge'||MOVES[m])}
 function startLesson(id){closePanel();const L=LESSONS.find(x=>x.id===id);useEnergy(LESSON_COST);GYM.sessions++;LS={id,ok:0,fails:0,t:0,done:false,pt:0,pose:'jab',msg:''};
   say([{who:'sal',text:L.teach},{who:'sal',text:"Watch my pads, then copy the combo. Three clean combos and it's yours. Two mistakes and we try another day."}],()=>{setScene(LESSON_SCENE);lessonNext(true)})}
 function lessonNext(first){const L=LS,les=LESSONS.find(x=>x.id===L.id);L.msg='';if(!first&&L.ok>=3){lessonPass();return}
