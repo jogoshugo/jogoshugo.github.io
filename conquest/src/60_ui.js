@@ -25,7 +25,8 @@ function renderHow(){
     <li>Combat is simple: the bigger army wins and keeps the difference. 15 against 10 wins with 5 left.</li>
     <li>But <b>walls 🏰</b> make defenders count more: each level adds 25%. A capital counts 50% more.</li>
     <li>Tap a country to build: <b>market 💰</b> (gold), <b>barracks ⛺</b> (troops), <b>walls 🏰</b> (defence).</li>
-    <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (slower). Storms can close them.</li>
+    <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (much slower). Storms can close them.</li>
+    <li>The game starts with a <b>truce 🕊</b>: for a while nobody can attack another player, only free land.</li>
     <li>Lose your capital and your gold income is cut in half until you take it back.</li>
     <li>With the fog of war on, you only see troop numbers next to your borders.</li>
     <li>Pinch or use the mouse wheel to zoom, drag the sea to move the map.</li>`,
@@ -34,7 +35,8 @@ function renderHow(){
     <li>O combate é simples: o exército maior ganha e fica com a diferença. 15 contra 10 ganha e sobram 5.</li>
     <li>Mas as <b>muralhas 🏰</b> fazem os defensores valer mais: cada nível dá +25%. Uma capital vale +50%.</li>
     <li>Toca num país para construir: <b>mercado 💰</b> (ouro), <b>quartel ⛺</b> (tropas), <b>muralhas 🏰</b> (defesa).</li>
-    <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (mais lentas). As tempestades podem fechá-las.</li>
+    <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (muito mais lentas). As tempestades podem fechá-las.</li>
+    <li>O jogo começa com <b>tréguas 🕊</b>: durante algum tempo ninguém pode atacar outro jogador, só terras livres.</li>
     <li>Se perderes a capital, o teu ouro cai para metade até a reconquistares.</li>
     <li>Com o nevoeiro de guerra ligado, só vês os números de tropas junto às tuas fronteiras.</li>
     <li>Usa dois dedos ou a roda do rato para fazer zoom, e arrasta o mar para mover o mapa.</li>`)}</ul>
@@ -74,7 +76,7 @@ function startPlay(fresh){
   buildHud();closePanel();
   const humans=G.players.filter(p=>p.human);
   requestAnimationFrame(()=>{if(humans.length===1&&fresh)focusOn(humans[0].capital,760);else fitCam()});
-  if(fresh)banner(humans.length>1?tr('Go! Drag from your country to attack.','Já! Arrasta do teu país para atacar.'):tr(`Your capital is ${tn(TNAMES[humans[0].capital])}. Drag to attack!`,`A tua capital é ${tn(TNAMES[humans[0].capital])}. Arrasta para atacar!`),'#ffd56a',4000);
+  if(fresh)banner(humans.length>1?tr('Go! Drag from your country to attack.','Já! Arrasta do teu país para atacar.'):tr(`Your capital is ${tn(TNAMES[humans[0].capital])}. Grab free land during the truce!`,`A tua capital é ${tn(TNAMES[humans[0].capital])}. Conquista terras livres durante as tréguas!`),'#ffd56a',4000);
 }
 function buildHud(){
   const humans=G.players.filter(p=>p.human);
@@ -101,6 +103,7 @@ function updateHud(){
     card.querySelector('.cap').textContent=p.alive&&!hasCapital(p)?tr('👑 lost! ½ gold','👑 perdida! ½ ouro'):'';
     card.classList.toggle('dead',!p.alive);
   }
+  const tl=G.truce-G.t;$('#truce').hidden=!(tl>0)||G.over;if(tl>0)$('#truce').textContent=`🕊 ${tr('Truce','Tréguas')} ${Math.floor(tl/60)}:${String(Math.floor(tl%60)).padStart(2,'0')}`;
   for(const r of document.querySelectorAll('.rv')){const p=G.players[+r.dataset.p];const n=owned(p.id).length;r.querySelector('b').textContent=p.alive?n:'✖';r.classList.toggle('dead',!p.alive)}
   if(UI.sel)updatePanel();
 }
@@ -163,6 +166,7 @@ const FX={
     if(kind==='volunteers'){ping(a,'#b0ffb8');floatText(a,'+8','#b0ffb8');banner(tr(`Volunteers join ${tn(TNAMES[a])}: +8 troops!`,`Voluntários juntam-se em ${tn(TNAMES[a])}: +8 tropas!`),'#b0ffb8',4000)}
     if(kind==='storm')banner(tr(`⛈ A storm closes the sea route ${tn(TNAMES[a])} – ${tn(TNAMES[b])} for 40 s!`,`⛈ Uma tempestade fecha a rota ${tn(TNAMES[a])} – ${tn(TNAMES[b])} durante 40 s!`),'#9fd3ff',4500);
   },
+  truceOver(){SFX.event();banner(tr('The truce is over! Now anyone can attack anyone.','Acabaram as tréguas! Agora todos podem atacar todos.'),'#ffd56a',4000)},
   gameOver(){setTimeout(showOver,1200)},
 };
 function showOver(){

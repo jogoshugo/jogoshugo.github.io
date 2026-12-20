@@ -31,12 +31,14 @@ function buildMap(){
     const g=el('g',{class:'badge','data-id':id,transform:`translate(${x},${y})`},L.badges);
     const name=el('text',{class:'tname',y:22},g);name.textContent=tn(TNAMES[id]);
     const lv=el('text',{class:'tlv',y:31},g);
+    const wall=el('circle',{r:15,class:'wall'},g);wall.style.display='none';
     const ring=el('circle',{r:12.5,class:'ring'},g);
     el('circle',{r:10,class:'disc'},g);
     const num=el('text',{class:'num',y:4},g);
     const crown=el('text',{class:'crown',y:-13},g);crown.textContent='👑';
+    const def=el('text',{class:'def',x:-17,y:3},g);
     const rush=el('text',{class:'rush',x:13,y:-8},g);rush.textContent='💰';crown.style.display=rush.style.display='none';
-    Object.assign(TV[id],{g,ring,num,crown,name,lv,rush,last:{}});
+    Object.assign(TV[id],{g,wall,def,ring,num,crown,name,lv,rush,last:{}});
   }
   L.fx=el('g',{},L.world);
   L.drag=el('g',{class:'dragarrow'},L.world);
@@ -91,6 +93,9 @@ function render(){
     if(last.cap!==capS){v.crown.style.display=cap?'':'none';v.crown.classList.toggle('lost',capS==='lost');last.cap=capS}
     const lv=vis?['income','recruit','defense'].map(b=>t.lv[b]?BUILD[b].icon+t.lv[b]:'').filter(Boolean).join(' '):'';
     if(last.lv!==lv){v.lv.textContent=lv;last.lv=lv}
+    // walls: a stone ring around the badge that gets thicker with each level, plus the level number
+    const dl=vis?t.lv.defense:0;
+    if(last.dl!==dl){v.wall.style.display=dl?'':'none';v.wall.setAttribute('r',13.5+dl*1.1);v.wall.style.strokeWidth=1.6+dl*1.1;v.def.textContent=dl?'🏰'+dl:'';v.def.setAttribute('x',-(16+dl*1.2));v.name.setAttribute('y',22+dl*1.6);v.lv.setAttribute('y',31+dl*1.6);last.dl=dl}
     const r=t.rush>0;if(last.rush!==r){v.rush.style.display=r?'':'none';last.rush=r}
     const sel=UI.sel===id;if(last.sel!==sel){v.path.classList.toggle('sel',sel);v.g.classList.toggle('sel',sel);last.sel=sel}
   }
@@ -163,7 +168,7 @@ svg.addEventListener('pointermove',e=>{
   const tip=p.arrow.querySelector('.tip');tip.setAttribute('cx',end.x);tip.setAttribute('cy',end.y);tip.style.display=to?'':'none';
   const n=sendCount(p.pid,p.id);
   p.lbl.setAttribute('x',(from.x+end.x)/2);p.lbl.setAttribute('y',(from.y+end.y)/2-8);
-  p.lbl.textContent=to&&stormed(p.id,to)?'⛈':n>0?String(n):'';
+  p.lbl.textContent=to&&stormed(p.id,to)?'⛈':to&&truceBlocks(p.pid,to)?'🕊':n>0?String(n):'';
   p.to=to;
 });
 function endPtr(e){
@@ -175,6 +180,7 @@ function endPtr(e){
     if(e.type==='pointerup'&&p.to&&G&&!G.over){
       const n=sendCount(p.pid,p.id);
       if(stormed(p.id,p.to)){UI.toast(tr('A storm blocks that sea route!','Uma tempestade bloqueia essa rota marítima!'));SFX.no()}
+      else if(truceBlocks(p.pid,p.to)){UI.toast(tr('Truce! You can only take free land for now.','Tréguas! Por agora só podes conquistar terras livres.'));SFX.no()}
       else if(n<1){UI.toast(tr('Not enough troops to send','Não tens tropas para enviar'));SFX.no()}
       else sendArmy(p.pid,p.id,p.to,n);
     }

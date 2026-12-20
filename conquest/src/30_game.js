@@ -17,13 +17,14 @@ function newGame(opt){
   const taken=new Set();
   players.forEach((p,i)=>{
     const c=conts[i%conts.length];
-    let opts=CONT_IDS[c].filter(id=>!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&MAPDATA.t[id].a>1200);
-    if(!opts.length)opts=IDS.filter(id=>!taken.has(id)&&!NB[id].some(l=>taken.has(l.to)));
-    if(!opts.length)opts=IDS.filter(id=>!taken.has(id));
+    const land=id=>NB[id].some(l=>!l.sea);
+    let opts=CONT_IDS[c].filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&MAPDATA.t[id].a>1200);
+    if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to)));
+    if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id));
     const id=pick(opts);taken.add(id);
     p.capital=id;Object.assign(terr[id],{owner:p.id,troops:ECON.startTroops});
   });
-  G={v:1,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:rnd(45,70),over:false,winner:-1,aid:1,stats:{}};
+  G={v:1,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:DIFFS[opt.diff].truce+rnd(20,40),truce:DIFFS[opt.diff].truce,over:false,winner:-1,aid:1,stats:{}};
   for(const p of players)G.stats[p.id]={captured:0,lost:0,sent:0,peak:1};
   return G;
 }
@@ -54,10 +55,13 @@ function upgrade(pid,id,b){
   p.gold-=c;t.lv[b]++;FX.upgrade(id,b,pid);return true;
 }
 const stormed=(a,b)=>G.storms[linkKey(a,b)]>0;
+// at the start nobody may attack another player, only free land
+const inTruce=()=>(G.truce||0)>G.t;
+const truceBlocks=(pid,to)=>inTruce()&&G.terr[to].owner>=0&&G.terr[to].owner!==pid;
 // send troops along a link. n = how many (one always stays home)
 function sendArmy(pid,from,to,n){
   const t=G.terr[from];const l=linkOf(from,to);
-  if(!l||t.owner!==pid||stormed(from,to))return false;
+  if(!l||t.owner!==pid||stormed(from,to)||truceBlocks(pid,to))return false;
   n=Math.min(Math.floor(n),Math.floor(t.troops)-1);if(n<1)return false;
   t.troops-=n;
   const segs=linkPath(from,to);
@@ -69,6 +73,7 @@ function sendArmy(pid,from,to,n){
 function resolveBattle(a){
   const t=G.terr[a.to];
   if(t.owner===a.owner){t.troops+=a.n;return}
+  if(truceBlocks(a.owner,a.to)&&G.terr[a.from].owner===a.owner){G.terr[a.from].troops+=a.n;return}
   const mult=defenceMult(a.to),def=t.troops*mult;
   const old=t.owner;
   if(a.n>def){
@@ -83,7 +88,7 @@ function resolveBattle(a){
 }
 function step(dt){
   if(!G||G.over)return;
-  G.t+=dt;
+  const wasTruce=inTruce();G.t+=dt;if(wasTruce&&!inTruce())FX.truceOver();
   for(const p of G.players)if(p.alive){p.rate=goldRate(p);p.gold+=p.rate*dt}
   for(const id of IDS){const t=G.terr[id];if(t.owner>=0)t.troops+=troopRate(id)*dt;if(t.rush>0)t.rush-=dt}
   for(const k in G.storms){G.storms[k]-=dt;if(G.storms[k]<=0)delete G.storms[k]}

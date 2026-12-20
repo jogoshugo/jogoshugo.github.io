@@ -29,6 +29,9 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
 .badge.fog .disc{fill:#c8ccd4}
 .badge.sel .ring{stroke:#fff;stroke-width:2.5}
 .badge.target .ring{stroke:#ffe27a;stroke-width:2.5}
+.badge .wall{fill:none;stroke:#d9cfb4;stroke-dasharray:3.2 1.8;filter:url(#shadow)}
+.badge .def{font:800 9px "Trebuchet MS",sans-serif;text-anchor:end;fill:#fff;paint-order:stroke;stroke:#0b1522;stroke-width:2.4px;pointer-events:none}
+#truce{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#f4f0d8;color:#24301c;border-radius:20px;padding:5px 12px;font:800 14px "Trebuchet MS",sans-serif;box-shadow:0 3px 10px #0007;pointer-events:none}
 .badge .crown{font-size:10px;text-anchor:middle;pointer-events:none}
 .badge .crown.lost{opacity:.45;filter:grayscale(1)}
 .badge .rush{font-size:9px;pointer-events:none}
@@ -97,7 +100,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
 #zoom{position:absolute;right:8px;bottom:12px;display:flex;flex-direction:column;gap:6px}
 #rivals{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;gap:3px;font-size:12px}
 .rv{display:flex;align-items:center;gap:6px;background:#0c1b2ecc;border-radius:8px;padding:3px 8px}.rv i{width:10px;height:10px;border-radius:50%}.rv b{margin-left:auto;padding-left:8px}.rv.dead{opacity:.4;text-decoration:line-through}
-#banner{position:absolute;top:62px;left:50%;transform:translateX(-50%);background:#0c1b2ef0;border:2px solid #2d4f78;border-radius:12px;padding:9px 16px;font:800 16px "Trebuchet MS",sans-serif;text-align:center;max-width:80vw;pointer-events:none;z-index:6}
+#banner{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:#0c1b2ef0;border:2px solid #2d4f78;border-radius:12px;padding:9px 16px;font:800 16px "Trebuchet MS",sans-serif;text-align:center;max-width:80vw;pointer-events:none;z-index:6}
 #banner.pop{animation:pop .3s ease-out}
 @keyframes pop{from{transform:translateX(-50%) scale(.7);opacity:0}}
 #panel{position:absolute;right:62px;bottom:12px;width:300px;max-width:calc(100vw - 80px);background:#0c1b2ef2;border:2px solid #2d4f78;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #000a}
@@ -119,6 +122,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
   #panel{width:260px;right:58px;bottom:6px;max-height:calc(100vh - 20px);overflow:auto;padding:8px 10px}
   .bd .tx small{display:none}
   #banner{top:8px;font-size:14px}
+  #truce{top:auto;bottom:8px}
   .card{padding:12px 16px}.logo{font-size:40px}.logo span{font-size:28px}
 }
 </style>
@@ -131,6 +135,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
   <div id="ctrl"><button class="ib" id="bMenu" aria-label="menu"><b class="pz">II</b></button><button class="ib" id="bSpeed">▶ 1x</button></div>
   <div id="zoom"><button class="ib" id="bZin" aria-label="zoom in">＋</button><button class="ib" id="bZout" aria-label="zoom out">－</button><button class="ib" id="bFit" aria-label="whole map">🌍</button></div>
   <div id="rivals"></div>
+  <div id="truce" hidden></div>
   <div id="banner" hidden></div>
   <div id="panel" hidden></div>
 </div>
@@ -171,14 +176,14 @@ const CONTS={
 // (a shipyard, a tank factory, an airfield...) means adding an entry here and using it in the rules.
 const BUILD={
   income: {icon:'💰',n:['Market','Mercado'],   d:['+0.6 gold/s per level','+0,6 ouro/s por nível'],   cost:[40,70,110,160,230],max:5},
-  recruit:{icon:'⛺',n:['Barracks','Quartel'],  d:['+0.15 troops/s per level','+0,15 tropas/s por nível'],cost:[40,70,110,160,230],max:5},
+  recruit:{icon:'⛺',n:['Barracks','Quartel'],  d:['+0.12 troops/s per level','+0,12 tropas/s por nível'],cost:[40,70,110,160,230],max:5},
   defense:{icon:'🏰',n:['Walls','Muralhas'],    d:['+25% defence per level','+25% defesa por nível'],      cost:[30,55,90,140,200],max:5},
 };
 // Troop types. Only infantry for now; tanks, planes and ships can join later.
 const UNITS={inf:{n:['Soldiers','Soldados'],power:1}};
 // Economy (per game second)
-const ECON={goldBase:1,goldPerLvl:0.6,capitalGold:2,troopBase:0.25,troopPerLvl:0.15,capitalTroops:0.25,
-  defPerLvl:0.25,capitalDef:0.5,lostCapitalFactor:0.5,startTroops:10,startGold:20,armySpeed:110,seaSlow:0.6};
+const ECON={goldBase:1,goldPerLvl:0.6,capitalGold:2,troopBase:0.18,troopPerLvl:0.12,capitalTroops:0.2,
+  defPerLvl:0.25,capitalDef:0.5,lostCapitalFactor:0.5,startTroops:10,startGold:20,armySpeed:70,seaSlow:0.35};
 // player colours (first one is player 1)
 const COLORS=[
   {c:'#3d8bff',l:'#9fc6ff',n:['Blue','Azul']},{c:'#ff4d5e',l:'#ffa7b0',n:['Red','Vermelho']},{c:'#2fc46a',l:'#9be8b8',n:['Green','Verde']},
@@ -187,14 +192,14 @@ const COLORS=[
 // AI personalities, given at random
 const PERSON={
   aggro: {icon:'⚔️',n:['Aggressive','Agressivo'],d:['Attacks a lot, even when it is risky.','Ataca muito, mesmo quando é arriscado.'],
-          attackRatio:1.05,sendPct:0.85,preferPlayers:1.6,spend:{recruit:3,defense:0.5,income:1}},
+          attackRatio:1.25,sendPct:0.8,preferPlayers:1.6,spend:{recruit:3,defense:0.5,income:1}},
   turtle:{icon:'🐢',n:['Turtle','Tartaruga'],d:['Builds walls and only attacks when sure.','Constrói muralhas e só ataca quando tem a certeza.'],
-          attackRatio:1.7,sendPct:0.7,preferPlayers:0.7,spend:{recruit:1,defense:3,income:1}},
+          attackRatio:1.8,sendPct:0.7,preferPlayers:0.7,spend:{recruit:1,defense:3,income:1}},
   greedy:{icon:'🪙',n:['Greedy','Ganancioso'],d:['Grabs empty land and builds markets.','Agarra terras livres e constrói mercados.'],
-          attackRatio:1.3,sendPct:0.75,preferPlayers:0.5,spend:{recruit:1,defense:0.7,income:3}},
+          attackRatio:1.45,sendPct:0.75,preferPlayers:0.5,spend:{recruit:1,defense:0.7,income:3}},
 };
 const AI_NAMES=['General Rex','Admiral Oda','Baroness Vex','Marshal Kato','Captain Ivo','Duchess Mira','Lord Brann','Commander Zia','Tsar Bolo','Queen Nala'];
-const DIFFS={easy:{n:['Easy','Fácil'],think:3.2,gold:0.8,troops:0.85},normal:{n:['Normal','Normal'],think:2,gold:1,troops:1},hard:{n:['Hard','Difícil'],think:1.1,gold:1.25,troops:1.15}};
+const DIFFS={easy:{n:['Easy','Fácil'],think:6,gold:0.75,troops:0.8,truce:150},normal:{n:['Normal','Normal'],think:4,gold:0.9,troops:0.9,truce:100},hard:{n:['Hard','Difícil'],think:2.4,gold:1.1,troops:1.05,truce:60}};
 
 // ---------- helpers, language, links between countries ----------
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -254,13 +259,14 @@ function newGame(opt){
   const taken=new Set();
   players.forEach((p,i)=>{
     const c=conts[i%conts.length];
-    let opts=CONT_IDS[c].filter(id=>!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&MAPDATA.t[id].a>1200);
-    if(!opts.length)opts=IDS.filter(id=>!taken.has(id)&&!NB[id].some(l=>taken.has(l.to)));
-    if(!opts.length)opts=IDS.filter(id=>!taken.has(id));
+    const land=id=>NB[id].some(l=>!l.sea);
+    let opts=CONT_IDS[c].filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&MAPDATA.t[id].a>1200);
+    if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to)));
+    if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id));
     const id=pick(opts);taken.add(id);
     p.capital=id;Object.assign(terr[id],{owner:p.id,troops:ECON.startTroops});
   });
-  G={v:1,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:rnd(45,70),over:false,winner:-1,aid:1,stats:{}};
+  G={v:1,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:DIFFS[opt.diff].truce+rnd(20,40),truce:DIFFS[opt.diff].truce,over:false,winner:-1,aid:1,stats:{}};
   for(const p of players)G.stats[p.id]={captured:0,lost:0,sent:0,peak:1};
   return G;
 }
@@ -291,10 +297,13 @@ function upgrade(pid,id,b){
   p.gold-=c;t.lv[b]++;FX.upgrade(id,b,pid);return true;
 }
 const stormed=(a,b)=>G.storms[linkKey(a,b)]>0;
+// at the start nobody may attack another player, only free land
+const inTruce=()=>(G.truce||0)>G.t;
+const truceBlocks=(pid,to)=>inTruce()&&G.terr[to].owner>=0&&G.terr[to].owner!==pid;
 // send troops along a link. n = how many (one always stays home)
 function sendArmy(pid,from,to,n){
   const t=G.terr[from];const l=linkOf(from,to);
-  if(!l||t.owner!==pid||stormed(from,to))return false;
+  if(!l||t.owner!==pid||stormed(from,to)||truceBlocks(pid,to))return false;
   n=Math.min(Math.floor(n),Math.floor(t.troops)-1);if(n<1)return false;
   t.troops-=n;
   const segs=linkPath(from,to);
@@ -306,6 +315,7 @@ function sendArmy(pid,from,to,n){
 function resolveBattle(a){
   const t=G.terr[a.to];
   if(t.owner===a.owner){t.troops+=a.n;return}
+  if(truceBlocks(a.owner,a.to)&&G.terr[a.from].owner===a.owner){G.terr[a.from].troops+=a.n;return}
   const mult=defenceMult(a.to),def=t.troops*mult;
   const old=t.owner;
   if(a.n>def){
@@ -320,7 +330,7 @@ function resolveBattle(a){
 }
 function step(dt){
   if(!G||G.over)return;
-  G.t+=dt;
+  const wasTruce=inTruce();G.t+=dt;if(wasTruce&&!inTruce())FX.truceOver();
   for(const p of G.players)if(p.alive){p.rate=goldRate(p);p.gold+=p.rate*dt}
   for(const id of IDS){const t=G.terr[id];if(t.owner>=0)t.troops+=troopRate(id)*dt;if(t.rush>0)t.rush-=dt}
   for(const k in G.storms){G.storms[k]-=dt;if(G.storms[k]<=0)delete G.storms[k]}
@@ -402,7 +412,7 @@ function aiAttack(p,P,mine){
   for(const from of mine){
     const t=G.terr[from];const avail=Math.floor(t.troops)-1-(from===p.capital?Math.ceil(threat(p.id,from)*0.5):0);if(avail<2)continue;
     for(const l of NB[from]){
-      const dt=G.terr[l.to];if(dt.owner===p.id||stormed(from,l.to))continue;
+      const dt=G.terr[l.to];if(dt.owner===p.id||stormed(from,l.to)||truceBlocks(p.id,l.to))continue;
       const need=defencePower(l.to)*P.attackRatio+1.5+(dt.owner>=0?troopRate(l.to)*3:0)-(incoming[l.to]||0);
       if(need>avail)continue;
       const c=CONT_OF[l.to];const contLeft=CONT_IDS[c].filter(x=>G.terr[x].owner!==p.id).length;
@@ -455,12 +465,14 @@ function buildMap(){
     const g=el('g',{class:'badge','data-id':id,transform:`translate(${x},${y})`},L.badges);
     const name=el('text',{class:'tname',y:22},g);name.textContent=tn(TNAMES[id]);
     const lv=el('text',{class:'tlv',y:31},g);
+    const wall=el('circle',{r:15,class:'wall'},g);wall.style.display='none';
     const ring=el('circle',{r:12.5,class:'ring'},g);
     el('circle',{r:10,class:'disc'},g);
     const num=el('text',{class:'num',y:4},g);
     const crown=el('text',{class:'crown',y:-13},g);crown.textContent='👑';
+    const def=el('text',{class:'def',x:-17,y:3},g);
     const rush=el('text',{class:'rush',x:13,y:-8},g);rush.textContent='💰';crown.style.display=rush.style.display='none';
-    Object.assign(TV[id],{g,ring,num,crown,name,lv,rush,last:{}});
+    Object.assign(TV[id],{g,wall,def,ring,num,crown,name,lv,rush,last:{}});
   }
   L.fx=el('g',{},L.world);
   L.drag=el('g',{class:'dragarrow'},L.world);
@@ -515,6 +527,9 @@ function render(){
     if(last.cap!==capS){v.crown.style.display=cap?'':'none';v.crown.classList.toggle('lost',capS==='lost');last.cap=capS}
     const lv=vis?['income','recruit','defense'].map(b=>t.lv[b]?BUILD[b].icon+t.lv[b]:'').filter(Boolean).join(' '):'';
     if(last.lv!==lv){v.lv.textContent=lv;last.lv=lv}
+    // walls: a stone ring around the badge that gets thicker with each level, plus the level number
+    const dl=vis?t.lv.defense:0;
+    if(last.dl!==dl){v.wall.style.display=dl?'':'none';v.wall.setAttribute('r',13.5+dl*1.1);v.wall.style.strokeWidth=1.6+dl*1.1;v.def.textContent=dl?'🏰'+dl:'';v.def.setAttribute('x',-(16+dl*1.2));v.name.setAttribute('y',22+dl*1.6);v.lv.setAttribute('y',31+dl*1.6);last.dl=dl}
     const r=t.rush>0;if(last.rush!==r){v.rush.style.display=r?'':'none';last.rush=r}
     const sel=UI.sel===id;if(last.sel!==sel){v.path.classList.toggle('sel',sel);v.g.classList.toggle('sel',sel);last.sel=sel}
   }
@@ -587,7 +602,7 @@ svg.addEventListener('pointermove',e=>{
   const tip=p.arrow.querySelector('.tip');tip.setAttribute('cx',end.x);tip.setAttribute('cy',end.y);tip.style.display=to?'':'none';
   const n=sendCount(p.pid,p.id);
   p.lbl.setAttribute('x',(from.x+end.x)/2);p.lbl.setAttribute('y',(from.y+end.y)/2-8);
-  p.lbl.textContent=to&&stormed(p.id,to)?'⛈':n>0?String(n):'';
+  p.lbl.textContent=to&&stormed(p.id,to)?'⛈':to&&truceBlocks(p.pid,to)?'🕊':n>0?String(n):'';
   p.to=to;
 });
 function endPtr(e){
@@ -599,6 +614,7 @@ function endPtr(e){
     if(e.type==='pointerup'&&p.to&&G&&!G.over){
       const n=sendCount(p.pid,p.id);
       if(stormed(p.id,p.to)){UI.toast(tr('A storm blocks that sea route!','Uma tempestade bloqueia essa rota marítima!'));SFX.no()}
+      else if(truceBlocks(p.pid,p.to)){UI.toast(tr('Truce! You can only take free land for now.','Tréguas! Por agora só podes conquistar terras livres.'));SFX.no()}
       else if(n<1){UI.toast(tr('Not enough troops to send','Não tens tropas para enviar'));SFX.no()}
       else sendArmy(p.pid,p.id,p.to,n);
     }
@@ -638,7 +654,8 @@ function renderHow(){
     <li>Combat is simple: the bigger army wins and keeps the difference. 15 against 10 wins with 5 left.</li>
     <li>But <b>walls 🏰</b> make defenders count more: each level adds 25%. A capital counts 50% more.</li>
     <li>Tap a country to build: <b>market 💰</b> (gold), <b>barracks ⛺</b> (troops), <b>walls 🏰</b> (defence).</li>
-    <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (slower). Storms can close them.</li>
+    <li>Own a whole <b>continent</b> for extra gold. Dotted lines are <b>sea routes</b> (much slower). Storms can close them.</li>
+    <li>The game starts with a <b>truce 🕊</b>: for a while nobody can attack another player, only free land.</li>
     <li>Lose your capital and your gold income is cut in half until you take it back.</li>
     <li>With the fog of war on, you only see troop numbers next to your borders.</li>
     <li>Pinch or use the mouse wheel to zoom, drag the sea to move the map.</li>`,
@@ -647,7 +664,8 @@ function renderHow(){
     <li>O combate é simples: o exército maior ganha e fica com a diferença. 15 contra 10 ganha e sobram 5.</li>
     <li>Mas as <b>muralhas 🏰</b> fazem os defensores valer mais: cada nível dá +25%. Uma capital vale +50%.</li>
     <li>Toca num país para construir: <b>mercado 💰</b> (ouro), <b>quartel ⛺</b> (tropas), <b>muralhas 🏰</b> (defesa).</li>
-    <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (mais lentas). As tempestades podem fechá-las.</li>
+    <li>Conquista um <b>continente</b> inteiro para ganhar ouro extra. As linhas tracejadas são <b>rotas marítimas</b> (muito mais lentas). As tempestades podem fechá-las.</li>
+    <li>O jogo começa com <b>tréguas 🕊</b>: durante algum tempo ninguém pode atacar outro jogador, só terras livres.</li>
     <li>Se perderes a capital, o teu ouro cai para metade até a reconquistares.</li>
     <li>Com o nevoeiro de guerra ligado, só vês os números de tropas junto às tuas fronteiras.</li>
     <li>Usa dois dedos ou a roda do rato para fazer zoom, e arrasta o mar para mover o mapa.</li>`)}</ul>
@@ -687,7 +705,7 @@ function startPlay(fresh){
   buildHud();closePanel();
   const humans=G.players.filter(p=>p.human);
   requestAnimationFrame(()=>{if(humans.length===1&&fresh)focusOn(humans[0].capital,760);else fitCam()});
-  if(fresh)banner(humans.length>1?tr('Go! Drag from your country to attack.','Já! Arrasta do teu país para atacar.'):tr(`Your capital is ${tn(TNAMES[humans[0].capital])}. Drag to attack!`,`A tua capital é ${tn(TNAMES[humans[0].capital])}. Arrasta para atacar!`),'#ffd56a',4000);
+  if(fresh)banner(humans.length>1?tr('Go! Drag from your country to attack.','Já! Arrasta do teu país para atacar.'):tr(`Your capital is ${tn(TNAMES[humans[0].capital])}. Grab free land during the truce!`,`A tua capital é ${tn(TNAMES[humans[0].capital])}. Conquista terras livres durante as tréguas!`),'#ffd56a',4000);
 }
 function buildHud(){
   const humans=G.players.filter(p=>p.human);
@@ -714,6 +732,7 @@ function updateHud(){
     card.querySelector('.cap').textContent=p.alive&&!hasCapital(p)?tr('👑 lost! ½ gold','👑 perdida! ½ ouro'):'';
     card.classList.toggle('dead',!p.alive);
   }
+  const tl=G.truce-G.t;$('#truce').hidden=!(tl>0)||G.over;if(tl>0)$('#truce').textContent=`🕊 ${tr('Truce','Tréguas')} ${Math.floor(tl/60)}:${String(Math.floor(tl%60)).padStart(2,'0')}`;
   for(const r of document.querySelectorAll('.rv')){const p=G.players[+r.dataset.p];const n=owned(p.id).length;r.querySelector('b').textContent=p.alive?n:'✖';r.classList.toggle('dead',!p.alive)}
   if(UI.sel)updatePanel();
 }
@@ -776,6 +795,7 @@ const FX={
     if(kind==='volunteers'){ping(a,'#b0ffb8');floatText(a,'+8','#b0ffb8');banner(tr(`Volunteers join ${tn(TNAMES[a])}: +8 troops!`,`Voluntários juntam-se em ${tn(TNAMES[a])}: +8 tropas!`),'#b0ffb8',4000)}
     if(kind==='storm')banner(tr(`⛈ A storm closes the sea route ${tn(TNAMES[a])} – ${tn(TNAMES[b])} for 40 s!`,`⛈ Uma tempestade fecha a rota ${tn(TNAMES[a])} – ${tn(TNAMES[b])} durante 40 s!`),'#9fd3ff',4500);
   },
+  truceOver(){SFX.event();banner(tr('The truce is over! Now anyone can attack anyone.','Acabaram as tréguas! Agora todos podem atacar todos.'),'#ffd56a',4000)},
   gameOver(){setTimeout(showOver,1200)},
 };
 function showOver(){

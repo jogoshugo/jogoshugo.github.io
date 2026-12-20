@@ -25,14 +25,14 @@ const CONTS={
 // (a shipyard, a tank factory, an airfield...) means adding an entry here and using it in the rules.
 const BUILD={
   income: {icon:'💰',n:['Market','Mercado'],   d:['+0.6 gold/s per level','+0,6 ouro/s por nível'],   cost:[40,70,110,160,230],max:5},
-  recruit:{icon:'⛺',n:['Barracks','Quartel'],  d:['+0.15 troops/s per level','+0,15 tropas/s por nível'],cost:[40,70,110,160,230],max:5},
+  recruit:{icon:'⛺',n:['Barracks','Quartel'],  d:['+0.12 troops/s per level','+0,12 tropas/s por nível'],cost:[40,70,110,160,230],max:5},
   defense:{icon:'🏰',n:['Walls','Muralhas'],    d:['+25% defence per level','+25% defesa por nível'],      cost:[30,55,90,140,200],max:5},
 };
 // Troop types. Only infantry for now; tanks, planes and ships can join later.
 const UNITS={inf:{n:['Soldiers','Soldados'],power:1}};
 // Economy (per game second)
-const ECON={goldBase:1,goldPerLvl:0.6,capitalGold:2,troopBase:0.25,troopPerLvl:0.15,capitalTroops:0.25,
-  defPerLvl:0.25,capitalDef:0.5,lostCapitalFactor:0.5,startTroops:10,startGold:20,armySpeed:110,seaSlow:0.6};
+const ECON={goldBase:1,goldPerLvl:0.6,capitalGold:2,troopBase:0.18,troopPerLvl:0.12,capitalTroops:0.2,
+  defPerLvl:0.25,capitalDef:0.5,lostCapitalFactor:0.5,startTroops:10,startGold:20,armySpeed:70,seaSlow:0.35};
 // player colours (first one is player 1)
 const COLORS=[
   {c:'#3d8bff',l:'#9fc6ff',n:['Blue','Azul']},{c:'#ff4d5e',l:'#ffa7b0',n:['Red','Vermelho']},{c:'#2fc46a',l:'#9be8b8',n:['Green','Verde']},
@@ -41,11 +41,11 @@ const COLORS=[
 // AI personalities, given at random
 const PERSON={
   aggro: {icon:'⚔️',n:['Aggressive','Agressivo'],d:['Attacks a lot, even when it is risky.','Ataca muito, mesmo quando é arriscado.'],
-          attackRatio:1.05,sendPct:0.85,preferPlayers:1.6,spend:{recruit:3,defense:0.5,income:1}},
+          attackRatio:1.25,sendPct:0.8,preferPlayers:1.6,spend:{recruit:3,defense:0.5,income:1}},
   turtle:{icon:'🐢',n:['Turtle','Tartaruga'],d:['Builds walls and only attacks when sure.','Constrói muralhas e só ataca quando tem a certeza.'],
-          attackRatio:1.7,sendPct:0.7,preferPlayers:0.7,spend:{recruit:1,defense:3,income:1}},
+          attackRatio:1.8,sendPct:0.7,preferPlayers:0.7,spend:{recruit:1,defense:3,income:1}},
   greedy:{icon:'🪙',n:['Greedy','Ganancioso'],d:['Grabs empty land and builds markets.','Agarra terras livres e constrói mercados.'],
-          attackRatio:1.3,sendPct:0.75,preferPlayers:0.5,spend:{recruit:1,defense:0.7,income:3}},
+          attackRatio:1.45,sendPct:0.75,preferPlayers:0.5,spend:{recruit:1,defense:0.7,income:3}},
 };
 const AI_NAMES=['General Rex','Admiral Oda','Baroness Vex','Marshal Kato','Captain Ivo','Duchess Mira','Lord Brann','Commander Zia','Tsar Bolo','Queen Nala'];
-const DIFFS={easy:{n:['Easy','Fácil'],think:3.2,gold:0.8,troops:0.85},normal:{n:['Normal','Normal'],think:2,gold:1,troops:1},hard:{n:['Hard','Difícil'],think:1.1,gold:1.25,troops:1.15}};
+const DIFFS={easy:{n:['Easy','Fácil'],think:6,gold:0.75,troops:0.8,truce:150},normal:{n:['Normal','Normal'],think:4,gold:0.9,troops:0.9,truce:100},hard:{n:['Hard','Difícil'],think:2.4,gold:1.1,troops:1.05,truce:60}};

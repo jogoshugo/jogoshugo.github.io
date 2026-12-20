@@ -29,6 +29,9 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
 .badge.fog .disc{fill:#c8ccd4}
 .badge.sel .ring{stroke:#fff;stroke-width:2.5}
 .badge.target .ring{stroke:#ffe27a;stroke-width:2.5}
+.badge .wall{fill:none;stroke:#d9cfb4;stroke-dasharray:3.2 1.8;filter:url(#shadow)}
+.badge .def{font:800 9px "Trebuchet MS",sans-serif;text-anchor:end;fill:#fff;paint-order:stroke;stroke:#0b1522;stroke-width:2.4px;pointer-events:none}
+#truce{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#f4f0d8;color:#24301c;border-radius:20px;padding:5px 12px;font:800 14px "Trebuchet MS",sans-serif;box-shadow:0 3px 10px #0007;pointer-events:none}
 .badge .crown{font-size:10px;text-anchor:middle;pointer-events:none}
 .badge .crown.lost{opacity:.45;filter:grayscale(1)}
 .badge .rush{font-size:9px;pointer-events:none}
@@ -97,7 +100,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
 #zoom{position:absolute;right:8px;bottom:12px;display:flex;flex-direction:column;gap:6px}
 #rivals{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;gap:3px;font-size:12px}
 .rv{display:flex;align-items:center;gap:6px;background:#0c1b2ecc;border-radius:8px;padding:3px 8px}.rv i{width:10px;height:10px;border-radius:50%}.rv b{margin-left:auto;padding-left:8px}.rv.dead{opacity:.4;text-decoration:line-through}
-#banner{position:absolute;top:62px;left:50%;transform:translateX(-50%);background:#0c1b2ef0;border:2px solid #2d4f78;border-radius:12px;padding:9px 16px;font:800 16px "Trebuchet MS",sans-serif;text-align:center;max-width:80vw;pointer-events:none;z-index:6}
+#banner{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:#0c1b2ef0;border:2px solid #2d4f78;border-radius:12px;padding:9px 16px;font:800 16px "Trebuchet MS",sans-serif;text-align:center;max-width:80vw;pointer-events:none;z-index:6}
 #banner.pop{animation:pop .3s ease-out}
 @keyframes pop{from{transform:translateX(-50%) scale(.7);opacity:0}}
 #panel{position:absolute;right:62px;bottom:12px;width:300px;max-width:calc(100vw - 80px);background:#0c1b2ef2;border:2px solid #2d4f78;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #000a}
@@ -119,6 +122,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
   #panel{width:260px;right:58px;bottom:6px;max-height:calc(100vh - 20px);overflow:auto;padding:8px 10px}
   .bd .tx small{display:none}
   #banner{top:8px;font-size:14px}
+  #truce{top:auto;bottom:8px}
   .card{padding:12px 16px}.logo{font-size:40px}.logo span{font-size:28px}
 }
 </style>
@@ -131,6 +135,7 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
   <div id="ctrl"><button class="ib" id="bMenu" aria-label="menu"><b class="pz">II</b></button><button class="ib" id="bSpeed">▶ 1x</button></div>
   <div id="zoom"><button class="ib" id="bZin" aria-label="zoom in">＋</button><button class="ib" id="bZout" aria-label="zoom out">－</button><button class="ib" id="bFit" aria-label="whole map">🌍</button></div>
   <div id="rivals"></div>
+  <div id="truce" hidden></div>
   <div id="banner" hidden></div>
   <div id="panel" hidden></div>
 </div>

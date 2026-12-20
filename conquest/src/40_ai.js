@@ -32,7 +32,7 @@ function aiAttack(p,P,mine){
   for(const from of mine){
     const t=G.terr[from];const avail=Math.floor(t.troops)-1-(from===p.capital?Math.ceil(threat(p.id,from)*0.5):0);if(avail<2)continue;
     for(const l of NB[from]){
-      const dt=G.terr[l.to];if(dt.owner===p.id||stormed(from,l.to))continue;
+      const dt=G.terr[l.to];if(dt.owner===p.id||stormed(from,l.to)||truceBlocks(p.id,l.to))continue;
       const need=defencePower(l.to)*P.attackRatio+1.5+(dt.owner>=0?troopRate(l.to)*3:0)-(incoming[l.to]||0);
       if(need>avail)continue;
       const c=CONT_OF[l.to];const contLeft=CONT_IDS[c].filter(x=>G.terr[x].owner!==p.id).length;
