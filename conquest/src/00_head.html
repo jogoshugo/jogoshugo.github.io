@@ -3,149 +3,139 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0a1c33">
+<meta name="theme-color" content="#04080c">
 <title>Empire Rush</title>
-<meta name="claude:search" content="A real-time world conquest strategy game on a map of the real world: capture countries for gold and troops, build markets, barracks and walls, drag troops to attack neighbours, play against computer rivals with personalities or with two players on one device.">
+<meta name="claude:search" content="A real-time world conquest strategy game on a dark command-room map of the real world: capture territories for gold and troops, build markets, barracks and walls, drag armies to attack, set supply routes, and fight computer generals with personalities or a second player on the same device.">
 <link rel="icon" href="../icons/favicon-32.png">
 <style>
-html,body{margin:0;height:100%;background:#0a1c33;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#eef3fb}
+/*FONTS*/
+:root{--ink:#d8e6f0;--dim:#7f9bb0;--line:#22394c;--panel:#09111aeb;--gold:#e2b04a;--acc:#3fa9ff}
+html,body{margin:0;height:100%;background:#04080c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font:500 15px/1.35 Barlow,"Arial Narrow",sans-serif;color:var(--ink)}
 [hidden]{display:none!important}
-#map{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
-.grid line{stroke:#ffffff0d;stroke-width:1}
-.deco{fill:#3a4048;stroke:#1d2430;stroke-width:.6}
-.land{stroke:#0d1826;stroke-width:1.1;stroke-linejoin:round;fill-opacity:.88;transition:fill .5s;cursor:pointer}
-.land.neutral{fill-opacity:.75}
-.land.fog{filter:brightness(.62) saturate(.7)}
-.land.nbr{stroke:#e8f1ff;stroke-width:1.8;stroke-dasharray:4 3}
-.land.sel{stroke:#fff;stroke-width:2.4}
-.land.target{stroke:#ffe27a;stroke-width:2;stroke-dasharray:5 3}
-.sea{fill:none;stroke:#9fd3ff;stroke-opacity:.45;stroke-width:1.6;stroke-dasharray:3 5}
-.sea.storm{stroke:#ff6b6b;stroke-opacity:.9;stroke-width:2.6;stroke-dasharray:2 3}
-.supply polyline{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:2 7;opacity:.9;animation:flow 1s linear infinite;pointer-events:none}
-.supply .rdst{fill:none;stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
-@keyframes flow{to{stroke-dashoffset:-9}}
-.land.pick{stroke:#b8ffcf;stroke-width:2.2;stroke-dasharray:5 3}
-.rt{display:flex;align-items:center;gap:6px;background:#132741;border-radius:10px;padding:6px 8px;margin-top:6px;font-size:13px}
-.rt button{margin-left:auto;font:800 13px "Trebuchet MS",sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:#ffd56a;color:#1d0f08}
-.rt button.stop{background:#ffb0b0}
-.route{fill:none;stroke-width:2;stroke-opacity:.5;stroke-dasharray:6 4}
-.badge{cursor:pointer}
-.badge .ring{stroke:#0d1826;stroke-width:1.2;filter:url(#shadow)}
-.badge .disc{fill:#fdfbf4}
-.badge .num{font:800 11px "Trebuchet MS",sans-serif;text-anchor:middle;fill:#14202e;pointer-events:none}
-.badge.fog .disc{fill:#c8ccd4}
-.badge.sel .ring{stroke:#fff;stroke-width:2.5}
-.badge.target .ring{stroke:#ffe27a;stroke-width:2.5}
-.badge .wall{fill:none;stroke:#d9cfb4;stroke-dasharray:3.2 1.8;filter:url(#shadow)}
-.badge .def{font:800 9px "Trebuchet MS",sans-serif;text-anchor:end;fill:#fff;paint-order:stroke;stroke:#0b1522;stroke-width:2.4px;pointer-events:none}
-#truce{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#f4f0d8;color:#24301c;border-radius:20px;padding:5px 12px;font:800 14px "Trebuchet MS",sans-serif;box-shadow:0 3px 10px #0007;pointer-events:none}
-.badge .crown{font-size:10px;text-anchor:middle;pointer-events:none}
-.badge .crown.lost{opacity:.45;filter:grayscale(1)}
-.badge .rush{font-size:9px;pointer-events:none}
-.badge .tname,.badge .tlv{text-anchor:middle;font:700 7.5px "Trebuchet MS",sans-serif;fill:#fff;paint-order:stroke;stroke:#0b1522;stroke-width:2.4px;pointer-events:none;display:none}
-.badge .tlv{font-size:6.5px}
-#map.near .badge .tname{display:block}
-#map.close .badge .tlv{display:block}
-.army .adisc{stroke:#fff;stroke-width:1.5;filter:url(#shadow)}
-.army text{font:800 9px "Trebuchet MS",sans-serif;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#0008;stroke-width:2px}
-.army{pointer-events:none}
-.dragarrow{pointer-events:none}
-.dragarrow .shaft{stroke-width:5;stroke-linecap:round;stroke-dasharray:9 6;opacity:.95}
-.dragarrow .tip{fill:none;stroke:#ffe27a;stroke-width:3}
-.dragarrow .dlabel{font:800 16px "Trebuchet MS",sans-serif;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:4px}
-.float{font:800 12px "Trebuchet MS",sans-serif;text-anchor:middle;fill:#ffe27a;paint-order:stroke;stroke:#000a;stroke-width:3px;animation:up 1.6s ease-out forwards;pointer-events:none}
-@keyframes up{to{transform:translateY(-22px);opacity:0}}
-.ping{fill:none;stroke-width:3;animation:ping .9s ease-out forwards;pointer-events:none;transform-box:fill-box;transform-origin:center}
-@keyframes ping{from{opacity:1}to{transform:scale(3.2);opacity:0}}
-/* screens */
-.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#0a1c33cc,#050b16f0);z-index:20;overflow:auto;padding:10px;box-sizing:border-box}
-.card{background:#132741;border:2px solid #2d4f78;border-radius:16px;padding:18px 22px;max-width:560px;width:100%;box-shadow:0 10px 40px #000a;text-align:center;margin:auto}
-.card h2{margin:4px 0 12px;font-size:26px;color:#ffd56a}
-.card h3{margin:14px 0 6px;color:#ffd56a}
-.card.big{max-width:420px}
-.logo{font:900 54px/1 "Trebuchet MS",sans-serif;letter-spacing:.04em;margin:6px 0 8px}
-.logo span{color:#9fc6ff;display:block;font-size:40px;letter-spacing:.3em}
-.logo b{color:#ffd56a;text-shadow:0 4px 0 #a2650d,0 8px 20px #000}
-.sub{opacity:.85;margin:6px 0 16px}
-.b{font:800 16px/1.1 "Trebuchet MS",sans-serif;color:#1d0f08;background:linear-gradient(#ffd56a,#f0a430);border:0;border-radius:10px;padding:12px 20px;margin:5px;cursor:pointer;box-shadow:0 4px 0 #8a4f12,0 6px 14px #0007;min-width:150px}
-.b:active{transform:translateY(2px);box-shadow:0 2px 0 #8a4f12}
-.b.alt{background:linear-gradient(#e6eefb,#a9bdd8);box-shadow:0 4px 0 #4d6382,0 6px 14px #0007}
-.b.danger{background:linear-gradient(#ffb0b0,#e06060);box-shadow:0 4px 0 #7a2626}
-.b.small{min-width:0;padding:9px 14px;font-size:14px}
-.card>.b{display:block;width:80%;margin:9px auto}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block}
+#boot{position:fixed;inset:0;display:grid;place-items:center;font:700 18px Rajdhani,sans-serif;letter-spacing:.3em;color:var(--dim)}
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+.ic.inl{width:1.05em;height:1.05em;color:var(--acc)}
+/* angular panels */
+.pnl{background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 40px #000c}
+/* ---------- screens ---------- */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#04080c55,#04080cee 75%);z-index:20;overflow:auto;padding:12px;box-sizing:border-box}
+.card{background:var(--panel);border:1px solid var(--line);box-shadow:0 20px 60px #000d;padding:22px 26px;max-width:470px;width:100%;text-align:center;margin:auto;position:relative;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
+.card.wide{max-width:600px}
+.card::before{content:"";position:absolute;left:0;top:0;width:60px;height:3px;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+.card h2{margin:2px 0 14px;font:700 28px Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.logo{font:700 64px/0.9 Rajdhani,sans-serif;letter-spacing:.18em;margin:6px 0 10px}
+.logo span{display:block;font-size:30px;letter-spacing:.62em;color:var(--dim);margin-left:.6em}
+.logo b{color:#fff;text-shadow:0 0 24px #3fa9ff99}
+.sub{color:var(--dim);margin:6px 0 18px;letter-spacing:.2em;text-transform:uppercase;font-size:13px}
+.b{font:700 16px Rajdhani,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#04080c;background:var(--acc);border:0;padding:12px 20px;margin:5px;cursor:pointer;min-width:150px;box-shadow:0 0 18px #3fa9ff55;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.b:hover{filter:brightness(1.15)}.b:active{transform:translateY(1px)}
+.b.alt{background:#132232;color:var(--ink);box-shadow:none;outline:1px solid var(--line);outline-offset:-1px}
+.b.danger{background:#3a1218;color:#ffb0b6}
+.b.small{min-width:0;padding:9px 14px;font-size:13px}
+.card>.b{display:block;width:84%;margin:10px auto}
 .row{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
-#arcadeLink{display:inline-block;margin-top:12px;color:#9fc6ff}
-.how{text-align:left;padding-left:20px;line-height:1.45}.how li{margin:5px 0}
-.conts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px}.conts span{background:#0c1b2e;border-radius:8px;padding:4px 8px}.conts i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
-.field{text-align:left;margin:12px 0;background:#0c1b2e;padding:10px 12px;border-radius:10px}
-.field label{font-weight:700;display:block;margin-bottom:6px}
-.field small{display:block;opacity:.75;margin-top:6px}
-.field input[type=text],.field input:not([type]){font:700 17px "Trebuchet MS",sans-serif;padding:8px 10px;border-radius:8px;border:2px solid #2d4f78;background:#fff;color:#111;width:180px;user-select:text;-webkit-user-select:text}
-.field input[type=checkbox]{transform:scale(1.4);margin-right:8px}
+#arcadeLink{display:inline-block;margin-top:14px;color:var(--dim);letter-spacing:.1em}
+.how{text-align:left;padding-left:18px;line-height:1.45;font-size:15.5px}.how li{margin:6px 0}.how b{color:#fff}
+.field{text-align:left;margin:10px 0;background:#0c1823;border:1px solid var(--line);padding:10px 12px}
+.field label{font:700 13px Rajdhani,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:7px}
+.field label.chk{color:var(--ink);font-size:15px;letter-spacing:.06em;text-transform:none;font-family:Barlow,sans-serif;font-weight:600}
+.field small{display:block;color:var(--dim);margin-top:7px;font-size:13.5px}.field small b{color:#fff}
+.field input:not([type]){font:700 18px Rajdhani,sans-serif;letter-spacing:.08em;padding:7px 10px;border:1px solid var(--line);background:#04080c;color:#fff;width:180px;user-select:text;-webkit-user-select:text;outline:none}
+.field input:not([type]):focus{border-color:var(--acc)}
+.field input[type=checkbox]{transform:scale(1.3);margin-right:8px;accent-color:var(--acc)}
 .sws{display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle;flex-wrap:wrap}
-.sw{width:30px;height:30px;border-radius:50%;border:3px solid #0003;cursor:pointer}.sw.on{border-color:#fff;box-shadow:0 0 0 2px #000}
-.seg{display:inline-flex;border-radius:10px;overflow:hidden;border:2px solid #2d4f78}
-.seg button{font:800 16px "Trebuchet MS",sans-serif;background:#132741;color:#eef3fb;border:0;padding:9px 15px;cursor:pointer}
-.seg button.on{background:#ffd56a;color:#1d0f08}
-.st{width:100%;border-collapse:collapse;margin:8px 0 14px}.st td,.st th{padding:6px;border-bottom:1px solid #2d4f78}.st td:first-child{text-align:left}.st i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-/* HUD */
+.sw{width:26px;height:26px;border:2px solid #0008;background:var(--c);cursor:pointer;transform:rotate(45deg) scale(.8)}.sw.on{border-color:#fff;box-shadow:0 0 12px var(--c)}
+.seg{display:inline-flex;border:1px solid var(--line)}
+.seg button{font:700 16px Rajdhani,sans-serif;letter-spacing:.1em;background:#0c1823;color:var(--ink);border:0;border-right:1px solid var(--line);padding:8px 14px;cursor:pointer;min-width:40px}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--acc);color:#04080c}
+.st{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:15px}.st td,.st th{padding:6px;border-bottom:1px solid var(--line)}.st th{font:700 12px Rajdhani,sans-serif;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}.st td:first-child{text-align:left}.st i{display:inline-block;width:9px;height:9px;transform:rotate(45deg);margin-right:8px}.st small{color:var(--dim)}
+/* ---------- HUD ---------- */
 #game{position:fixed;inset:0;pointer-events:none;z-index:5}
 #game>*{pointer-events:auto}
-.hud{position:absolute;top:8px;top:max(8px,env(safe-area-inset-top))}
-#hudL{left:8px;left:max(8px,env(safe-area-inset-left))}#hudR{right:8px;right:max(8px,env(safe-area-inset-right));top:60px}
-.pc{background:#0c1b2ee6;border:2px solid var(--pc);border-radius:12px;padding:6px 9px;min-width:170px;box-shadow:0 4px 14px #0007}
-.pc.dead{opacity:.5}
-.pc .top{display:flex;align-items:center;gap:6px;font-size:15px}.pc .top i{width:12px;height:12px;border-radius:50%;background:var(--pc)}
-.pc .cap{color:#ff9a9a;font-size:12px;font-weight:700}
-.pc .gold{font:800 20px "Trebuchet MS",sans-serif;color:#ffd56a}.pc .gold small{font-size:12px;color:#c9f5b8}
-.pc .cnt{font-size:12px;opacity:.85}
-.pct{display:flex;gap:3px;margin-top:5px}
-.pct button{flex:1;font:800 13px "Trebuchet MS",sans-serif;padding:6px 4px;border-radius:7px;border:0;background:#243c5c;color:#eef3fb;cursor:pointer}
-.pct button.on{background:var(--pc);color:#fff;text-shadow:0 1px 2px #000}
-#ctrl{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
-.ib{font:800 15px "Trebuchet MS",sans-serif;background:#0c1b2ee6;color:#fff;border:2px solid #2d4f78;border-radius:10px;padding:8px 11px;cursor:pointer;min-width:42px}
-#zoom{position:absolute;right:8px;bottom:12px;display:flex;flex-direction:column;gap:6px}
-#rivals{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;gap:3px;font-size:12px}
-.rv{display:flex;align-items:center;gap:6px;background:#0c1b2ecc;border-radius:8px;padding:3px 8px}.rv i{width:10px;height:10px;border-radius:50%}.rv b{margin-left:auto;padding-left:8px}.rv.dead{opacity:.4;text-decoration:line-through}
-#banner{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:#0c1b2ef0;border:2px solid #2d4f78;border-radius:12px;padding:9px 16px;font:800 16px "Trebuchet MS",sans-serif;text-align:center;max-width:80vw;pointer-events:none;z-index:6}
-#banner.pop{animation:pop .3s ease-out}
-@keyframes pop{from{transform:translateX(-50%) scale(.7);opacity:0}}
-#panel{position:absolute;right:62px;bottom:12px;width:300px;max-width:calc(100vw - 80px);background:#0c1b2ef2;border:2px solid #2d4f78;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #000a}
-#panel h3{margin:0 24px 4px 0;font-size:19px;color:#ffd56a}
-#panel .x{position:absolute;right:6px;top:6px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px}
-#panel .own{font-size:13px;opacity:.9}#panel .own i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
-#panel .note{font-size:12px;color:#ffe2a0;margin-top:4px}
-#panel .stats{display:flex;gap:6px;margin:8px 0}#panel .stats div{flex:1;background:#132741;border-radius:8px;padding:4px 6px}#panel .stats small{display:block;font-size:11px;opacity:.75}#panel .stats b{font-size:17px}
-.builds{display:flex;flex-direction:column;gap:5px}
-.bd{display:flex;align-items:center;gap:8px;text-align:left;background:#1d3658;color:#fff;border:2px solid #36618f;border-radius:10px;padding:5px 8px;cursor:pointer;font-family:inherit}
-.bd.off{opacity:.55}.bd:disabled{opacity:.6;cursor:default}
-.bd .ic{font-size:22px}.bd .tx{flex:1;display:flex;flex-direction:column}.bd .tx b{font-size:13px}.bd .tx small{font-size:11px;opacity:.8}.bd .cost{font-weight:800;color:#ffd56a;white-space:nowrap}
-.lvls{display:flex;flex-direction:column;gap:2px;font-size:13px}
-.hint{font-size:12px;opacity:.75;margin-top:6px}
-@media (max-height:500px){
-  .pc{min-width:140px;padding:4px 7px}.pc .gold{font-size:16px}.pct button{padding:4px 3px;font-size:12px}
-  #hudR{top:8px;right:60px}#ctrl{left:auto;right:8px;transform:none;flex-direction:column}
-  #zoom{right:8px;bottom:8px}
-  #panel{width:260px;right:58px;bottom:6px;max-height:calc(100vh - 20px);overflow:auto;padding:8px 10px}
-  .bd .tx small{display:none}
-  #banner{top:8px;font-size:14px}
-  #truce{top:auto;bottom:8px}
-  .card{padding:12px 16px}.logo{font-size:40px}.logo span{font-size:28px}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:stretch;gap:0;background:linear-gradient(#09111af5,#09111ad8);border-bottom:1px solid var(--line);box-shadow:0 6px 30px #000a;padding-top:env(safe-area-inset-top);min-height:58px}
+#players{display:flex;gap:0;flex:1;min-width:0}
+.pc{display:flex;align-items:center;gap:12px;padding:6px 16px;border-right:1px solid var(--line)}
+.pc.dead{opacity:.45}
+.emb{width:26px;height:26px;border:2px solid var(--c);transform:rotate(45deg);display:grid;place-items:center;box-shadow:0 0 12px var(--c);flex:none}
+.emb i{width:9px;height:9px;background:var(--c)}
+.pm .nm{font:700 16px Rajdhani,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.pm .cap{margin-left:8px;color:#ff8a8a;font-size:11px;letter-spacing:.12em}
+.rs{display:flex;gap:16px;align-items:center;margin-top:1px}
+.r{display:flex;align-items:center;gap:5px;font:700 19px Rajdhani,sans-serif}.r .ic{width:18px;height:18px}.r.t .ic{color:var(--c)}.r.l .ic{color:var(--dim)}
+.r small{font:600 12px Barlow,sans-serif;color:#7fd99c}
+.pct{display:flex;margin-top:4px;border:1px solid var(--line);width:max-content}
+.pct button{font:700 11px Rajdhani,sans-serif;letter-spacing:.12em;padding:3px 9px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer}
+.pct button:last-child{border-right:0}.pct button.on{background:var(--c);color:#04080c}
+#clock{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 18px;border-left:1px solid var(--line);min-width:110px}
+#clock b{font:700 22px Rajdhani,sans-serif;letter-spacing:.12em}#clock small{font:700 10px Barlow,sans-serif;letter-spacing:.26em;color:var(--dim)}
+#clock.truce small{color:#7dffb5}
+#btns{display:flex;gap:6px;align-items:center;padding:0 12px;border-left:1px solid var(--line);padding-right:max(12px,env(safe-area-inset-right))}
+.ib{font:700 15px Rajdhani,sans-serif;background:#0f1b27;color:#9fc3dc;border:1px solid var(--line);width:40px;height:40px;display:grid;place-items:center;cursor:pointer;padding:0}
+.ib:hover{border-color:var(--acc);color:#fff}.ib .ic{width:20px;height:20px}
+#feed{position:absolute;left:12px;top:72px;display:flex;flex-direction:column;gap:5px;max-width:min(440px,60vw);pointer-events:none}
+#feed div{background:#09111ad0;border-left:3px solid var(--c);padding:5px 10px;font:600 13px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;transition:opacity 1s;animation:fin .3s ease-out}
+#feed div.old{opacity:0}
+@keyframes fin{from{transform:translateX(-12px);opacity:0}}
+#rivals{position:absolute;right:12px;top:72px;width:190px;padding:6px 0}
+.rh{font:700 11px Rajdhani,sans-serif;letter-spacing:.3em;color:var(--dim);padding:0 10px 4px;text-transform:uppercase}
+.rv{display:flex;align-items:center;gap:7px;padding:3px 10px;font:600 13px Barlow,sans-serif}
+.rv i{width:8px;height:8px;background:var(--c);transform:rotate(45deg);flex:none;box-shadow:0 0 6px var(--c)}
+.rv .pi{color:var(--dim);display:flex}.rv .pi .ic{width:15px;height:15px}
+.rv .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv b{font:700 15px Rajdhani,sans-serif}
+.rv.dead{opacity:.35;text-decoration:line-through}
+#mini{position:absolute;left:12px;bottom:12px;width:230px;height:122px;padding:5px;box-sizing:border-box;margin-bottom:env(safe-area-inset-bottom)}
+#mini canvas{width:100%;height:100%;display:block;cursor:crosshair}
+#zoom{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}
+#banner{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:#09111af0;border:1px solid var(--line);border-top:2px solid var(--c);padding:10px 20px;font:700 17px Rajdhani,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-align:center;max-width:70vw;pointer-events:none;z-index:6;box-shadow:0 0 30px #000a}
+#banner.pop{animation:pop .35s ease-out}
+@keyframes pop{from{transform:translateX(-50%) translateY(-8px);opacity:0}}
+#panel{position:absolute;right:12px;bottom:12px;width:310px;max-width:calc(100vw - 24px);padding:0 0 10px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);margin-bottom:env(safe-area-inset-bottom)}
+#panel .hd{display:flex;align-items:baseline;gap:10px;padding:12px 40px 8px 14px;border-bottom:1px solid var(--line)}
+#panel h3{margin:0;font:700 24px Rajdhani,sans-serif;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .tag{font:700 10.5px Barlow,sans-serif;letter-spacing:.2em;color:var(--acc);white-space:nowrap}
+#panel .x{position:absolute;right:8px;top:8px;background:none;border:0;color:var(--dim);font-size:18px;cursor:pointer;padding:4px 8px}
+#panel .own{display:flex;align-items:center;gap:8px;padding:7px 14px;font:600 14px Barlow,sans-serif;letter-spacing:.06em}
+#panel .own i{width:8px;height:8px;background:var(--c);transform:rotate(45deg);box-shadow:0 0 8px var(--c)}
+#panel .gold{color:var(--gold)}
+#panel .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#panel .stats div{background:#0b1621;padding:6px 10px}#panel .stats small{display:block;font:700 10px Barlow,sans-serif;letter-spacing:.18em;color:var(--dim)}#panel .stats b{font:700 20px Rajdhani,sans-serif}
+.builds{display:flex;flex-direction:column;gap:6px;padding:10px 12px 0}
+.bd{display:flex;align-items:center;gap:10px;text-align:left;background:#0d1925;color:var(--ink);border:1px solid var(--line);padding:6px 9px;cursor:pointer;font-family:inherit}
+.bd:hover{border-color:var(--acc)}.bd.off{opacity:.5}.bd:disabled{opacity:.55;cursor:default}
+.bd>.ic{width:26px;height:26px;color:#9fc3dc}
+.bd .tx{flex:1;display:flex;flex-direction:column}.bd .tx b{font:700 15px Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase}.bd .tx small{font-size:12px;color:var(--dim)}
+.pips{display:flex;gap:3px;margin-top:3px}.pips i{width:16px;height:4px;background:#22384a}.pips i.on{background:var(--acc);box-shadow:0 0 6px var(--acc)}
+.bd .cost{font:700 15px Rajdhani,sans-serif;color:var(--gold);border:1px solid #6b5420;padding:3px 8px;white-space:nowrap}
+.lvls{display:flex;flex-direction:column;gap:3px;padding:10px 14px 0;font-size:14px}.lvls .ic{color:#9fc3dc}
+.rt{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:6px 9px;border:1px solid #2c5a44;background:#0c1f19;font-size:13.5px}.rt .ic{color:#7dffb5}
+.rt button{margin-left:auto;font:700 12px Rajdhani,sans-serif;letter-spacing:.14em;text-transform:uppercase;border:1px solid #6a2a30;background:#2a0f13;color:#ffb0b6;padding:5px 9px;cursor:pointer}
+.hint{font-size:12.5px;color:var(--dim);padding:8px 14px 0}
+@media (max-height:520px){
+  #top{min-height:0}.pc{padding:3px 10px;gap:8px}.emb{width:18px;height:18px}.pm .nm{font-size:13px}.r{font-size:15px}.r .ic{width:14px;height:14px}.rs{gap:10px}
+  .pct button{padding:2px 6px;font-size:10px}#clock{min-width:70px;padding:0 8px}#clock b{font-size:17px}.ib{width:34px;height:34px}
+  #feed{top:58px}#rivals{top:58px;width:150px;font-size:12px}.rv{padding:2px 8px}#mini{width:150px;height:82px}
+  #banner{top:62px;font-size:14px}
+  #panel{width:270px;bottom:6px;max-height:calc(100vh - 70px);overflow:auto}.bd .tx small{display:none}#panel .hd{padding:8px 36px 6px 12px}#panel h3{font-size:19px}
+  .card{padding:14px 18px}.logo{font-size:46px}.logo span{font-size:22px}
+  #zoom{display:none}
 }
+@media (max-width:700px) and (min-height:521px){#rivals{display:none}.rs{gap:8px}.pc{padding:6px 8px}#mini{width:150px;height:82px}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.js"></script>
 </head>
 <body>
-<svg id="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+<div id="boot">LOADING</div>
 <div id="game" hidden>
-  <div id="hudL" class="hud"></div>
-  <div id="hudR" class="hud" hidden></div>
-  <div id="ctrl"><button class="ib" id="bMenu" aria-label="menu"><b class="pz">II</b></button><button class="ib" id="bSpeed">▶ 1x</button></div>
-  <div id="zoom"><button class="ib" id="bZin" aria-label="zoom in">＋</button><button class="ib" id="bZout" aria-label="zoom out">－</button><button class="ib" id="bFit" aria-label="whole map">🌍</button></div>
-  <div id="rivals"></div>
-  <div id="truce" hidden></div>
+  <div id="top"><div id="players"></div><div id="clock"><b>00:00</b><small></small></div>
+    <div id="btns"><button class="ib" id="bMenu" aria-label="menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button><button class="ib" id="bSpeed">1×</button></div></div>
+  <div id="feed"></div>
+  <div id="rivals" class="pnl"></div>
+  <div id="mini" class="pnl"><canvas></canvas></div>
+  <div id="zoom"><button class="ib" id="bZin" aria-label="zoom in">＋</button><button class="ib" id="bZout" aria-label="zoom out">－</button><button class="ib" id="bFit" aria-label="whole map"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/></svg></button></div>
   <div id="banner" hidden></div>
-  <div id="panel" hidden></div>
+  <div id="panel" class="pnl" hidden></div>
 </div>
 <div id="title" class="screen" hidden></div>
 <div id="setup" class="screen" hidden></div>

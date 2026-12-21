@@ -10,21 +10,22 @@ function newGame(opt){
     let c=0;while(used.has(c))c++;used.add(c);
     players.push({id:players.length,name:names[i],color:c,human:false,person:i<persons.length?persons[i]:pick(persons),gold:ECON.startGold,alive:true,sendPct:0.7,think:rnd(1,3)});
   }
+  useMap(MAP_FOR(players.length));
   const terr={};
-  for(const id of IDS){const a=MAPDATA.t[id].a;terr[id]={owner:-1,troops:Math.round(Math.min(14,3+Math.sqrt(a)/18+rnd(0,3))),lv:{income:0,recruit:0,defense:0},rush:0}}
+  for(const id of IDS){const a=TER[id].a;terr[id]={owner:-1,troops:Math.round(Math.min(14,3+Math.sqrt(a)/18+rnd(0,3))),lv:{income:0,recruit:0,defense:0},rush:0}}
   // capitals: spread players over different continents, on reasonably big countries
   const conts=shuffle(Object.keys(CONTS));
   const taken=new Set();
   players.forEach((p,i)=>{
     const c=conts[i%conts.length];
     const land=id=>NB[id].some(l=>!l.sea);
-    let opts=CONT_IDS[c].filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&MAPDATA.t[id].a>1200);
+    let opts=CONT_IDS[c].filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to))&&TER[id].a>(MAP==='s'?1200:500));
     if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id)&&!NB[id].some(l=>taken.has(l.to)));
     if(!opts.length)opts=IDS.filter(id=>land(id)&&!taken.has(id));
     const id=pick(opts);taken.add(id);
     p.capital=id;Object.assign(terr[id],{owner:p.id,troops:ECON.startTroops});
   });
-  G={v:1,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:DIFFS[opt.diff].truce+rnd(20,40),truce:DIFFS[opt.diff].truce,over:false,winner:-1,aid:1,stats:{}};
+  G={v:2,map:MAP,t:0,speed:1,paused:false,diff:opt.diff,fog:opt.fog,players,terr,armies:[],storms:{},nextEvent:DIFFS[opt.diff].truce+rnd(20,40),truce:DIFFS[opt.diff].truce,over:false,winner:-1,aid:1,stats:{}};
   for(const p of players)G.stats[p.id]={captured:0,lost:0,sent:0,peak:1};
   return G;
 }
@@ -34,13 +35,13 @@ const capitalOf=id=>G.players.find(p=>p.capital===id); // whose capital this is 
 const hasCapital=p=>G.terr[p.capital].owner===p.id;
 function defenceMult(id){const t=G.terr[id];return 1+t.lv.defense*ECON.defPerLvl+(isCapital(id)?ECON.capitalDef:0)}
 const defencePower=id=>G.terr[id].troops*defenceMult(id);
-function contOwner(c){const o=G.terr[CONT_IDS[c][0]].owner;if(o<0)return -1;return CONT_IDS[c].every(id=>G.terr[id].owner===o)?o:-1}
+function contOwner(c){if(!CONT_IDS[c])return -1;const o=G.terr[CONT_IDS[c][0]].owner;if(o<0)return -1;return CONT_IDS[c].every(id=>G.terr[id].owner===o)?o:-1}
 const diffOf=p=>p.human?{gold:1,troops:1}:DIFFS[G.diff];
 function goldRate(p){
   let g=0;
   for(const id of IDS){const t=G.terr[id];if(t.owner!==p.id)continue;g+=(ECON.goldBase+t.lv.income*ECON.goldPerLvl)*(t.rush>0?3:1)}
   if(hasCapital(p))g+=ECON.capitalGold;
-  for(const c in CONTS)if(contOwner(c)===p.id)g+=CONTS[c].bonus;
+  for(const c in CONT_IDS)if(contOwner(c)===p.id)g+=contBonus(c);
   if(!hasCapital(p))g*=ECON.lostCapitalFactor;
   return g*diffOf(p).gold;
 }
@@ -185,5 +186,5 @@ function randomEvent(){
 // ---------- saving ----------
 const SAVE_KEY='empireRushSave';
 function saveGame(){if(G&&!G.over)try{LS.set(SAVE_KEY,JSON.stringify(G))}catch(e){}}
-function loadGame(){try{const g=JSON.parse(LS.get(SAVE_KEY)||'null');if(g&&g.v===1&&g.terr&&g.players)return g}catch(e){}return null}
+function loadGame(){try{const g=JSON.parse(LS.get(SAVE_KEY)||'null');if(g&&g.v===2&&g.terr&&g.players)return g}catch(e){}return null}
 const clearSave=()=>LS.del(SAVE_KEY);
