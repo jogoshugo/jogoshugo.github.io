@@ -23,6 +23,7 @@ function renderHow(){
    `<li>You start with one country, your <b>capital 👑</b>. Every country you own gives you <b>gold</b> and new <b>troops</b> every second.</li>
     <li><b>Drag</b> from your country to a neighbour to send troops. The % buttons choose how many go. One soldier always stays home.</li>
     <li>Combat is simple: the bigger army wins and keeps the difference. 15 against 10 wins with 5 left.</li>
+    <li>If two enemy armies cross on the same route, they <b>fight half way</b>, with no walls or capital bonus. The bigger one goes on with what is left.</li>
     <li>But <b>walls 🏰</b> make defenders count more: each level adds 25%. A capital counts 50% more.</li>
     <li>Tap a country to build: <b>market 💰</b> (gold), <b>barracks ⛺</b> (troops), <b>walls 🏰</b> (defence).</li>
     <li><b>Supply routes 🚚</b>: drag from one of your countries to another of yours. Every 5 seconds it sends its new troops there (keeping 2 at home) through your own land.</li>
@@ -34,6 +35,7 @@ function renderHow(){
    `<li>Começas com um país, a tua <b>capital 👑</b>. Cada país teu dá-te <b>ouro</b> e novas <b>tropas</b> a cada segundo.</li>
     <li><b>Arrasta</b> do teu país para um vizinho para enviar tropas. Os botões de % escolhem quantas vão. Fica sempre um soldado em casa.</li>
     <li>O combate é simples: o exército maior ganha e fica com a diferença. 15 contra 10 ganha e sobram 5.</li>
+    <li>Se dois exércitos inimigos se cruzarem no mesmo caminho, <b>lutam a meio</b>, sem muralhas nem bónus de capital. O maior continua com o que sobrar.</li>
     <li>Mas as <b>muralhas 🏰</b> fazem os defensores valer mais: cada nível dá +25%. Uma capital vale +50%.</li>
     <li>Toca num país para construir: <b>mercado 💰</b> (ouro), <b>quartel ⛺</b> (tropas), <b>muralhas 🏰</b> (defesa).</li>
     <li><b>Rotas de abastecimento 🚚</b>: arrasta de um país teu para outro teu. A cada 5 segundos o primeiro envia-lhe as tropas novas (ficam 2 em casa) pelas tuas terras.</li>
@@ -192,6 +194,12 @@ const FX={
     if(kind==='storm')banner(tr(`⛈ A storm closes the sea route ${tn(TNAMES[a])} – ${tn(TNAMES[b])} for 40 s!`,`⛈ Uma tempestade fecha a rota ${tn(TNAMES[a])} – ${tn(TNAMES[b])} durante 40 s!`),'#9fd3ff',4500);
   },
   truceOver(){SFX.event();banner(tr('The truce is over! Now anyone can attack anyone.','Acabaram as tréguas! Agora todos podem atacar todos.'),'#ffd56a',4000)},
+  clash(p,a,b,na,nb,win){
+    const vis=visible(a.from)||visible(a.to);if(!vis)return;
+    const c=el('circle',{class:'ping',cx:p.x,cy:p.y,r:12},L.fx);c.style.stroke='#fff';setTimeout(()=>c.remove(),900);
+    const t=el('text',{class:'float',x:p.x,y:p.y-12},L.fx);t.textContent=`⚔ ${na} vs ${nb}`;setTimeout(()=>t.remove(),1600);
+    if(isHuman(a.owner)||isHuman(b.owner)){const mine=isHuman(a.owner)?a:b;(win===mine?SFX.win:SFX.hold)()}
+  },
   routeEnd(from){floatText(from,tr('Route ended','Rota terminada'),'#ffb0b0')},
   gameOver(){setTimeout(showOver,1200)},
 };

@@ -120,9 +120,9 @@ function render(){
       line.style.stroke=colorOf(a.owner).c;
       el('circle',{r:9,class:'adisc'},g).style.fill=colorOf(a.owner).c;
       const tx=el('text',{y:3.5},g);tx.textContent=a.n;
-      v={g,line};ARMY_EL.set(a.id,v);
+      v={g,line,tx,n:a.n};ARMY_EL.set(a.id,v);
     }
-    seen.add(a.id);
+    seen.add(a.id);if(v.n!==a.n){v.n=a.n;v.tx.textContent=a.n}
     const p=pointOn(linkPath(a.from,a.to),Math.min(1,a.t/a.dur));
     v.g.setAttribute('transform',`translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
     v.g.style.display=v.line.style.display=show?'':'none';

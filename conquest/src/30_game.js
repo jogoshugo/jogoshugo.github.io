@@ -101,6 +101,7 @@ function step(dt){
   for(const k in G.storms){G.storms[k]-=dt;if(G.storms[k]<=0)delete G.storms[k]}
   runRoutes(dt);
   for(const a of G.armies)a.t+=dt;
+  clashes();
   const arrived=G.armies.filter(a=>a.t>=a.dur);
   if(arrived.length){G.armies=G.armies.filter(a=>a.t<a.dur);for(const a of arrived)resolveBattle(a)}
   G.nextEvent-=dt;if(G.nextEvent<=0){G.nextEvent=rnd(50,85);randomEvent()}
@@ -116,6 +117,22 @@ function checkEnd(){
   const alive=G.players.filter(p=>p.alive);
   if(alive.length<=1){G.over=true;G.winner=alive.length?alive[0].id:-1;FX.gameOver()}
   else if(!alive.some(p=>p.human)){G.over=true;G.winner=-1;FX.gameOver()}
+}
+// ---------- armies that meet on the way: they fight in the open, no walls, no capital bonus ----------
+function clashes(){
+  const arms=G.armies;
+  for(let i=0;i<arms.length;i++){const a=arms[i];if(a.n<=0)continue;
+    for(let j=i+1;j<arms.length;j++){const b=arms[j];if(b.n<=0||b.owner===a.owner)continue;
+      if(a.from!==b.to||a.to!==b.from)continue;           // same link, opposite ways
+      if(a.t/a.dur+b.t/b.dur<1)continue;                   // not met yet
+      const where=pointOn(linkPath(a.from,a.to),Math.min(1,a.t/a.dur));
+      const win=a.n>b.n?a:b.n>a.n?b:null,lose=win===a?b:a;
+      const na=a.n,nb=b.n;
+      if(win){win.n-=lose.n;lose.n=0}else{a.n=0;b.n=0}
+      FX.clash(where,a,b,na,nb,win);
+      if(a.n<=0)break;
+    }}
+  if(arms.some(a=>a.n<=0))G.armies=arms.filter(a=>a.n>0);
 }
 // ---------- supply routes: a country keeps sending its new troops to another of your countries ----------
 const ROUTE_EVERY=5,ROUTE_KEEP=2;
