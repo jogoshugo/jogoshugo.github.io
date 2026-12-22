@@ -107,6 +107,9 @@ mat4 mo(){return modelMatrix;}
 export const modelV=`uniform float uTm;varying vec3 vN,vP,vO,vC,vNo;varying float vA,vM;`+MOVE+IM+`void main(){mv();mat4 m=mo();vec4 p=m*vec4(mvP,1.);vP=p.xyz;vO=pm.xyz*uS;vNo=nm.xyz;mat3 q=mat3(m);vN=q*(mvN/vec3(dot(q[0],q[0]),dot(q[1],q[1]),dot(q[2],q[2])));vC=ca.rgb*ca.rgb;vA=ca.a;vM=pm.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
 export const depthV=`uniform float uTm;varying vec3 vO;`+MOVE+IM+`void main(){mv();vO=pm.xyz*uS;gl_Position=projectionMatrix*viewMatrix*mo()*vec4(mvP,1.);}`;
 export const depthF=`uniform float uFade;varying vec3 vO;void main(){if(uFade<.5)discard;gl_FragColor=vec4(1.);}`;
+// shadow of a far thing: the model pressed flat on the sand along the sunlight; drawn with 'darkest wins', so overlaps don't add up
+export const flatV=`uniform vec3 uSun;varying vec3 vP;`+MOVE+IM+`void main(){mv();vec4 p=mo()*vec4(mvP,1.);float g=(mo()*vec4(0.,0.,0.,1.)).y;float q=(p.y-g)/uSun.y;p.xyz-=uSun*420.*(1.-exp(-q/420.));p.y=g+3.;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;gl_Position.z-=.012*gl_Position.w;}`;
+export const flatF=COMMON+`varying vec3 vP;void main(){vec2 w=vec2(vP.x+uOx,vP.z);vec3 c=uSand*uAmb*1.25*(.72+.34*tn(w,9.).r+.26*tn(w*vec2(1.,2.6),34.).g);gl_FragColor=vec4(haze(mix(c,uSand*(uSunC*.3+uAmb),uStorm*.7),vP),1.);}`;
 export const modelF=COMMON+SHAD+ROCKF+`uniform float uFlash,uFade,uHeat,uRk;varying vec3 vN,vP,vO,vC,vNo;varying float vA,vM;
 vec4 tri(vec3 p,vec3 w){return texture2D(tN,p.zy)*w.x+texture2D(tN,p.xz)*w.y+texture2D(tN,p.xy)*w.z;}
 void main(){float M=floor(vM+.5);vec3 w=pow(abs(vNo),vec3(4.));w/=w.x+w.y+w.z;vec3 N=normalize(vN);

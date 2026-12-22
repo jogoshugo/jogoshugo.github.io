@@ -4,6 +4,7 @@ const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/ind
 const S={
  title:()=>{T(3)},
  run:()=>{go('race');keep(4)},
+ s0:()=>{go('race');keep(1.2)},s1:()=>at(2100),s2:()=>at(6000),s3:()=>at(9800,2450),s4:()=>at(7100,1700),s5:()=>at(13400,900),s6:()=>at(12000,2450),fly:()=>at(3800),
  coins:()=>{go('race');keep(1);clearAll();const p=G().P.x;for(let i=0;i<7;i++)G().ents.push({k:'spice',x:p+40+i*38,y:250-20*Math.sin(i*.5),ph:i*.9});keep(.05)},
  jump:()=>{go('race');keep(2.2);__sand.jumpDown();keep(.24)},
  glide:()=>{go('race');keep(1.5);__sand.jumpDown();keep(.85)},
@@ -30,7 +31,7 @@ pg.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|ERR_FAILE
 await pg.addInitScript(()=>{window.__manual=true;window.__fixed=true;let now=1000;let r=7;Math.random=()=>{r=r*16807%2147483647;return r/2147483647};window.G=()=>__sand;
  // let the picture follow while skipping the costly part: every step moves the game, only the last few are drawn
  window.keep=(s,mortal)=>{const n=Math.round(s*60);for(let i=0;i<n;i++){if(!mortal){__sand.P.water=4;if(__sand.P.inv<=0.02)__sand.P.inv=.02}__sand.update(1/60);now+=1000/60;const v=__sand.view;if(v&&v.sim3d&&i>n-100)v.sim3d(now)}if(!mortal)__sand.P.inv=0};
- window.T=s=>keep(s);window.go=m=>__sand.startGame(m);window.clearAll=()=>{const s=__sand;s.ents.length=0;s.segs.length=0;s.ledges.length=0};window.boss=(i,s)=>{go('battle');keep(.6);clearAll();__sand.G.bossLvl=i;__sand.startBoss();keep(s)};window.shot=()=>{now+=1;__sand.draw(now)}});
+ window.T=s=>keep(s);window.go=m=>__sand.startGame(m);window.clearAll=()=>{const s=__sand;s.ents.length=0;s.segs.length=0;s.ledges.length=0};window.at=(x,d)=>{go('race');keep(.3);__sand.P.x=x;__sand.G.camX=x-150;clearAll();if(d)__sand.G.dist=d;keep(.6);clearAll();keep(2)};window.boss=(i,s)=>{go('battle');keep(.6);clearAll();__sand.G.bossLvl=i;__sand.startBoss();keep(s)};window.shot=()=>{now+=1;__sand.draw(now)}});
 await pg.goto('http://localhost:'+srv.address().port+'/'+(process.env.Q||''));await pg.waitForFunction(()=>window.__ready,null,{timeout:60000});
 for(const s of(process.argv[3]||'title').split(',')){const t=Date.now();try{await pg.evaluate(S[s]);await pg.evaluate(()=>shot())}catch(e){console.log(s,e.message.slice(0,500))}await pg.screenshot({path:`/tmp/sand_${w}_${s}.jpg`,quality:88,type:'jpeg'});console.log(s,Date.now()-t,'ms')}
 await b.close();srv.close()})();

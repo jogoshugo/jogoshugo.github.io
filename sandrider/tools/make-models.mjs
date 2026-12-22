@@ -191,17 +191,71 @@ function compact(g,o){const map=new Map(),A={};for(const k in g.attributes)A[k]=
 function simp(g,target,err=.03){if(g.index.count/3<=target)return g;const[o]=MS.simplify(new Uint32Array(g.index.array),new Float32Array(g.attributes.position.array),3,Math.floor(target)*3,err,[]);return compact(g,o)}
 const tess=(f,e)=>{TE=e;const g=f();TE=0;return g};
 const both=([soft,hard],n,err)=>mergeGeometries([simp(soft,n,err).toNonIndexed(),hard.index?hard.toNonIndexed():hard]);
-const OUT={},t0=Date.now();const put=(k,g)=>{OUT[k]=g;g.computeBoundingBox();const b=g.boundingBox;console.log(k,g.attributes.position.count,'v',g.index.count/3,'t',b.min.toArray().map(Math.round).join(),'..',b.max.toArray().map(Math.round).join(),((Date.now()-t0)/1000).toFixed(0)+'s')};
-{const g=mergeGeometries([simp(nomad(),9000,.01).toNonIndexed(),nomadGear()]);g.scale(22.5,22.5,22.5);put('nomad',bake(g,40,undefined,9))}
-put('gunship',bake(tess(gunship,11),32,undefined,24));put('drone',bake(drone(),24));put('raider',bake(simp(mergeVertices(tess(raider,11),1e-4),42000,.004),28,0,24));
-put('scarab',bake(both(scarab(),15000,.01),32,0,26));put('golem',bake(both(golem(),15000,.01),32,0,34));put('wraith',bake(both(wraith(),11000,.01),28,undefined,22));put('maw',bake(maw(),28,undefined,.9));
-for(const[k,f]of Object.entries({knife,bomb,missile,spike,harpoon,drum,flask,spice}))put(k,bake(f(),24));
-[[11],[29],[53],[71]].forEach(([s],i)=>put('rock'+i,bake(simp(rockModel([0,8,0],[14,13+i,13],13+i,s,.62,1.5),2600,.02),32,0,14)));
-put('shard',bake(simp(rockModel([0,0,0],[8,12,8],10,17,.6,1),900,.03),24));
-[3,8].forEach((s,i)=>put('arch'+i,bake(simp(overhang(s),9000,.02),36,-22,70)));[2,6].forEach((s,i)=>put('pillar'+i,bake(simp(pillar(s),4500,.02),28,undefined,60)));
-[0,1,2].forEach(k=>put('butte'+k,bake(simp(butte(k),9000,.01),32,0,40)));
+// ---------------- far sights: spice harvester, flyers, camps, cities ----------------
+const HU=[.235,.165,.095],HD=[.15,.105,.065],HL=[.33,.235,.135],WL=[1,.62,.24];
+// the harvester faces +x, 128 long; hull on eight track blocks, spinning-drum intake in front, chimneys at the back
+function harvester(){const a=kit(),R=(k)=>hs(k,5.1,9.3);
+  a(prof([[-60,17],[-56,13],[34,13],[46,19],[46,27],[38,33],[-52,33],[-60,29]],46,1.6),HU,'paint');
+  a(prof([[-50,33],[-46,41],[2,41],[10,33]],38,1.2),HU,'paint');a(prof([[-40,41],[-37,46],[-14,46],[-9,41]],26,1),HL,'paint');
+  a(prof([[12,33],[15,38],[32,38],[37,33]],30,1),HL,'paint');a(prof([[33,33.5],[34,37.2],[37.6,33.5]],24,.2),[.9,.55,.2],'glass');
+  a(prof([[44,17],[50,12],[60,10],[63,14],[56,24],[46,28]],40,1),HD,'paint');a(cyl(7.2,7.2,42,20),DK,'metal',61,8.6,0,X);for(let i=0;i<9;i++)for(let k=0;k<7;k++){const u=k/7*2*PI+i*.4;a(box(3.2,1.1,2.2,0),MT,'metal',mx(61,8.6,-18+i*4.5,0,0,u).multiply(mx(8,0,0)))}
+  for(const z of[-21,21]){a(prof([[42,20],[58,12],[64,6],[66,12],[58,20],[46,27]],2.4,.4),HU,'paint',0,0,z)}
+  for(const s of[1,-1]){
+    for(let i=0;i<8;i++)a(prof([[0,14],[2,31],[5,31],[6.5,14]],1.6,.3),i%3?HD:HL,'paint',-55+i*11.4,0,s*23.6);
+    a(box(100,1.6,3,.3),HL,'paint',-6,31.6,s*24);a(box(94,1.2,2.6,.2),DK,'metal',-8,15,s*24);
+    for(let i=0;i<26;i++)if(R(i+s)>.35)a(box(1.1,.75,.4,0),WL,'glow',-53+i*3.5,R(i*3+s)>.5?26.5:22.5,s*(23.7));
+    // track blocks: leaning wedges with ribbed belts
+    for(let i=0;i<4;i++){const x=-46+i*25,z=s*(i%2?20:23);a(prof([[-11,1.4],[-8.4,0],[8.4,0],[11,1.4],[7.2,11.2],[5.6,12.4],[-5.6,12.4],[-7.2,11.2]],9,.6),DK,'metal',x,0,z);for(let k=0;k<9;k++){a(box(1.1,1.1,10,.1),MT,'metal',x-8+k*2,.3,z);if(k<5){for(const q of[1,-1])a(box(.9,2.6,10,.1),MT,'metal',mx(x+q*(10.6-k*.92),1.8+k*2.35,z,0,0,q*.36))}}a(prof([[-6,3],[6,3],[4,9.6],[-4,9.6]],10.4,.5),HD,'paint',x,0,z);a(box(7,8,6,.8),HD,'paint',x,13,z)}
+  }
+  for(const[x,z,h]of[[-52,-13,20],[-52,-4,26],[-52,6,22],[-46,14,16]]){a(cyl(2.3,3.1,h,14),HD,'metal',x,33+h/2,z);a(tor(2.5,.5,6,14),DK,'metal',x,33+h,z,X);a(tor(2.9,.4,6,14),DK,'metal',x,33+h*.6,z,X)}
+  a.bar([-20,46,6],[-20,63,6],.5,DK,'metal',6);a.bar([-24,46,-6],[-24,58,-6],.4,DK,'metal',6);a(cyl(3.4,1,1.6,14),HL,'paint',-20,57,6,.5);a(new T.SphereGeometry(.9,8,6),[1,.1,.04],'glow',-20,63.6,6);
+  a.bar([20,38,-9],[44,52,-9],1,HD,'metal',6);a.bar([44,52,-9],[56,34,-9],.8,HD,'metal',6);a.bar([20,38,-9],[34,33,-9],.7,DK,'metal',6);
+  for(let i=0;i<34;i++){const x=-48+R(i)*52,z=(R(i+50)-.5)*32,top=x<4&&x>-46&&!(x<-10&&x>-39&&Math.abs(z)<13)?41:x<-10&&x>-39&&Math.abs(z)<13?46:33;a(box(2+R(i+9)*6,.8+R(i+19)*2.4,2+R(i+29)*5,.2),i%3?HU:HD,'paint',x,top+.6,z)}
+  a(cyl(7,7,.7,24),HD,'paint',-26,46.4,0);a(tor(5.4,.3,4,24),[.75,.55,.2],'paint',-26,46.9,0,X);
+  return a.done()}
+// a dragonfly-like flyer facing +x, body 34 long; its long blades are a model of their own
+function flyer(){const a=kit(),B1=[.12,.105,.085],B2=[.20,.155,.10];
+  a(prof([[-6,-3.2],[8,-3.8],[15,-2],[18,.4],[13,3.6],[4,5],[-6,4],[-9,1]],7.4,1.6),B1,'paint');a(prof([[7.5,1.6],[9,4.6],[13.4,3.4],[17.3,.6],[13,-.6]],5.4,1.2),[.55,.33,.12],'glass');
+  a.bar([-6,1,0],[-25,3.4,0],2.6,B2,'paint',10,1.0);a(prof([[-27,2],[-22,3],[-24,10],[-28,11]],.8,.2),B1,'paint');for(const s of[1,-1]){a(prof([[-27,0],[-20,0],[-23,8],[-26,8]],.7,.2),B1,'paint',mx(0,3,s*.4,s*1.2));a(cyl(2.1,2.5,9,12),B2,'paint',-3,3.6,s*4.6,0,0,X);a(cyl(1.7,1.7,.4,12),[1,.5,.16],'glow',-7.7,3.6,s*4.6,0,0,X);a.bar([4,-3,s*2.5],[7,-8,s*6],.45,DK,'metal',6);a.bar([-4,-3,s*2.5],[-5,-8,s*6],.45,DK,'metal',6);a.bar([4,-8,s*6],[10,-8,s*6],.4,DK,'metal',6);for(const x of[-3,1,5,9])a(new T.SphereGeometry(1.25,8,6),DK,'metal',x,3.4,s*3.6)}
+  return a.done()}
+const blade=()=>{const a=kit();a(prof([[0,-.45],[10,-1.5],[44,-1.25],[60,-.2],[60,.2],[40,1.1],[8,.9],[0,.45]],.34,.08),[.21,.17,.12],'glass',0,0,0,X);a.bar([0,0,0],[52,0,0],.42,[.07,.06,.05],'metal',5,.15);return a.done()};
+// cloth stretched over poles: height = highest pole pull, sagging between
+function cloth(nx,nz,lx,lz,h,col){const p=[],ix=[];for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx*2-1,v=j/nz*2-1;p.push(u*lx,Math.max(0,h(u*lx,v*lz,u,v)),v*lz);if(i<nx&&j<nz){const k=j*(nx+1)+i;ix.push(k,k+nx+1,k+1,k+1,k+nx+1,k+nx+2)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);return[g,col,'cloth']}
+function camp(kind){const a=kit(),R=k=>hs(k,2.2,kind*7+1),dark=[.075,.05,.038],iv=[.50,.40,.28],red=[.30,.075,.045];
+  if(kind===0){const pol=[[-52,0,50],[0,0,62],[52,0,50]];const h=(x,z,u,v)=>{let y=0;for(const[a0,b0,t]of pol)y=Math.max(y,t-1.05*Math.pow(Math.hypot((x-a0)*.62,(z-b0)*1.0),.93));return Math.max(y,20*(1-Math.pow(Math.abs(v),6))*(1-Math.pow(Math.abs(u),10)))*Math.min(1,(1-Math.pow(Math.abs(u),14))*3)};a(...cloth(52,28,92,50,h,dark));
+    for(let i=0;i<5;i++)a(...cloth(2,28,2.4,50.4,(x,z,u,v)=>h(-72+i*36+x,z,(-72+i*36)/92,v)+.5,i%2?iv:red).map((q,k)=>k?q:q.translate(-72+i*36,0,0)));
+    for(const[x,z,t]of pol)a.bar([x,0,z],[x,t+9,z],1,[.12,.08,.05],'wood',6);a(box(26,17,2,.4),[.02,.014,.01],'rubber',22,8.5,47);for(const x of[8,36])a.bar([x,0,54],[x,23,54],.7,[.14,.09,.05],'wood',5);a(...cloth(8,6,15,6.5,()=>.1,iv).map((q,k)=>k?q:q.applyMatrix4(mx(22,21,52,.16))));
+    for(const x of[-92,-52,0,52,92])for(const s of[1,-1])a.bar([x*.93,17,s*46],[x*1.12,0,s*76],.35,[.30,.24,.16],'wood',4)}
+  else{const h=(x,z)=>{const r=Math.hypot(x,z),an=Math.atan2(z,x);return r<34?58-r*.95+3*Math.sin(r*.09)*0:Math.max(0,25.7-(r-34)*(4.6)-.8*Math.abs(Math.sin(an*6)))};a(...cloth(40,40,42,42,h,iv));for(let i=0;i<12;i++){const u=i/12*2*PI;a.bar([Math.cos(u)*2,57,Math.sin(u)*2],[Math.cos(u)*34.5,26,Math.sin(u)*34.5],.9,red,'cloth',5);if(i%2)a.bar([Math.cos(u)*34,25,Math.sin(u)*34],[Math.cos(u)*62,0,Math.sin(u)*62],.3,[.30,.24,.16],'wood',4)}
+    a.bar([0,0,0],[0,78,0],1,[.12,.08,.05],'wood',6);a(prof([[0,64],[20,67],[15,70],[20,74],[0,77]],.4,.1),red,'cloth');a(box(13,20,2,.4),[.02,.014,.01],'rubber',8,10,38.6)}
+  for(let i=0;i<9;i++){const u=.5+R(i)*2.1,r=(kind?52:78)+R(i+10)*22,x=Math.cos(u)*r,z=Math.sin(u)*r*(kind?1:.85);if(i%3)a(box(7+R(i+20)*6,6+R(i+30)*5,7,.5),[.20,.125,.07],'wood',x,3.5,z,0,R(i+40)*3);else a(new T.SphereGeometry(4.4,12,9).scale(1,1.3,1),[.30,.15,.08],'skin',x,5,z)}
+  return a.done()}
+const folk=()=>{const a=kit();a(cone(7,30,10),[.17,.115,.075],'cloth',0,15,0);a(new T.SphereGeometry(4.6,10,8).scale(1,1.25,1),[.20,.135,.085],'cloth',0,32,0);a(cyl(4.6,6.6,8,10),[.24,.17,.11],'cloth',0,25,0);return a.done()};
+// a block of a mud-brick town, about 120 wide; lit windows face the viewer
+function town(sd){const a=kit(),R=k=>hs(k,sd*3.3+1,4.4),cs=[[.37,.255,.155],[.32,.215,.13],[.42,.30,.19]];
+  const bl=(x,z,w,d,h,c,k)=>{const g=new T.CylinderGeometry(.707*.90,.707,1,4,1).rotateY(PI/4).scale(w,h,d);a(g,c,'skin',x,h/2,z);a(box(w*.93,1.4,d*.93,.2),[c[0]*.8,c[1]*.8,c[2]*.8],'skin',x,h+.3,z);const n=Math.max(1,w/5|0);for(let f=0;f<h/7-1;f++)for(let i=0;i<n;i++){const q=R(k*13+f*5+i);if(q<.3)continue;a(box(1.1,2,.5,0),q>.66?WL:[.03,.02,.014],q>.66?'glow':'rubber',x+(i-(n-1)/2)*(w*.8/n),5+f*7,z+d*.5-(5+f*7)/h*d*.05+.1)}};
+  for(let i=0;i<17;i++){const u=(i+.5)/17*2-1,z=(R(i)-.5)*46-8*(i%2),w=11+R(i+20)*13,h=(11+R(i+40)*22)*(1.2-.55*Math.abs(u))+(i%5===2?10:0)-z*.18,c=cs[i%3];bl(u*56,z,w,11+R(i+60)*10,h,c,i);
+    const t=R(i+80);if(t>.70)a(new T.SphereGeometry(w*.40,18,9,0,2*PI,0,PI/2).scale(1,1.12,1),cs[(i+1)%3],'skin',u*56,h+.6,z);else if(t<.22){a(cyl(2.2,3.4,h*.8+14,8),c,'skin',u*56+w*.2,h+h*.4,z);a(cyl(3.1,2.4,3,8),cs[2],'skin',u*56+w*.2,h+h*.8+7,z);a(new T.SphereGeometry(2.6,10,6,0,2*PI,0,PI/2),c,'skin',u*56+w*.2,h+h*.8+8.5,z)}}
+  a(box(134,9,4,.4),cs[1],'skin',0,4.5,33);for(let i=0;i<5;i++){a(cyl(4,5,14,10),cs[0],'skin',-64+i*32,7,33);for(let k=0;k<5&&i<4;k++)a(box(2.6,2,4.2,.1),cs[1],'skin',-58+i*32+k*5,9.8,33)}
+  return a.done()}
+// the city's great hall: a wide dome with ribs, buttresses and four slim wind towers
+function keep(){const a=kit(),c=[.40,.28,.175],d=[.31,.205,.125];a(cyl(40,47,26,8),d,'skin',0,13,0);a(cyl(33,36,14,24),c,'skin',0,33,0);a(new T.SphereGeometry(32,36,18,0,2*PI,0,PI/2).scale(1,1.05,1),c,'skin',0,40,0);for(let i=0;i<16;i++){const u=i/16*2*PI;a(new T.TorusGeometry(32.4,.8,5,16,PI/2).scale(1,1.05,1),d,'skin',0,40,0,0,u);a(box(3,10,1.2,0),i%3?WL:[.03,.02,.015],i%3?'glow':'rubber',mx(0,33,0,0,u+.2).multiply(mx(0,0,35)));a(prof([[0,0],[14,0],[3,26],[0,28]],4,.4),d,'skin',mx(0,0,0,0,u).multiply(mx(41,0,0)))}
+  a(cyl(4,6,9,12),d,'skin',0,77,0);a.bar([0,80,0],[0,100,0],1,[.5,.36,.14],'metal',6,.2);for(const[x,z,h]of[[-52,14,84],[54,10,96],[-34,-40,104],[38,-38,78]]){a(cyl(4.4,7.5,h,10),c,'skin',x,h/2,z);a(cyl(6.4,4.6,7,10),d,'skin',x,h+3,z);for(let k=0;k<6;k++)a(box(1.4,3,.8,0),WL,'glow',mx(x,h+3,z,0,k*PI/3).multiply(mx(0,0,5.7)));a(cone(5.4,13,10),d,'skin',x,h+13,z)}return a.done()}
+const OUT={},t0=Date.now();const only=process.argv[2]&&process.argv[2].split(',').filter(Boolean),dirS=new URL('../src/',import.meta.url),oldM=only?JSON.parse(fs.readFileSync(new URL('models.json',dirS))):{},oldB=only?fs.readFileSync(new URL('models.bin',dirS)):null;
+// node tools/make-models.mjs            every model;   node tools/make-models.mjs town0,keep   only these, the others are kept
+const put=(k,mk)=>{if(only&&!only.includes(k)&&oldM[k]){OUT[k]=null;return}const g=mk();OUT[k]=g;g.computeBoundingBox();const b=g.boundingBox;console.log(k,g.attributes.position.count,'v',g.index.count/3,'t',b.min.toArray().map(Math.round).join(),'..',b.max.toArray().map(Math.round).join(),((Date.now()-t0)/1000).toFixed(0)+'s')};
+put('nomad',()=>{const g=mergeGeometries([simp(nomad(),9000,.01).toNonIndexed(),nomadGear()]);g.scale(22.5,22.5,22.5);return bake(g,40,undefined,9)});
+put('gunship',()=>bake(tess(gunship,11),32,undefined,24));put('drone',()=>bake(drone(),24));put('raider',()=>bake(simp(mergeVertices(tess(raider,11),1e-4),42000,.004),28,0,24));
+put('scarab',()=>bake(both(scarab(),15000,.01),32,0,26));put('golem',()=>bake(both(golem(),15000,.01),32,0,34));put('wraith',()=>bake(both(wraith(),11000,.01),28,undefined,22));put('maw',()=>bake(maw(),28,undefined,.9));
+for(const[k,f]of Object.entries({knife,bomb,missile,spike,harpoon,drum,flask,spice}))put(k,()=>bake(f(),24));
+[[11],[29],[53],[71]].forEach(([s],i)=>put('rock'+i,()=>bake(simp(rockModel([0,8,0],[14,13+i,13],13+i,s,.62,1.5),2600,.02),32,0,14)));
+put('shard',()=>bake(simp(rockModel([0,0,0],[8,12,8],10,17,.6,1),900,.03),24));
+[3,8].forEach((s,i)=>put('arch'+i,()=>bake(simp(overhang(s),9000,.02),36,-22,70)));[2,6].forEach((s,i)=>put('pillar'+i,()=>bake(simp(pillar(s),4500,.02),28,undefined,60)));
+[0,1,2].forEach(k=>put('butte'+k,()=>bake(simp(butte(k),9000,.01),32,0,40)));
+put('harvester',()=>bake(simp(mergeVertices(tess(harvester,9),1e-4),26000,.004),24,0,26));put('flyer',()=>bake(flyer(),16));put('blade',()=>bake(blade(),4));put('tent0',()=>bake(tess(()=>camp(0),26),24,0,40));put('tent1',()=>bake(tess(()=>camp(1),26),24,0,36));put('folk',()=>bake(folk(),12,0,20));
+put('town0',()=>bake(simp(mergeVertices(town(1),1e-4),6500,.004),20,0,24));put('town1',()=>bake(simp(mergeVertices(town(2),1e-4),6500,.004),20,0,24));put('keep',()=>bake(simp(mergeVertices(tess(keep,16),1e-4),6000,.004),20,0,34));
 const meta={},buf=[];let off=0;const add=a=>{const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength),pad=(4-b.length%4)%4;buf.push(b,Buffer.alloc(pad));const o=off;off+=b.length+pad;return o};
-for(const[k,g]of Object.entries(OUT)){const n=g.attributes.position.count,A=g.attributes;let s=0;for(const v of A.position.array)s=Math.max(s,Math.abs(v));const p=new Int16Array(n*4),q=new Int8Array(n*4),c=new Uint8Array(n*4),an=new Uint8Array(n*4);
+for(const[k,g]of Object.entries(OUT)){if(!g){const m=oldM[k],c=(o,l)=>add(new Uint8Array(oldB.buffer,oldB.byteOffset+o,l));meta[k]={...m,p:c(m.p,m.n*8),q:c(m.q,m.n*4),c:c(m.c,m.n*4),a:c(m.a,m.n*4),x:c(m.x,m.i*m.w)};continue}const n=g.attributes.position.count,A=g.attributes;let s=0;for(const v of A.position.array)s=Math.max(s,Math.abs(v));const p=new Int16Array(n*4),q=new Int8Array(n*4),c=new Uint8Array(n*4),an=new Uint8Array(n*4);
   for(let i=0;i<n;i++){for(let j=0;j<3;j++){p[i*4+j]=Math.round(A.position.array[i*3+j]/s*32767);q[i*4+j]=Math.round(A.normal.array[i*3+j]*127);c[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,A.col.array[i*4+j])))*255)}p[i*4+3]=A.col.array[i*4+3];c[i*4+3]=Math.round(Math.min(1,Math.max(0,A.ao.array[i]))*255);an[i*4]=A.an.array[i*4];an[i*4+1]=A.an.array[i*4+1];an[i*4+2]=Math.round(A.an.array[i*4+2]*.255)}
   const I=n<65536?new Uint16Array(g.index.array):new Uint32Array(g.index.array);meta[k]={s,n,i:I.length,w:I.BYTES_PER_ELEMENT,p:add(p),q:add(q),c:add(c),a:add(an),x:add(I)}}
 fs.writeFileSync(new URL('../src/models.bin',import.meta.url),Buffer.concat(buf));fs.writeFileSync(new URL('../src/models.json',import.meta.url),JSON.stringify(meta));console.log('bytes',off);
