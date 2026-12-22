@@ -10,6 +10,7 @@ export function sfx(k,d=10){if(off||!C||C.state!=='running')return;const n=C.cur
   else if(k==='cannon'){burst(1400,70,.75,.75*v);tone(95,34,.5,.6*v)}
   else if(k==='hit'){burst(900,60,.6,.5*v);tone(70,30,.35,.35*v)}
   else if(k==='boom'){burst(700,38,1.7,.95*v);tone(62,24,1.1,.75*v)}
+  else if(k==='plane'){for(const f of[82,85,124]){tone(f,f*1.16,1.9,.16*v,'sawtooth');tone(f*1.16,f*.86,1.9,.16*v,'sawtooth',1.8)}burst(420,240,3.4,.20*v)}
   else if(k==='tap'){burst(1800,900,.05,.10)}
   else if(k==='coin'){tone(880,880,.12,.07,'triangle');tone(1320,1320,.2,.07,'triangle',.07)}
   else if(k==='build'){burst(500,200,.12,.3);burst(700,260,.12,.3,'lowpass',.7,.16);tone(330,330,.25,.06,'triangle',.3)}

@@ -8,9 +8,9 @@ for(const[a,b]of W.adj){LAND[a].add(b);LAND[b].add(a)}for(const[a,b]of W.sea){SE
 export const NB={};for(const id of IDS)NB[id]=new Set([...LAND[id],...SEA[id]]);
 export const MOUNTAIN=new Set(['per','mex','sca','bal','irn','kaz']);
 
-export const UNITS={i:{gold:10,oil:0,att:2,def:3,move:1},a:{gold:20,oil:0,att:3,def:3,move:1},t:{gold:25,oil:1,att:7,def:5,move:2},s:{gold:10,oil:0,att:0,def:0,move:2},w:{gold:30,oil:0,att:0,def:0,move:1}};
+export const UNITS={i:{gold:10,oil:0,att:2,def:3,move:1},a:{gold:20,oil:0,att:3,def:3,move:1},t:{gold:25,oil:1,att:7,def:5,move:2},s:{gold:10,oil:0,att:0,def:0,move:2},w:{gold:30,oil:0,att:0,def:0,move:1},f:{gold:40,oil:1,att:0,def:0,move:3}};
 export const CARGO=6,SINK=2; // units one port level can send over the sea in a turn; units a warship sinks before they land
-export const BUILD=['market','lab','barracks','factory','walls','port'],BCOST=[20,40,60];
+export const BUILD=['market','lab','barracks','factory','walls','port','airfield'],BCOST=[20,40,60];
 export const TECH={army:['engines','gunnery','elite'],eco:['trade','drilling','logistics'],know:['maps','universities','satellites']},TCOST=[10,20,35];
 export const GOAL=.6,ORDER=['i','a','t']; // who takes the damage first
 // gold: what rivals earn compared with a person. ratio: how sure they want to be before attacking. human: how much they like to go for a person.
@@ -34,15 +34,15 @@ export function newGame({players,diff='normal',seed=Math.floor(Math.random()*2**
   // capitals: on a continent with room around, as far from one another as the map allows
   const good=IDS.filter(id=>LAND[id].size>=2);let best=null;
   for(let k=0;k<400;k++){const c=[];while(c.length<players.length){const id=pick(G,good);if(!c.includes(id))c.push(id)}let m=99,sum=0;c.forEach((a,i)=>c.slice(i+1).forEach(b=>{m=Math.min(m,D[a][b]);sum+=Math.min(4,D[a][b])}));const s=m*100+sum+rnd(G);if(!best||s>best.s)best={s,c}}
-  for(const id of IDS){const r=rnd(G);G.T[id]={o:-1,cap:0,b:{market:0,lab:0,barracks:0,factory:0,walls:0,port:0},w:0,wd:0,u:{i:r<.30?0:r<.72?1:r<.94?2:3,a:0,t:0},d:none(),r:{i:0,v:0,w:0,c:0},built:0,site:null}}
-  players.forEach((p,i)=>{const cap=best.c[i];G.P.push({n:p.n,c:p.c,human:!!p.human,kind:p.kind||null,gold:40,oil:0,sci:0,tech:{army:0,eco:0,know:0},branch:null,cap,out:0,known:[],met:[],news:[],kills:0,lands:0});
+  for(const id of IDS){const r=rnd(G);G.T[id]={o:-1,cap:0,b:{market:0,lab:0,barracks:0,factory:0,walls:0,port:0,airfield:0},w:0,wd:0,f:0,fd:0,fort:0,frz:0,u:{i:r<.30?0:r<.72?1:r<.94?2:3,a:0,t:0},d:none(),r:{i:0,v:0,w:0,c:0,f:0},built:0,site:null}}
+  players.forEach((p,i)=>{const cap=best.c[i];G.P.push({n:p.n,c:p.c,human:!!p.human,kind:p.kind||null,gold:40,oil:0,sci:0,tech:{army:0,eco:0,know:0},branch:null,cap,cmd:p.cmd||null,cool:6,mis:null,out:0,known:[],met:[],news:[],kills:0,lands:0});
     Object.assign(G.T[cap],{o:i,cap:1,u:{i:4,a:0,t:0}});G.S.push({id:G.next++,o:i,at:cap,d:0});for(const n of LAND[cap])if(G.T[n].u.i>1&&rnd(G)<.7)G.T[n].u.i=1});
   // sites at random, with an oil field and a mine never too far from anyone
   const free=()=>IDS.filter(id=>!G.T[id].cap&&!G.T[id].site);const near=kind=>{for(const p of G.P)if(!IDS.some(id=>G.T[id].site===kind&&D[p.cap][id]<=2)){const l=free().filter(id=>D[p.cap][id]<=2);if(l.length)G.T[pick(G,l)].site=kind}};
   near('oil');near('mine');const n={oil:7,mine:6,lab:5};for(const k in n)while(IDS.filter(id=>G.T[id].site===k).length<n[k]&&free().length)G.T[pick(G,free())].site=k;
   G.P.forEach((p,i)=>look(G,i));return G}
 // a game saved by an older version gets what was added since
-export function upgrade(G){for(const k of['pact','mood','war'])G[k]??={};G.offers??=[];for(const id of IDS){const t=G.T[id];t.b.port??=0;t.w??=0;t.wd??=0;t.r={i:0,v:0,w:0,c:0,...t.r}}for(const p of G.P)p.met??=G.P.map((_,i)=>i).filter(i=>IDS.some(id=>G.T[id].o===i&&p.known.includes(id)&&G.P[i]!==p));return G}
+export function upgrade(G){for(const k of['pact','mood','war'])G[k]??={};G.offers??=[];for(const id of IDS){const t=G.T[id];t.b.port??=0;t.b.airfield??=0;for(const k of['w','wd','f','fd','fort','frz'])t[k]??=0;t.r={i:0,v:0,w:0,c:0,f:0,...t.r}}for(const p of G.P){p.cmd??=null;p.cool??=Math.max(6,G.round);p.mis??=null}for(const p of G.P)p.met??=G.P.map((_,i)=>i).filter(i=>IDS.some(id=>G.T[id].o===i&&p.known.includes(id)&&G.P[i]!==p));return G}
 
 // ---- what a player sees
 export function sight(G,p){const v=new Set();const eye=id=>{v.add(id);for(const n of NB[id])v.add(n)};for(const id of IDS)if(G.T[id].o===p)eye(id);for(const s of G.S)if(s.o===p)eye(s.at);if(has(G.P[p],'satellites'))for(const id of G.P[p].known)v.add(id);return v}
@@ -57,11 +57,11 @@ export function income(G,p){const r={gold:0,oil:0,sci:0};for(const id of IDS)if(
 
 // ---- building and recruiting. each returns null when allowed, or the reason why not
 export const coastal=id=>SEA[id].size>0;
-export function whyBuild(G,id,b){const t=G.T[id],p=G.P[t.o];if(b==='port'&&!coastal(id))return'coast';if(b==='factory'&&!has(p,'engines'))return'engines';if(t.b[b]>=3)return'max';if(t.built)return'built';if(p.gold<BCOST[t.b[b]])return'gold';return null}
+export function whyBuild(G,id,b){const t=G.T[id],p=G.P[t.o];if(b==='port'&&!coastal(id))return'coast';if((b==='factory'||b==='airfield')&&!has(p,'engines'))return'engines';if(t.b[b]>=3)return'max';if(t.built)return'built';if(p.gold<BCOST[t.b[b]])return'gold';return null}
 export function build(G,id,b){if(whyBuild(G,id,b))return false;const t=G.T[id];G.P[t.o].gold-=BCOST[t.b[b]];t.b[b]++;t.built=1;return true}
-export const room=(G,id,k)=>{const t=G.T[id];return k==='w'?t.b.port-t.r.w:k==='i'||k==='s'?2+2*t.b.barracks-t.r.i:t.b.factory-t.r.v};
-export function whyRecruit(G,id,k){const t=G.T[id],p=G.P[t.o],u=UNITS[k];if(k==='t'&&!has(p,'engines'))return'engines';if(k==='a'&&!has(p,'gunnery'))return'gunnery';if((k==='t'||k==='a')&&!t.b.factory)return'factory';if(k==='w'&&!t.b.port)return'port';if(room(G,id,k)<1)return'room';if(p.gold<u.gold)return'gold';if(p.oil<u.oil)return'oil';return null}
-export function recruit(G,id,k){if(whyRecruit(G,id,k))return false;const t=G.T[id],p=G.P[t.o];p.gold-=UNITS[k].gold;p.oil-=UNITS[k].oil;t.r[k==='w'?'w':k==='i'||k==='s'?'i':'v']++;if(k==='w'){t.w++;t.wd++;return true}if(k==='s')G.S.push({id:G.next++,o:t.o,at:id,d:1});else{t.u[k]++;t.d[k]++}return true}
+export const room=(G,id,k)=>{const t=G.T[id];return k==='w'?t.b.port-t.r.w:k==='f'?t.b.airfield-t.r.f:k==='i'||k==='s'?2+2*t.b.barracks-t.r.i:t.b.factory-t.r.v};
+export function whyRecruit(G,id,k){const t=G.T[id],p=G.P[t.o],u=UNITS[k];if(k==='t'&&!has(p,'engines'))return'engines';if(k==='a'&&!has(p,'gunnery'))return'gunnery';if((k==='t'||k==='a')&&!t.b.factory)return'factory';if(k==='w'&&!t.b.port)return'port';if(k==='f'&&!t.b.airfield)return'airfield';if(room(G,id,k)<1)return'room';if(p.gold<u.gold)return'gold';if(p.oil<u.oil)return'oil';return null}
+export function recruit(G,id,k){if(whyRecruit(G,id,k))return false;const t=G.T[id],p=G.P[t.o];p.gold-=UNITS[k].gold;p.oil-=UNITS[k].oil;t.r[k==='w'||k==='f'?k:k==='i'||k==='s'?'i':'v']++;if(k==='w'){t.w++;t.wd++;return true}if(k==='f'){t.f++;t.fd++;return true}if(k==='s')G.S.push({id:G.next++,o:t.o,at:id,d:1});else{t.u[k]++;t.d[k]++}return true}
 
 // ---- research
 export function research(G,p){const P=G.P[p],done=[];while(P.branch&&P.tech[P.branch]<3&&P.sci>=TCOST[P.tech[P.branch]]){P.sci-=TCOST[P.tech[P.branch]];done.push(TECH[P.branch][P.tech[P.branch]]);P.tech[P.branch]++;if(P.tech[P.branch]>=3)P.branch=null}return done}
@@ -89,7 +89,7 @@ export function whyMarch(G,a,b,u){const t=G.T[a],p=t.o,f=fresh(G,a),n=count(u),w
 export const attackOf=(P,u)=>u.i*(P&&has(P,'elite')?3:2)+u.a*3+u.t*7;
 // what happens to an army on the water. warships sink each other one for one; every enemy ship left over sinks SINK units, every escort left over opens a wall like artillery does
 export function crossing(G,b,u){const e=u.w||0,d=G.T[b].w,gone=Math.min(e,d),left=d-gone;let n=left*SINK;const v={i:u.i,a:u.a,t:u.t},sunk=none();for(const k of ORDER){const x=Math.min(v[k],n);v[k]-=x;sunk[k]=x;n-=x}return{u:v,esc:e-gone,gone,left,sunk}}
-export function defenceOf(G,id,guns=0){const t=G.T[id];const s=t.u.i*3+t.u.a*3+t.u.t*5,m=1+.25*Math.max(0,t.b.walls-guns)+(MOUNTAIN.has(id)?.25:0);return Math.ceil(s*m-1e-9)}
+export function defenceOf(G,id,guns=0){const t=G.T[id];const s=t.u.i*3+t.u.a*3+t.u.t*5,m=1+.25*Math.max(0,t.b.walls-guns)+(MOUNTAIN.has(id)?.25:0)+(t.fort?.5:0);return Math.ceil(s*m-1e-9)}
 // the winner pays the loser's total, times loser / winner: a close fight costs nearly all of it, an army twice as strong pays half, one ten times as strong almost nothing
 export const damage=(win,lose)=>win>0?lose*lose/win:0;
 function hurt(u,dmg,val){const l={...u};for(const k of ORDER)while(l[k]&&dmg>=val[k]&&count(l)>1){l[k]--;dmg-=val[k]}return l}
@@ -109,17 +109,27 @@ function arrive(G,p,from,b,u,sea){const t=G.T[b],P=G.P[p];let guns=0,esc=u.w||0,
 function home(G,p,from,b,n){if(!n)return;const q=G.T[from].o===p?from:[...SEA[b]].find(x=>G.T[x].o===p);if(q){G.T[q].w+=n;G.T[q].wd+=n}}
 // how a player feels about another, -100 to 100, only kept for computer rivals
 export function grudge(G,q,p,n){if(G.P[q].human)return;const m=G.mood[q]??={};m[p]=Math.max(-100,Math.min(100,(m[p]||0)-n))}
-function take(G,b,p,u){const t=G.T[b];t.o=p;t.u={...u};t.d={...u};t.r={i:0,v:0,w:0,c:0};t.built=1;t.b.walls=Math.max(0,t.b.walls-1);G.S=G.S.filter(s=>s.at!==b||s.o===p)}
+function take(G,b,p,u){const t=G.T[b];t.o=p;t.u={...u};t.d={...u};t.r={i:0,v:0,w:0,c:0,f:0};t.f=t.fd=t.fort=t.frz=0;t.built=1;t.b.walls=Math.max(0,t.b.walls-1);G.S=G.S.filter(s=>s.at!==b||s.o===p)}
 function fall(G,q,by,ev){G.P[q].out=G.round;G.S=G.S.filter(s=>s.o!==q);G.sea=G.sea.filter(s=>s.p!==q);G.offers=G.offers.filter(o=>o.from!==q&&o.to!==q);ev.out=q;const l=G.P.filter(p=>!p.out);if(l.length===1)G.over={p:by,how:'conquest'}}
 export function march(G,a,b,u){if(whyMarch(G,a,b,u))return null;const t=G.T[a],p=t.o,sea=bySea(a,b);for(const k of ORDER)t.u[k]-=u[k];t.w-=u.w||0;if(sea)t.r.c+=count(u);
   if(sea){G.sea.push({p,a,b,u:{...u},r:G.round});return{kind:'sail',p,a,b,u:{...u}}}return note(G,arrive(G,p,a,b,u))}
 export function scoutGo(G,s,b){const r=reach(G,s.at,s.o,range(G.P[s.o],'s'),true)[b];if(!r||s.d)return null;const a=s.at;s.at=b;s.d=1;look(G,s.o);return{kind:'scout',p:s.o,a,b}}
+// ---- planes. they live in cities with an airfield and fly over anything, FLY territories far, there and back in one turn
+export const FLY=3;
+export function flights(a){const d={[a]:0},q=[a];while(q.length){const x=q.shift();if(d[x]<FLY)for(const n of NB[x])if(d[n]===undefined){d[n]=d[x]+1;q.push(n)}}delete d[a];return d}
+export const planes=(G,id)=>G.T[id].f-G.T[id].fd;
+export function whyFly(G,a,b,n){const p=G.T[a].o,t=G.T[b];if(n<1)return'none';if(n>planes(G,a))return'acted';if(!flights(a)[b])return'far';if(t.o===p)return t.b.airfield?null:'airfield';if(truce(G,p,t.o))return'truce';return null}
+// to an own airfield: they move there. to anybody else's city: planes guarding it shoot down one each and are lost too, every wall level keeps one plane off, and each of the rest destroys a unit
+export function fly(G,a,b,n){if(whyFly(G,a,b,n))return null;const s=G.T[a],t=G.T[b],p=s.o;if(t.o===p){s.f-=n;t.f+=n;t.fd+=n;return{kind:'rebase',p,a,b,n}}
+  const gone=Math.min(n,t.f),stop=Math.min(n-gone,t.b.walls),hit=none();let x=n-gone-stop;for(const k of ORDER){hit[k]=Math.min(t.u[k],x);x-=hit[k]}
+  s.f-=gone;s.fd+=n-gone;t.f-=gone;t.fd=Math.min(t.fd,t.f);for(const k of ORDER){t.u[k]-=hit[k];t.d[k]=Math.min(t.d[k],t.u[k])}G.P[p].kills+=count(hit);if(t.o>=0)grudge(G,t.o,p,6);
+  return note(G,{kind:'raid',p,a,b,n,was:t.o,gone,stop,hit})}
 // tell the people it concerns what happened while they were not looking
-function note(G,ev){if(ev.kind==='battle'||ev.kind==='sunk')G.P.forEach((P,q)=>{if(P.human&&q!==ev.p&&(ev.was===q||ev.out!==undefined))P.news.push({p:ev.p,b:ev.b,was:ev.was,win:ev.win,tie:ev.tie||0,out:ev.out??-1,cap:ev.cap||0})});return ev}
+function note(G,ev){if(ev.kind==='battle'||ev.kind==='sunk'||ev.kind==='raid')G.P.forEach((P,q)=>{if(P.human&&q!==ev.p&&(ev.was===q||ev.out!==undefined))P.news.push({p:ev.p,b:ev.b,was:ev.was,win:ev.win,tie:ev.tie||0,out:ev.out??-1,cap:ev.cap||0,...(ev.kind==='raid'?{raid:count(ev.hit)}:{})})});return ev}
 
 // ---- turns
 export function beginTurn(G){const p=G.cur,P=G.P[p],mine=owned(G,p),out={arrivals:[],tech:[]};
-  for(const id of mine){const t=G.T[id];t.d=none();t.wd=0;t.r={i:0,v:0,w:0,c:0};t.built=0}for(const s of G.S)if(s.o===p)s.d=0;
+  for(const id of mine){const t=G.T[id];t.d=t.frz?{...t.u}:none();t.wd=t.frz?t.w:0;t.fd=t.frz?t.f:0;t.fort=t.frz=0;t.r={i:0,v:0,w:0,c:0,f:0};t.built=0}for(const s of G.S)if(s.o===p)s.d=0;
   const inc=income(G,p);P.gold+=inc.gold;P.oil+=inc.oil;P.sci+=inc.sci;out.inc=inc;out.tech=research(G,p);
   if(owned(G,p).length>=goalLands())G.over={p,how:'domination'};return out}
 // one ship of armies lands: call until null

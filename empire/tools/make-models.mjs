@@ -188,6 +188,21 @@ function port(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));
   a(box(5,2.6,3,.03),[.33,.28,.23],'facade',4.6,1.75,-1);a(prof([[-1.6,0],[0,.9],[1.6,0]],5.2,.02),[.20,.21,.22],'metal',4.6,3.05,-1);a(box(3,.5,.05,0),[1,1,1],'team',4.6,2.55,.53);
   const K=[[.30,.09,.05],[.07,.17,.27],[.36,.25,.07],[.14,.24,.14],[.33,.33,.32]];for(let i=0;i<14;i++)a(box(2.0,.82,.80,0),K[(i*7)%5],'metal',-1.2-(i%3)*2.15,.86+Math.floor(i/6)*.84,-2.3+(Math.floor(i/3)%2)*.9);
   for(const x of[-.7,1.7])for(const z of[.2,2.6]){bar([x,.45,z],[x,6.2,z*.5+.7]);}bar([-.7,3,.7],[1.7,3,.7],.09);bar([-.7,3,2.2],[1.7,3,2.2],.09);a(box(3,.4,2,.03),[.46,.20,.05],'metal',.5,6.3,1.4);for(const x of[.1,.9])bar([x,6.6,-2.6],[x,6.6,7.6],.12);for(let i=0;i<9;i++)bar([.1,6.6,-2.4+i*1.2],[.9,6.6,-1.8+i*1.2],.05);bar([.5,6.5,1],[.5,9,1],.14);bar([.5,9,1],[.5,6.7,7.2],.05);bar([.5,9,1],[.5,6.7,-2.4],.05);a(box(.9,.8,1,.03),[.6,.6,.58],'metal',.5,5.7,2.4);bar([.5,6.5,5.8],[.5,2.6,5.8],.03,[.1,.1,.1]);a(box(1.9,.76,.78,0),K[1],'metal',.5,2.2,5.8);a(cyl(.12,.12,.12,6),[1,.4,.15],'lamp',.5,9.1,1);return mergeGeometries(p)}
+// a twin-engined bomber, nose toward +z
+function plane(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const GR=[.25,.28,.24],LG=[.40,.43,.44],DK=[.08,.08,.08];
+  const ring=(w,h,y)=>{const r=[];for(let i=0;i<14;i++){const u=i/14*2*PI;r.push([-Math.sin(u)*w,Math.cos(u)*h+y])}return r};const S=[[-7.2,.16,.24,.55],[-5.2,.42,.55,.35],[-2,.78,.92,.05],[1.8,.86,1.0,0],[4.6,.76,.86,-.05],[6.3,.5,.55,-.15],[7.1,.16,.18,-.2]];
+  for(let i=0;i<S.length-1;i++){const q=S[i],r=S[i+1];a(loft(ring(q[1],q[2],-q[3]),q[0],ring(r[1],r[2],-r[3]),r[0]),GR,'metal',0,0,0,PI/2)}
+  a(new T.SphereGeometry(.62,16,10),GL,'glass',0,.72,3.6,0,0,0);a(new T.SphereGeometry(.42,14,8),GL,'glass',0,-.05,6.55);
+  for(const q of[-1,1]){const o=r=>q>0?r:r.reverse(),w=loft(o([[0,-1.5],[q*8.4,-.75],[q*8.4,.35],[0,1.75]]),-.10,o([[0,-1.3],[q*8.3,-.6],[q*8.3,.2],[0,1.4]]),.12);a(w,LG,'metal',0,.02,.6,0,0,q*.05);a(box(1.5,.05,1.0,0),[1,1,1],'team',q*6.6,.50,.38,0,0,q*.05);
+    a(cyl(.52,.36,3.4,16),GR,'metal',q*3.1,.12,1.6,X);a(cyl(.54,.50,.5,16),DK,'metal',q*3.1,.12,3.1,X);a(new T.ConeGeometry(.20,.6,10),LG,'metal',q*3.1,.12,3.6,X);for(let i=0;i<3;i++)a(box(.16,2.5,.05,0),DK,'metal',q*3.1,.12,3.52,0,0,i*PI/3);
+    a(loft(o([[0,-.8],[q*2.9,-.45],[q*2.9,.25],[0,.8]]),-.05,o([[0,-.7],[q*2.8,-.35],[q*2.8,.15],[0,.7]]),.06),LG,'metal',0,.55,-6.2);a(box(.10,1.5,1.2,.02),[1,1,1],'team',q*2.75,.95,-6.3)}
+  return mergeGeometries(p)}
+// runway, apron, hangar and control tower
+function airfield(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const TA=[.12,.12,.125],CO=[.33,.32,.30],Wt=[.75,.75,.72];
+  a(box(5,.5,26,.03),TA,'concrete',-5.5,0,0);a(box(12,.44,12,.03),CO,'concrete',2.6,0,-2);a(box(4,.42,3,.03),TA,'concrete',-2,0,9);
+  for(let i=0;i<8;i++)a(box(.28,.02,1.5,0),Wt,'concrete',-5.5,.26,-9+i*2.6);for(const z of[-11.8,11.8])for(let i=0;i<5;i++)a(box(.35,.02,1.4,0),Wt,'concrete',-7+i*.75,.26,z);for(const q of[-1,1])for(let i=0;i<9;i++)a(new T.SphereGeometry(.11,6,4),[1,.8,.45],'lamp',-5.5+q*2.7,.32,-12+i*3);
+  const arc=[];for(let i=0;i<=12;i++){const u=PI*i/12;arc.push([-Math.cos(u)*3.4,Math.sin(u)*3.2])}a(prof(arc,6.5,.02),[.27,.29,.28],'metal',6,.2,-8.6);a(box(4.8,2.3,.12,0),[.09,.10,.11],'metal',6,1.35,-5.3);a(box(3.2,.4,.12,0),[1,1,1],'team',6,2.85,-5.3);
+  a(box(1.5,4.6,1.5,.03),CO,'concrete',7.4,2.3,5.6);a(box(2.6,1.2,2.6,.05),GL,'glass',7.4,5.2,5.6);a(box(2.9,.22,2.9,.03),CO,'concrete',7.4,5.9,5.6);a(cyl(.03,.03,1.6,6),MT,'metal',7.4,6.7,5.6);a(new T.SphereGeometry(.12,6,5),[1,.25,.12],'lamp',7.4,7.5,5.6);a(box(4,1.6,2.4,.03),[.42,.40,.36],'facade',4.2,.95,6.4);return mergeGeometries(p)}
 function bunkerWall(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const n=26,R=10,CO=[.34,.32,.29];
   for(let i=0;i<n;i++){const u=(i+.5)/n*2*PI;if(i===6)continue;const x=Math.sin(u)*R,z=Math.cos(u)*R,w=2*R*Math.sin(PI/n)-.07;const M=mx(x,0,z,0,u);p.push(P(prof([[-.75,0],[-.75,.35],[-.24,.9],[-.17,3.0],[.17,3.0],[.24,.9],[.75,.35],[.75,0]],w,.03),[CO[0]*(.9+(i*7%5)*.05),CO[1]*(.9+(i*7%5)*.05),CO[2]*(.9+(i*7%5)*.05)],MAT.concrete,M));
     p.push(P(tube([[-w/2,3.2,0],[-w/4,3.45,.12],[0,3.2,0],[w/4,3.45,-.12],[w/2,3.2,0]],.035,20),MT,MAT.metal,M))}
@@ -225,7 +240,7 @@ function sloppy(g,target){const w=mergeVertices((()=>{const h=new T.BufferGeomet
 function compact(g,o){const map=new Map(),A={};for(const k in g.attributes)A[k]=[];const I=[];for(const i of o){let j=map.get(i);if(j===undefined){j=map.size;map.set(i,j);for(const k in g.attributes){const a=g.attributes[k];for(let c=0;c<a.itemSize;c++)A[k].push(a.array[i*a.itemSize+c])}}I.push(j)}const h=new T.BufferGeometry();for(const k in A)h.setAttribute(k,new T.Float32BufferAttribute(A[k],g.attributes[k].itemSize));h.setIndex(I);return h}
 const tess=(f,e)=>{TE=e;const g=f();TE=0;return g};
 const OUT={};const put=(k,g)=>{OUT[k]=g;console.log(k,g.attributes.position.count,'v',g.index.count/3,'t')};
-const ONLY=(process.env.ONLY||'').split(',').filter(Boolean),NEW={ship:()=>bake(tess(ship,1.6),0,32,false),port:()=>bake(port(),0,24)}; // ONLY=ship,port adds or replaces just those in an existing models.bin
+const ONLY=(process.env.ONLY||'').split(',').filter(Boolean),NEW={ship:()=>bake(tess(ship,1.6),0,32,false),port:()=>bake(port(),0,24),plane:()=>bake(tess(plane,1.6),0,32,false),airfield:()=>bake(airfield(),0,24)}; // ONLY=ship,port adds or replaces just those in an existing models.bin
 if(ONLY.length)for(const k of ONLY)put(k,NEW[k]());else{
 {const t=bake(tess(tank,.45),0,56);put('tank',t);LO=true;put('tankL',bake(tess(tank,1.4),0,40));LO=false}
 {const t=bake(tess(howitzer,.45),0,48);put('gun',t);LO=true;put('gunL',bake(tess(howitzer,1.4),0,40));LO=false}
