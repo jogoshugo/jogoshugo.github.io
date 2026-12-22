@@ -13,8 +13,8 @@ function fronts(G,p,mine){const d={},q=[];for(const id of mine)if([...NB[id]].so
 const threat=(G,p,id)=>{let s=0;for(const n of LAND[id]){const t=G.T[n];if(t.o>=0&&t.o!==p)s+=attackOf(G.P[t.o],t.u)}for(const n of SEA[id]){const t=G.T[n];if(t.o>=0&&t.o!==p)s+=attackOf(G.P[t.o],t.u)*.5}return s};
 function worth(G,p,b,K,D){const t=G.T[b],c=contOf(b),left=CONT[c].filter(x=>G.T[x].o!==p).length;let w=1+1.6/left+(t.site?1.1:0)+(t.cap?2.2:0)+(t.b.market+t.b.lab+t.b.factory)*.25;if(t.o>=0){w*=K.player;const q=G.P[t.o];if(q.human)w*=D.human;const n=owned(G,t.o).length;if(n>=14)w*=1+(n-13)*.12;if(n<=2)w*=1.4}return w}
 
-function best(G,p,K,D){let top=null;for(const a of owned(G,p)){const f=spare(G,a);if(count(f)<1)continue;const P=G.P[p],R={};for(const k of['i','a','t'])if(f[k])R[k]=reach(G,a,p,range(P,k));const goals=new Set(Object.values(R).flatMap(r=>Object.keys(r)));
-    for(const b of goals){const t=G.T[b];if(t.o===p||truce(G,p,t.o))continue;const u=none();for(const k in R)if(R[k][b])u[k]=f[k];if(count(u)<1)continue;const sea=!LAND[a].has(b)&&SEA[a].has(b);
+function best(G,p,K,D,hits){let top=null;for(const a of owned(G,p)){const f=spare(G,a);if(count(f)<1)continue;const P=G.P[p],R={};for(const k of['i','a','t'])if(f[k])R[k]=reach(G,a,p,range(P,k));const goals=new Set(Object.values(R).flatMap(r=>Object.keys(r)));
+    for(const b of goals){const t=G.T[b];if(t.o===p||truce(G,p,t.o)||(hits<1&&t.o>=0&&G.P[t.o].human))continue;const u=none();for(const k in R)if(R[k][b])u[k]=f[k];if(count(u)<1)continue;const sea=!LAND[a].has(b)&&SEA[a].has(b);
       const at=attackOf(P,u),df=defenceOf(G,b,u.a),need=t.o<0?df+.5:df*Math.max(1.02,K.ratio*D.ratio*.85)+(sea?4:1);if(at<need)continue;if(G.sea.some(s=>s.p===p&&s.b===b))continue;
       const hold=threat(G,p,a),stay=G.T[a].u.i*3;if(t.o<0||G.T[a].cap){const rest=count(G.T[a].u)-count(u);if(hold>rest*3*1.6&&G.round>5&&G.T[a].cap)continue}
       const s=worth(G,p,b,K,D)*(sea?.6:1)/(2+df*.55+hold*.04)*(.9+.2*rnd(G));if(!top||s>top.s)top={s,a,b,u,df,need}}}
@@ -25,7 +25,7 @@ function best(G,p,K,D){let top=null;for(const a of owned(G,p)){const f=spare(G,a
 export function*aiTurn(G,p){const P=G.P[p],K=KINDS[P.kind]||KINDS.clever,D=DIFF[G.diff];
   if(!P.branch){const n={army:0,eco:0,know:0};for(const b of K.tech.concat(['army','eco','know','army','eco','know'])){n[b]++;if(P.tech[b]<n[b]&&P.tech[b]<3){P.branch=b;break}}research(G,p)}
   for(const s of G.S.filter(s=>s.o===p)){const r=Object.keys(reach(G,s.at,p,range(P,'s'),true)),kn=new Set(P.known);let b=null,m=0;for(const id of r){const n=[...NB[id]].filter(x=>!kn.has(x)).length+rnd(G)*.5;if(n>m){m=n;b=id}}if(b)scoutGo(G,s,b)}
-  for(let k=0;k<14&&!G.over;k++){const m=best(G,p,K,D);if(!m)break;const ev=march(G,m.a,m.b,m.u);if(!ev)break;look(G,p);yield ev}
+  let hits=Math.floor(D.hits+rnd(G));for(let k=0;k<14&&!G.over;k++){const m=best(G,p,K,D,hits);if(!m)break;const o=G.T[m.b].o;if(o>=0&&G.P[o].human)hits--;const ev=march(G,m.a,m.b,m.u);if(!ev)break;look(G,p);yield ev}
   if(G.over)return;
   // bring the rest to the front, to one place at a time so that armies grow big enough
   const mine=owned(G,p),fd=fronts(G,p,mine);let hot=null,hs=-1;

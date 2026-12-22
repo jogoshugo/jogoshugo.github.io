@@ -11,8 +11,10 @@ export const MOUNTAIN=new Set(['per','mex','sca','bal','irn','kaz']);
 export const UNITS={i:{gold:10,oil:0,att:2,def:3,move:1},a:{gold:20,oil:0,att:3,def:3,move:1},t:{gold:25,oil:1,att:7,def:5,move:2},s:{gold:10,oil:0,att:0,def:0,move:2}};
 export const BUILD=['market','lab','barracks','factory','walls'],BCOST=[20,40,60];
 export const TECH={army:['engines','gunnery','elite'],eco:['trade','drilling','logistics'],know:['maps','universities','satellites']},TCOST=[10,20,35];
-export const TRUCE=6,GOAL=.6,ORDER=['i','a','t']; // who takes the damage first
-export const DIFF={easy:{gold:.8,ratio:1.45,human:.55},normal:{gold:1,ratio:1.2,human:1},hard:{gold:1.25,ratio:1.05,human:1.2}};
+export const GOAL=.6,ORDER=['i','a','t']; // who takes the damage first
+// gold: what rivals earn compared with a person. ratio: how sure they want to be before attacking. human: how much they like to go for a person.
+// truce: rounds without attacks between players. hits: how many attacks on people one rival makes in a turn, on average (tests/novice.mjs shows what these numbers do to beginners)
+export const DIFF={easy:{gold:.5,ratio:1.7,human:.3,truce:12,hits:.3},normal:{gold:.65,ratio:1.45,human:.55,truce:10,hits:.6},hard:{gold:.9,ratio:1.25,human:.9,truce:8,hits:1.5}};
 
 // repeatable chance: the state of the generator is part of the saved game
 export function rnd(G){G.seed=G.seed+0x6D2B79F5|0;let t=Math.imul(G.seed^G.seed>>>15,1|G.seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -26,7 +28,7 @@ export const goalLands=()=>Math.ceil(IDS.length*GOAL);
 function dist(from){const d={[from]:0},q=[from];while(q.length){const a=q.shift();for(const b of NB[a])if(d[b]===undefined){d[b]=d[a]+1;q.push(b)}}return d}
 // players: [{n,c,human,kind}]
 export function newGame({players,diff='normal',seed=Math.floor(Math.random()*2**31)}){
-  const G={v:1,seed,diff,round:1,cur:0,T:{},P:[],S:[],sea:[],over:null,next:1};
+  const G={v:1,seed,diff,truce:DIFF[diff].truce,round:1,cur:0,T:{},P:[],S:[],sea:[],over:null,next:1};
   const D={};for(const id of IDS)D[id]=dist(id);
   // capitals: on a continent with room around, as far from one another as the map allows
   const good=IDS.filter(id=>LAND[id].size>=2);let best=null;
@@ -63,7 +65,8 @@ export function research(G,p){const P=G.P[p],done=[];while(P.branch&&P.tech[P.br
 // ---- marching. reach: territory -> {d: steps, sea: last step crosses water}
 export const range=(p,k)=>UNITS[k].move+(k==='s'&&has(p,'maps')?1:0)+(has(p,'logistics')?1:0);
 export function reach(G,from,p,max,scout){const out={},q=[[from,0]],seen=new Set([from]);while(q.length){const[a,d]=q.shift();if(d>=max)continue;for(const b of NB[a]){if(seen.has(b))continue;const o=G.T[b].o,sea=SEA[a].has(b);if(sea&&d>0)continue;if(scout&&o!==p&&o!==-1)continue;seen.add(b);out[b]={d:d+1,sea};if(!sea&&(o===p||(scout&&o===-1)))q.push([b,d+1])}}return out}
-export const truce=(G,a,b)=>a>=0&&b>=0&&a!==b&&G.round<=TRUCE;
+export const truce=(G,a,b)=>a>=0&&b>=0&&a!==b&&G.round<=truceEnd(G);
+export const truceEnd=G=>G.truce??6; // games saved before this was a setting had 6 rounds
 // whatever has not acted yet may leave, even if that empties the place
 export const sendable=fresh;
 // the same, but with one unit left on guard: how the rivals play, and what the order panel suggests
@@ -72,15 +75,17 @@ export function whyMarch(G,a,b,u){const t=G.T[a],p=t.o,f=fresh(G,a),n=count(u);i
 
 export const attackOf=(P,u)=>u.i*(P&&has(P,'elite')?3:2)+u.a*3+u.t*7;
 export function defenceOf(G,id,guns=0){const t=G.T[id];const s=t.u.i*3+t.u.a*3+t.u.t*5,m=1+.25*Math.max(0,t.b.walls-guns)+(MOUNTAIN.has(id)?.25:0);return Math.ceil(s*m-1e-9)}
+// the winner pays the loser's total, times loser / winner: a close fight costs nearly all of it, an army twice as strong pays half, one ten times as strong almost nothing
+export const damage=(win,lose)=>win>0?lose*lose/win:0;
 function hurt(u,dmg,val){const l={...u};for(const k of ORDER)while(l[k]&&dmg>=val[k]&&count(l)>1){l[k]--;dmg-=val[k]}return l}
 const less=(a,b)=>({i:a.i-b.i,a:a.a-b.a,t:a.t-b.t});
 // an army reaches a place it does not own (or reinforces its own). changes G and says what happened
 function arrive(G,p,from,b,u){const t=G.T[b],P=G.P[p],ev={p,a:from,b,u:{...u},was:t.o,garrison:{...t.u}};
   if(t.o===p){for(const k of ORDER){t.u[k]+=u[k];t.d[k]+=u[k]}ev.kind='move';return ev}
   const at=attackOf(P,u),df=defenceOf(G,b,u.a);ev.kind='battle';ev.at=at;ev.df=df;const D=t.o>=0?G.P[t.o]:null;
-  if(at>df){const left=hurt(u,df,{i:has(P,'elite')?3:2,a:3,t:7});ev.win=1;ev.left=left;ev.lost=less(u,left);P.kills+=count(t.u);P.lands++;if(D)D.kills+=count(ev.lost);const cap=t.cap;take(G,b,p,left);if(D&&!owned(G,ev.was).length)fall(G,ev.was,p,ev);ev.cap=cap}
+  if(at>df){const left=hurt(u,damage(at,df),{i:has(P,'elite')?3:2,a:3,t:7});ev.win=1;ev.left=left;ev.lost=less(u,left);P.kills+=count(t.u);P.lands++;if(D)D.kills+=count(ev.lost);const cap=t.cap;take(G,b,p,left);if(D&&!owned(G,ev.was).length)fall(G,ev.was,p,ev);ev.cap=cap}
   else if(at===df&&df>0){ev.win=0;ev.tie=1;ev.left=none();ev.lost={...u};P.kills+=count(t.u);if(D)D.kills+=count(u);t.u=none();t.d=none()}
-  else{const left=df>0?hurt(t.u,at,{i:3,a:3,t:5}):{...t.u};ev.win=0;ev.left=left;ev.lost={...u};P.kills+=count(less(t.u,left));if(D)D.kills+=count(u);t.u=left;for(const k of ORDER)t.d[k]=Math.min(t.d[k],left[k])}
+  else{const left=df>0?hurt(t.u,damage(df,at),{i:3,a:3,t:5}):{...t.u};ev.win=0;ev.left=left;ev.lost={...u};P.kills+=count(less(t.u,left));if(D)D.kills+=count(u);t.u=left;for(const k of ORDER)t.d[k]=Math.min(t.d[k],left[k])}
   return ev}
 function take(G,b,p,u){const t=G.T[b];t.o=p;t.u={...u};t.d={...u};t.r={i:0,v:0};t.built=1;t.b.walls=Math.max(0,t.b.walls-1);G.S=G.S.filter(s=>s.at!==b||s.o===p)}
 function fall(G,q,by,ev){G.P[q].out=G.round;G.S=G.S.filter(s=>s.o!==q);G.sea=G.sea.filter(s=>s.p!==q);ev.out=q;const l=G.P.filter(p=>!p.out);if(l.length===1)G.over={p:by,how:'conquest'}}

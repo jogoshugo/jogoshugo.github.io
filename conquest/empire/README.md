@@ -9,4 +9,4 @@
 - `src/shaders.js`, `src/sound.js`, `src/text.js` (English and Portuguese).
 - `textures/`, `models.json`: made by `tools/` (bake.py, make-models.mjs).
 
-Tests: `tests/sim.mjs` (rival-only games, bundle with esbuild and run in node), `tests/empty.mjs` (leaving a city empty, same way), `tests/play.cjs` (a bot plays through the real page), `tests/touch.cjs` (real touches), `tests/shots.cjs` (pictures).
+Tests: `tests/sim.mjs` (rival-only games, bundle with esbuild and run in node), `tests/battle.mjs` (losses), `tests/novice.mjs` (how beginners fare on each difficulty), `tests/empty.mjs` (leaving a city empty, same way), `tests/play.cjs` (a bot plays through the real page), `tests/touch.cjs` (real touches), `tests/shots.cjs` (pictures).
