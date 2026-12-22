@@ -1,5 +1,5 @@
 // the real loop with real touches on a phone: open the panel, drag an attack from the capital, skip the battle, pan, end the turn, reload and continue
-const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/../../../artifact-empire';
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
 const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const pg=await b.newPage({viewport:{width:390,height:700},isMobile:true,hasTouch:true});pg.on('pageerror',e=>console.log('PAGE ERROR',e.stack.slice(0,500)));const ev=(f,a)=>pg.evaluate(f,a),say=(...a)=>console.log(...a);
 await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});await ev(()=>{__e.V.intro=0;__e.setPr(.3);__g.set.rivals=1;__g.start(7)});await pg.waitForTimeout(3500);

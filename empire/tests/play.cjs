@@ -1,5 +1,5 @@
 // node tests/play.cjs <humans> <rivals> <seed> [rounds] : a bot plays whole turns through the real page (panels, orders, battles, saving) without drawing
-const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/../../../artifact-empire';
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
 const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 (async()=>{const[h,rv,seed,max]=process.argv.slice(2).map(Number);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const pg=await b.newPage({viewport:{width:500,height:400}});let bad=0;pg.on('pageerror',e=>{bad++;console.log('PAGE ERROR',e.stack.slice(0,600))});
 await pg.addInitScript(()=>{window.__stop=true});await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});

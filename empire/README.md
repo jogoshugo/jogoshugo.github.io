@@ -1,6 +1,6 @@
-# Empire, the turn-based mode of Empire Rush
+# Empire, a turn-based world strategy game
 
-`npm i && sh build.sh` makes `artifact-empire/` (index.html + main.js, everything inlined). Not on the live site yet.
+Live at https://jogoshugo.github.io/empire/ . `npm i && sh build.sh` makes `index.html` + `main.js` here (committed, they are the live page) and the test copy in `../artifact-empire/`. Edit `src/`, not those two. It borrows the fonts from `../conquest/index.html`.
 
 - `src/rules.js` all rules on one plain object G (saved as JSON). No page, no graphics.
 - `src/ai.js` the computer rivals (personalities in KINDS, difficulty in DIFF of rules.js).

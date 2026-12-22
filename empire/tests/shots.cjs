@@ -1,5 +1,5 @@
 // node tests/shots.cjs <d|p|l> <step,step> : opens the built game, runs the steps with the clock stopped and saves pictures to /tmp/emp_*.png
-const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/../../../artifact-empire';
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
 const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 const steps={
  title:()=>{},
