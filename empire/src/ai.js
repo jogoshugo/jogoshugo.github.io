@@ -1,0 +1,46 @@
+// How the computer rivals play. Each turn is a list of orders worked out one at a time: aiTurn yields what happened after every order, so that the page can show it.
+// They only use what a player in their place could see: their own land and the land next to it.
+import {IDS,LAND,SEA,NB,CONT,contOf,DIFF,BCOST,BUILD,UNITS,TECH,MOUNTAIN,rnd,has,owned,fresh,spare,count,none,reach,range,truce,attackOf,defenceOf,march,scoutGo,build,recruit,whyBuild,whyRecruit,research,look} from './rules.js';
+
+export const KINDS={
+  aggro:{ratio:1.0,player:1.7,eco:.30,walls:.3,tech:['army','eco','army','army','eco','know']},
+  turtle:{ratio:1.5,player:.7,eco:.50,walls:1.8,tech:['know','eco','army','know','army','eco']},
+  greedy:{ratio:1.2,player:.6,eco:.62,walls:.6,tech:['eco','army','eco','know','army','eco']},
+  clever:{ratio:1.15,player:1,eco:.45,walls:.8,tech:['army','know','army','eco','know','army']}};
+
+// steps from each own territory to the nearest foreign one, and what stands next door
+function fronts(G,p,mine){const d={},q=[];for(const id of mine)if([...NB[id]].some(n=>G.T[n].o!==p)){d[id]=0;q.push(id)}while(q.length){const a=q.shift();for(const b of LAND[a])if(G.T[b].o===p&&d[b]===undefined){d[b]=d[a]+1;q.push(b)}}return d}
+const threat=(G,p,id)=>{let s=0;for(const n of LAND[id]){const t=G.T[n];if(t.o>=0&&t.o!==p)s+=attackOf(G.P[t.o],t.u)}for(const n of SEA[id]){const t=G.T[n];if(t.o>=0&&t.o!==p)s+=attackOf(G.P[t.o],t.u)*.5}return s};
+function worth(G,p,b,K,D){const t=G.T[b],c=contOf(b),left=CONT[c].filter(x=>G.T[x].o!==p).length;let w=1+1.6/left+(t.site?1.1:0)+(t.cap?2.2:0)+(t.b.market+t.b.lab+t.b.factory)*.25;if(t.o>=0){w*=K.player;const q=G.P[t.o];if(q.human)w*=D.human;const n=owned(G,t.o).length;if(n>=14)w*=1+(n-13)*.12;if(n<=2)w*=1.4}return w}
+
+function best(G,p,K,D,hits){let top=null;for(const a of owned(G,p)){const f=spare(G,a);if(count(f)<1)continue;const P=G.P[p],R={};for(const k of['i','a','t'])if(f[k])R[k]=reach(G,a,p,range(P,k));const goals=new Set(Object.values(R).flatMap(r=>Object.keys(r)));
+    for(const b of goals){const t=G.T[b];if(t.o===p||truce(G,p,t.o)||(hits<1&&t.o>=0&&G.P[t.o].human))continue;const u=none();for(const k in R)if(R[k][b])u[k]=f[k];if(count(u)<1)continue;const sea=!LAND[a].has(b)&&SEA[a].has(b);
+      const at=attackOf(P,u),df=defenceOf(G,b,u.a),need=t.o<0?df+.5:df*Math.max(1.02,K.ratio*D.ratio*.85)+(sea?4:1);if(at<need)continue;if(G.sea.some(s=>s.p===p&&s.b===b))continue;
+      const hold=threat(G,p,a),stay=G.T[a].u.i*3;if(t.o<0||G.T[a].cap){const rest=count(G.T[a].u)-count(u);if(hold>rest*3*1.6&&G.round>5&&G.T[a].cap)continue}
+      const s=worth(G,p,b,K,D)*(sea?.6:1)/(2+df*.55+hold*.04)*(.9+.2*rnd(G));if(!top||s>top.s)top={s,a,b,u,df,need}}}
+  if(!top)return null;
+  // against free land send only what is needed, the rest goes on elsewhere
+  if(G.T[top.b].o<0){const u=none(),P=G.P[p];for(const k of['t','i','a'])while(u[k]<top.u[k]&&attackOf(P,u)<=top.df+2)u[k]++;top.u=u}return top}
+
+export function*aiTurn(G,p){const P=G.P[p],K=KINDS[P.kind]||KINDS.clever,D=DIFF[G.diff];
+  if(!P.branch){const n={army:0,eco:0,know:0};for(const b of K.tech.concat(['army','eco','know','army','eco','know'])){n[b]++;if(P.tech[b]<n[b]&&P.tech[b]<3){P.branch=b;break}}research(G,p)}
+  for(const s of G.S.filter(s=>s.o===p)){const r=Object.keys(reach(G,s.at,p,range(P,'s'),true)),kn=new Set(P.known);let b=null,m=0;for(const id of r){const n=[...NB[id]].filter(x=>!kn.has(x)).length+rnd(G)*.5;if(n>m){m=n;b=id}}if(b)scoutGo(G,s,b)}
+  let hits=Math.floor(D.hits+rnd(G));for(let k=0;k<14&&!G.over;k++){const m=best(G,p,K,D,hits);if(!m)break;const o=G.T[m.b].o;if(o>=0&&G.P[o].human)hits--;const ev=march(G,m.a,m.b,m.u);if(!ev)break;look(G,p);yield ev}
+  if(G.over)return;
+  // bring the rest to the front, to one place at a time so that armies grow big enough
+  const mine=owned(G,p),fd=fronts(G,p,mine);let hot=null,hs=-1;
+  for(const id of mine){if(fd[id]!==0)continue;let s=0;for(const n of NB[id]){const t=G.T[n];if(t.o===p||(truce(G,p,t.o)&&G.round<4))continue;s=Math.max(s,worth(G,p,n,K,D)*(LAND[id].has(n)?1:.5)/(3+defenceOf(G,n)*.12))}s+=attackOf(P,G.T[id].u)*.012+threat(G,p,id)*.006;if(s>hs){hs=s;hot=id}}
+  if(hot){const d={[hot]:0},q=[hot];while(q.length){const a=q.shift();for(const b of LAND[a])if(G.T[b].o===p&&d[b]===undefined){d[b]=d[a]+1;q.push(b)}}
+    for(const a of mine.filter(a=>d[a]>0).sort((x,y)=>d[y]-d[x])){const f=spare(G,a);if(!count(f))continue;const danger=threat(G,p,a);if(danger>0&&G.round>4){const keep=Math.ceil(danger*(K.walls>1?.6:.3)/3);f.i=Math.max(0,f.i-keep)}if(!count(f))continue;
+      for(const k of['t','a','i']){if(!f[k])continue;const u=none();u[k]=f[k];const r=reach(G,a,p,range(P,k));let b=null;for(const id in r)if(G.T[id].o===p&&!r[id].sea&&d[id]!==undefined&&d[id]<d[a]&&(b===null||d[id]<d[b]))b=id;if(b){const ev=march(G,a,b,u);if(ev)yield ev}}}}
+  spend(G,p,K,mine,fd,hot)}
+
+function spend(G,p,K,mine,fd,hot){const P=G.P[p],near=mine.slice().sort((a,b)=>threat(G,p,b)*(G.T[b].cap?2:1)-threat(G,p,a)*(G.T[a].cap?2:1));
+  // first of all hold what is about to fall
+  for(const id of near.slice(0,4)){const th=threat(G,p,id);if(G.round<=4||!th)break;while(defenceOf(G,id)<th*.9&&recruit(G,id,'i'));if(K.walls>.5&&defenceOf(G,id)<th*1.1&&P.gold>=BCOST[G.T[id].b.walls]&&rnd(G)<K.walls*.5)build(G,id,'walls')}
+  let eco=P.gold*(G.round<9?Math.min(.75,K.eco+.15):K.eco);const safe=mine.slice().sort((a,b)=>threat(G,p,a)-threat(G,p,b));const tr=has(P,'trade')?1.3:1;
+  if(has(P,'engines')&&hot){const n=mine.filter(id=>G.T[id].b.factory).length,want=Math.min(3,1+Math.floor(mine.length/6));const c=mine.filter(id=>(fd[id]??9)<=1&&!whyBuild(G,id,'factory')).sort((a,b)=>(G.T[b].b.factory-G.T[a].b.factory)||((fd[a]??9)-(fd[b]??9)));const oil=P.oil+mine.filter(id=>G.T[id].site==='oil').length*2;if(c.length&&oil>0&&(n<want||(P.oil>4&&rnd(G)<.5)))build(G,c[0],'factory')}
+  for(let k=0;k<5&&eco>=20;k++){let top=null;for(const id of safe)for(const b of['market','lab','barracks']){if(whyBuild(G,id,b))continue;const c=BCOST[G.T[id].b[b]];if(c>eco)continue;const gain=b==='market'?2*tr:b==='lab'?(P.kind==='turtle'||P.kind==='clever'?1.8:1.2)*(P.tech.army+P.tech.eco+P.tech.know>=9?0:1):(id===hot||G.T[id].cap?1.5:.2)*(P.gold>70?1.6:.6);const s=gain/c*(.9+rnd(G)*.2);if(!top||s>top.s)top={s,id,b,c}}if(!top||!build(G,top.id,top.b))break;eco-=top.c}
+  for(const id of mine.filter(id=>G.T[id].b.factory).sort((a,b)=>(fd[a]??9)-(fd[b]??9))){while(!whyRecruit(G,id,'t')&&recruit(G,id,'t'));if(rnd(G)<.5)recruit(G,id,'a')}
+  const where=[hot,...mine.filter(id=>id!==hot&&fd[id]!==undefined).sort((a,b)=>fd[a]-fd[b]||threat(G,p,b)-threat(G,p,a))].filter(Boolean);for(const id of where)while(P.gold>=10+(eco>0?0:0)&&recruit(G,id,'i'));
+  if(G.round<12&&P.gold>=10&&G.S.filter(s=>s.o===p).length<1&&hot)recruit(G,hot,'s')}

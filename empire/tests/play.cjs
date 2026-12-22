@@ -1,0 +1,18 @@
+// node tests/play.cjs <humans> <rivals> <seed> [rounds] : a bot plays whole turns through the real page (panels, orders, battles, saving) without drawing
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
+const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+(async()=>{const[h,rv,seed,max]=process.argv.slice(2).map(Number);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const pg=await b.newPage({viewport:{width:500,height:400}});let bad=0;pg.on('pageerror',e=>{bad++;console.log('PAGE ERROR',e.stack.slice(0,600))});
+await pg.addInitScript(()=>{window.__stop=true});await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});
+await pg.evaluate(([h,rv,seed])=>{let t=60;const g=__g;window.S={battles:0,defended:0,skips:0,turns:0,sent:0,clicks:0,max:0};let lastOp=null,opT=0;setInterval(()=>{for(let i=0;i<6;i++){t+=.05;__e.sim(t,.05);__e.units(t);if(__e.OP!==lastOp){lastOp=__e.OP;opT=0;if(lastOp?.res){S.battles++;if(lastOp.def&&lastOp.ev.was===g.ME)S.defended++}}opT+=.05;S.max=Math.max(S.max,lastOp?opT:0)}},4);
+  g.set.humans=h;g.set.rivals=rv;g.start(seed)},[h,rv,seed]);
+const t0=Date.now();const end=t0+(+process.env.MS||55000);let last=-1;
+while(Date.now()<end){const s=await pg.evaluate(async()=>{const g=__g,q=s=>document.querySelector(s);const rd=q('#ready');if(rd&&q('#over').classList.contains('on')){rd.click();return{}}if(q('#again'))return{over:g.G.over,round:g.G.round};if(!g.mine||g.busy||__e.OP)return{w:1};
+   const G=g.G,R=g.R,me=g.ME,P=G.P[me];if(!P.branch&&Object.values(P.tech).some(x=>x<3)){q('#tech').click();const b=[...document.querySelectorAll('.tree button:not([aria-disabled])')];b[S.turns%b.length].click();q('#shut').click()}
+   for(const id of R.owned(G,me)){const f=R.sendable(G,id);if(!R.count(f))continue;let to=null;for(const b in R.reach(G,id,me,1)){if(G.T[b].o===me||R.truce(G,me,G.T[b].o))continue;if(R.attackOf(P,f)>R.defenceOf(G,b,f.a)){to=b;break}}if(to){g.openOrder(id,to);const s=q('[data-do=send]');if(s){S.sent++;s.click();return{}}}}
+   for(const id of R.owned(G,me)){g.select(id);for(const k of S.turns%3?['rec','bld']:['bld','rec'])for(let i=0;i<4;i++){const b=[...document.querySelectorAll(`#panel [data-do=${k}]:not([aria-disabled])`)].filter(b=>b.dataset.k!=='s');if(!b.length)break;S.clicks++;b[Math.floor(Math.random()*b.length)].click()}}
+   S.turns++;q('#end').click();if(q('#shut')&&q('#over').classList.contains('on')){q('#shut').click();q('#end').click()}return{round:G.round}});
+  if(s.over){console.log('GAME OVER',JSON.stringify(s));break}if(s.round>=max)break;if(s.round&&s.round!==last){last=s.round}if(s.w)await pg.waitForTimeout(30)}
+console.log(h,'humans',rv,'rivals: round',await pg.evaluate(()=>__g.G.round+' lands '+__g.G.P.map((_,i)=>__g.R.owned(__g.G,i).length)+' '+JSON.stringify(S)),'saved',await pg.evaluate(()=>{const s=JSON.parse(localStorage.getItem('empireSave'));return s&&s.G.round}),'errors',bad,((Date.now()-t0)/1000).toFixed(0)+'s');
+// the saved game opens again
+if(h===1&&await pg.evaluate(()=>!!localStorage.getItem('empireSave'))){await pg.reload();await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});await pg.click('#cont');await pg.waitForTimeout(300);console.log('resumed round',await pg.evaluate(()=>__g.G.round+' mine '+__g.mine))}
+await b.close();srv.close()})();

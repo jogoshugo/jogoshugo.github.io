@@ -1,0 +1,29 @@
+// node tests/shots.cjs <d|p|l> <step,step> : opens the built game, runs the steps with the clock stopped and saves pictures to /tmp/emp_*.png
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
+const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+const steps={
+ title:()=>{},
+ start:()=>{__g.set.humans=1;__g.set.rivals=3;__g.start(7);T(1)},
+ sel:()=>{__g.select(__g.G.P[0].cap);T(1)},
+ near:()=>{__g.view.goTo(__g.G.P[0].cap,9,true);T(.1)},
+ far:()=>{__g.select(null);__g.view.goTo(__g.G.P[0].cap,34,true);T(.1)},
+ order:()=>{const g=__g,a=g.G.P[0].cap,b=[...g.R.LAND[a]].find(b=>g.G.T[b].u.i>0)||[...g.R.LAND[a]][0];g.openOrder(a,b);T(.5)},
+ send:()=>{__g.send();T(4)},more:()=>{T(5)},rest:()=>{T(20)},
+ tech:()=>{document.querySelector('#tech').click()},menu:()=>{document.querySelector('#menu').click()},how:()=>{document.querySelector('#menu').click();document.querySelector('#m2').click()},
+ empty:()=>{const G=__g.G;G.T[G.P[0].cap].u={i:1,a:0,t:0};const b=[...__g.R.LAND[G.P[0].cap]][0];__g.openOrder(G.P[0].cap,b);document.querySelector('[data-do=all]').click();T(.2)},
+ barr:()=>{document.querySelector('#panel [data-k=barracks],#panel [data-b=barracks]').click();T(.2)},
+ free:()=>{const G=__g.G;__g.select(__g.R.IDS.find(i=>G.P[0].known.includes(i)&&G.T[i].site));T(.2)},
+ rich:()=>{const G=__g.G;const p=G.P[0];p.gold=400;p.oil=9;p.tech={army:2,eco:1,know:0};p.branch='army';const T0=G.T[p.cap];T0.b={market:2,lab:1,barracks:1,factory:1,walls:2};T0.u={i:5,a:1,t:2};__g.show();__g.select(p.cap);T(.3)},
+ all:()=>{const G=__g.G;G.P[0].known=[...__g.R.IDS];G.P[0].tech.know=3;__g.select(null);__g.show();__g.view.goTo('ita',60,true);T(.2)},
+ mine:()=>{const G=__g.G,s=__g.R.IDS.find(i=>G.T[i].site==='mine');__g.view.goTo(s,7,true);T(.1)},dish:()=>{const G=__g.G,s=__g.R.IDS.find(i=>G.T[i].site==='lab');__g.view.goTo(s,7,true);T(.1)},
+ mount:()=>{__g.view.goTo('irn',8,true);T(.1)},
+ won:()=>{const G=__g.G;__g.R.IDS.forEach((id,i)=>{if(i<30)G.T[id].o=0});G.over={p:0,how:'domination'};__g.next()},
+ two:()=>{__g.set.humans=2;__g.set.rivals=1;__g.start(9)},
+ pt:()=>{localStorage.setItem('erLang','pt')}};
+(async()=>{const which=process.argv[2]||'d';const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const o=which==='d'?{viewport:{width:1280,height:720}}:{viewport:which==='p'?{width:390,height:844}:{width:844,height:390},isMobile:true,hasTouch:true};const pg=await b.newPage(o);
+pg.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall/.test(m.text())&&console.log(m.text().slice(0,600)));pg.on('pageerror',e=>console.log('PAGE ERROR',e.stack.slice(0,500)));
+await pg.addInitScript(l=>{window.__stop=true;if(l)localStorage.setItem('erLang',l);let t=50;window.T=s=>{for(let i=0;i<s/.05;i++){t+=.05;__e.sim(t,.05);__e.units(t)}};window.D=()=>{__e.draw(t,.001);__e.draw(t+.002,.001)}},process.env.LG||'');
+await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});await pg.addStyleTag({content:'*{transition:none!important;animation:none!important}'});await pg.evaluate(()=>{__e.V.intro=0});
+let n=0;for(const s of(process.argv[3]||'title').split(',')){const quiet=s.endsWith('!'),k=s.replace('!','');await pg.evaluate(steps[k]);await pg.waitForTimeout(60);if(quiet)continue;await pg.evaluate(()=>D());await pg.waitForTimeout(80);await pg.screenshot({path:`/tmp/emp_${which}_${n++}_${k}.jpg`,quality:85,type:'jpeg'});console.log(which,k)}
+await b.close();srv.close()})();
