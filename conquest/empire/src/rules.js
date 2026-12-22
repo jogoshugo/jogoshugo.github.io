@@ -44,6 +44,9 @@ export function sight(G,p){const v=new Set();const eye=id=>{v.add(id);for(const 
 export function look(G,p){const v=sight(G,p),k=new Set([...G.P[p].known,...v]);G.P[p].known=[...k];return v}
 
 // ---- money
+// the same by source, for the city menu: [what, amount]
+export function sources(G,id){const t=G.T[id],p=G.P[t.o],q=landIncome(G,id),m=t.b.market*(2+(p&&has(p,'trade')?1:0)),l=t.b.lab*(1+(p&&has(p,'universities')?1:0)),f=a=>a.filter(x=>x[1]);
+  return{gold:[q.gold,f([['land',2],['capital',t.cap?5:0],['mine',t.site==='mine'?4:0],['market',m]])],oil:[q.oil,f([['oil',q.oil]])],sci:[q.sci,f([['capital',t.cap?2:0],['site',t.site==='lab'?2:0],['lab',l]])]}}
 export function landIncome(G,id){const t=G.T[id],p=G.P[t.o];const r={gold:2+t.b.market*(2+(p&&has(p,'trade')?1:0)),oil:0,sci:t.b.lab*(1+(p&&has(p,'universities')?1:0))};if(t.cap){r.gold+=5;r.sci+=2}if(t.site==='mine')r.gold+=4;if(t.site==='oil')r.oil+=p&&has(p,'drilling')?2:1;if(t.site==='lab')r.sci+=2;return r}
 export function income(G,p){const r={gold:0,oil:0,sci:0};for(const id of IDS)if(G.T[id].o===p){const q=landIncome(G,id);r.gold+=q.gold;r.oil+=q.oil;r.sci+=q.sci}for(const c in CONT)if(CONT[c].every(id=>G.T[id].o===p))r.gold+=contBonus(c);if(!G.P[p].human)r.gold=Math.round(r.gold*DIFF[G.diff].gold);return r}
 
@@ -61,9 +64,11 @@ export function research(G,p){const P=G.P[p],done=[];while(P.branch&&P.tech[P.br
 export const range=(p,k)=>UNITS[k].move+(k==='s'&&has(p,'maps')?1:0)+(has(p,'logistics')?1:0);
 export function reach(G,from,p,max,scout){const out={},q=[[from,0]],seen=new Set([from]);while(q.length){const[a,d]=q.shift();if(d>=max)continue;for(const b of NB[a]){if(seen.has(b))continue;const o=G.T[b].o,sea=SEA[a].has(b);if(sea&&d>0)continue;if(scout&&o!==p&&o!==-1)continue;seen.add(b);out[b]={d:d+1,sea};if(!sea&&(o===p||(scout&&o===-1)))q.push([b,d+1])}}return out}
 export const truce=(G,a,b)=>a>=0&&b>=0&&a!==b&&G.round<=TRUCE;
-// the most that may leave a place: whatever has not acted yet, but one unit stays behind
-export function sendable(G,id){const f=fresh(G,id);if(count(f)>=count(G.T[id].u)){if(f.i)f.i--;else if(f.a)f.a--;else if(f.t)f.t--}return f}
-export function whyMarch(G,a,b,u){const t=G.T[a],p=t.o,f=fresh(G,a),n=count(u);if(n<1)return'none';for(const k of ORDER)if(u[k]>f[k])return'acted';if(count(t.u)-n<1)return'stay';if(truce(G,p,G.T[b].o))return'truce';for(const k of ORDER)if(u[k]&&!reach(G,a,p,range(G.P[p],k))[b])return'far';return null}
+// whatever has not acted yet may leave, even if that empties the place
+export const sendable=fresh;
+// the same, but with one unit left on guard: how the rivals play, and what the order panel suggests
+export function spare(G,id){const f=fresh(G,id);if(count(f)>=count(G.T[id].u)){if(f.i)f.i--;else if(f.a)f.a--;else if(f.t)f.t--}return f}
+export function whyMarch(G,a,b,u){const t=G.T[a],p=t.o,f=fresh(G,a),n=count(u);if(n<1)return'none';for(const k of ORDER)if(u[k]>f[k])return'acted';if(truce(G,p,G.T[b].o))return'truce';for(const k of ORDER)if(u[k]&&!reach(G,a,p,range(G.P[p],k))[b])return'far';return null}
 
 export const attackOf=(P,u)=>u.i*(P&&has(P,'elite')?3:2)+u.a*3+u.t*7;
 export function defenceOf(G,id,guns=0){const t=G.T[id];const s=t.u.i*3+t.u.a*3+t.u.t*5,m=1+.25*Math.max(0,t.b.walls-guns)+(MOUNTAIN.has(id)?.25:0);return Math.ceil(s*m-1e-9)}
