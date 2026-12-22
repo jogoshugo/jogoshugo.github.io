@@ -1,0 +1,9 @@
+// Candidate cover pictures without the score panel: node tests/cover.cjs [width height scale] -> /tmp/cover_<n>.jpg
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
+const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:+process.argv[2]||1});p.on('pageerror',e=>console.log(e.message));
+await p.addInitScript(()=>{window.__manual=true;window.__fixed=true;let r=7;Math.random=()=>{r=r*16807%2147483647;return r/2147483647}});await p.goto('http://localhost:'+srv.address().port+'/');await p.waitForFunction(()=>window.__ready,null,{timeout:60000});await p.addStyleTag({content:'body *:not(#wrap):not(#g){visibility:hidden!important}#wrap,#g{visibility:visible!important}'});
+const only=process.argv[3]&&process.argv[3].split(',').map(Number);
+const C=[[300,2.15,0],[300,2.3,0],[5200,2.3,0],[5200,3.0,.8],[300,3.1,.9],[6900,2.3,0],[6900,3.1,.9],[300,3.4,1.3]];
+for(let i=0;i<C.length;i++){if(only&&!only.includes(i))continue;await p.evaluate(([x,t,h])=>{const s=__sand;let now=window._n||1000;const st=n=>{for(let i=0;i<n*60;i++){s.P.water=4;s.P.inv=0;s.ents.length=s.segs.length=s.ledges.length=0;s.update(1/60);now+=1000/60;s.view.sim3d(now)}};s.startGame('race');s.P.x=x;s.G.camX=x-150;st(1.2);s.G.meter=40;s.startDrum();st(t-h);if(h)s.I.hold=true;st(h);s.I.hold=false;s.G.flash=0;s.G.farWorm=null;now+=1;window._n=now;s.view.draw3d(now)},C[i]);await p.screenshot({path:`/tmp/cover_${i}.jpg`,type:'jpeg',quality:92})}
+await b.close();srv.close()})();
