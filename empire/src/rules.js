@@ -10,7 +10,7 @@ export const MOUNTAIN=new Set(['per','mex','sca','bal','irn','kaz']);
 
 export const UNITS={i:{gold:10,oil:0,att:2,def:3,move:1},a:{gold:20,oil:0,att:3,def:3,move:1},t:{gold:25,oil:1,att:7,def:5,move:2},s:{gold:10,oil:0,att:0,def:0,move:2},w:{gold:30,oil:0,att:0,def:0,move:1},f:{gold:40,oil:1,att:0,def:0,move:3}};
 export const CARGO=6,SINK=2; // units one port level can send over the sea in a turn; units a warship sinks before they land
-export const BUILD=['market','lab','barracks','factory','walls','port','airfield'],BCOST=[20,40,60];
+export const BUILD=['market','lab','barracks','factory','walls','port','airfield','flak'],BCOST=[20,40,60];
 export const TECH={army:['engines','gunnery','elite'],eco:['trade','drilling','logistics'],know:['maps','universities','satellites']},TCOST=[10,20,35];
 export const GOAL=.6,ORDER=['i','a','t']; // who takes the damage first
 // gold: what rivals earn compared with a person. ratio: how sure they want to be before attacking. human: how much they like to go for a person.
@@ -34,7 +34,7 @@ export function newGame({players,diff='normal',seed=Math.floor(Math.random()*2**
   // capitals: on a continent with room around, as far from one another as the map allows
   const good=IDS.filter(id=>LAND[id].size>=2);let best=null;
   for(let k=0;k<400;k++){const c=[];while(c.length<players.length){const id=pick(G,good);if(!c.includes(id))c.push(id)}let m=99,sum=0;c.forEach((a,i)=>c.slice(i+1).forEach(b=>{m=Math.min(m,D[a][b]);sum+=Math.min(4,D[a][b])}));const s=m*100+sum+rnd(G);if(!best||s>best.s)best={s,c}}
-  for(const id of IDS){const r=rnd(G);G.T[id]={o:-1,cap:0,b:{market:0,lab:0,barracks:0,factory:0,walls:0,port:0,airfield:0},w:0,wd:0,f:0,fd:0,fort:0,frz:0,u:{i:r<.30?0:r<.72?1:r<.94?2:3,a:0,t:0},d:none(),r:{i:0,v:0,w:0,c:0,f:0},built:0,site:null}}
+  for(const id of IDS){const r=rnd(G);G.T[id]={o:-1,cap:0,b:{market:0,lab:0,barracks:0,factory:0,walls:0,port:0,airfield:0,flak:0},w:0,wd:0,f:0,fd:0,fort:0,frz:0,u:{i:r<.30?0:r<.72?1:r<.94?2:3,a:0,t:0},d:none(),r:{i:0,v:0,w:0,c:0,f:0},built:0,site:null}}
   players.forEach((p,i)=>{const cap=best.c[i];G.P.push({n:p.n,c:p.c,human:!!p.human,kind:p.kind||null,gold:40,oil:0,sci:0,tech:{army:0,eco:0,know:0},branch:null,cap,cmd:p.cmd||null,cool:6,mis:null,out:0,known:[],met:[],news:[],kills:0,lands:0});
     Object.assign(G.T[cap],{o:i,cap:1,u:{i:4,a:0,t:0}});G.S.push({id:G.next++,o:i,at:cap,d:0});for(const n of LAND[cap])if(G.T[n].u.i>1&&rnd(G)<.7)G.T[n].u.i=1});
   // sites at random, with an oil field and a mine never too far from anyone
@@ -42,7 +42,7 @@ export function newGame({players,diff='normal',seed=Math.floor(Math.random()*2**
   near('oil');near('mine');const n={oil:7,mine:6,lab:5};for(const k in n)while(IDS.filter(id=>G.T[id].site===k).length<n[k]&&free().length)G.T[pick(G,free())].site=k;
   G.P.forEach((p,i)=>look(G,i));return G}
 // a game saved by an older version gets what was added since
-export function upgrade(G){for(const k of['pact','mood','war'])G[k]??={};G.offers??=[];for(const id of IDS){const t=G.T[id];t.b.port??=0;t.b.airfield??=0;for(const k of['w','wd','f','fd','fort','frz'])t[k]??=0;t.r={i:0,v:0,w:0,c:0,f:0,...t.r}}for(const p of G.P){p.cmd??=null;p.cool??=Math.max(6,G.round);p.mis??=null}for(const p of G.P)p.met??=G.P.map((_,i)=>i).filter(i=>IDS.some(id=>G.T[id].o===i&&p.known.includes(id)&&G.P[i]!==p));return G}
+export function upgrade(G){for(const k of['pact','mood','war'])G[k]??={};G.offers??=[];for(const id of IDS){const t=G.T[id];t.b.port??=0;t.b.airfield??=0;t.b.flak??=0;for(const k of['w','wd','f','fd','fort','frz'])t[k]??=0;t.r={i:0,v:0,w:0,c:0,f:0,...t.r}}for(const p of G.P){p.cmd??=null;p.cool??=Math.max(6,G.round);p.mis??=null}for(const p of G.P)p.met??=G.P.map((_,i)=>i).filter(i=>IDS.some(id=>G.T[id].o===i&&p.known.includes(id)&&G.P[i]!==p));return G}
 
 // ---- what a player sees
 export function sight(G,p){const v=new Set();const eye=id=>{v.add(id);for(const n of NB[id])v.add(n)};for(const id of IDS)if(G.T[id].o===p)eye(id);for(const s of G.S)if(s.o===p)eye(s.at);if(has(G.P[p],'satellites'))for(const id of G.P[p].known)v.add(id);return v}
@@ -119,11 +119,11 @@ export const FLY=3;
 export function flights(a){const d={[a]:0},q=[a];while(q.length){const x=q.shift();if(d[x]<FLY)for(const n of NB[x])if(d[n]===undefined){d[n]=d[x]+1;q.push(n)}}delete d[a];return d}
 export const planes=(G,id)=>G.T[id].f-G.T[id].fd;
 export function whyFly(G,a,b,n){const p=G.T[a].o,t=G.T[b];if(n<1)return'none';if(n>planes(G,a))return'acted';if(!flights(a)[b])return'far';if(t.o===p)return t.b.airfield?null:'airfield';if(truce(G,p,t.o))return'truce';return null}
-// to an own airfield: they move there. to anybody else's city: planes guarding it shoot down one each and are lost too, every wall level keeps one plane off, and each of the rest destroys a unit
+// to an own airfield: they move there. to anybody else's city: every level of anti-aircraft guns shoots one down, then planes guarding it take one each down with them, and each of the rest destroys a unit
 export function fly(G,a,b,n){if(whyFly(G,a,b,n))return null;const s=G.T[a],t=G.T[b],p=s.o;if(t.o===p){s.f-=n;t.f+=n;t.fd+=n;return{kind:'rebase',p,a,b,n}}
-  const gone=Math.min(n,t.f),stop=Math.min(n-gone,t.b.walls),hit=none();let x=n-gone-stop;for(const k of ORDER){hit[k]=Math.min(t.u[k],x);x-=hit[k]}
-  s.f-=gone;s.fd+=n-gone;t.f-=gone;t.fd=Math.min(t.fd,t.f);for(const k of ORDER){t.u[k]-=hit[k];t.d[k]=Math.min(t.d[k],t.u[k])}G.P[p].kills+=count(hit);if(t.o>=0)grudge(G,t.o,p,6);
-  return note(G,{kind:'raid',p,a,b,n,was:t.o,gone,stop,hit})}
+  const shot=Math.min(n,t.b.flak),gone=Math.min(n-shot,t.f),hit=none();let x=n-shot-gone;for(const k of ORDER){hit[k]=Math.min(t.u[k],x);x-=hit[k]}
+  s.f-=shot+gone;s.fd+=n-shot-gone;t.f-=gone;t.fd=Math.min(t.fd,t.f);for(const k of ORDER){t.u[k]-=hit[k];t.d[k]=Math.min(t.d[k],t.u[k])}G.P[p].kills+=count(hit);if(t.o>=0)grudge(G,t.o,p,6);
+  return note(G,{kind:'raid',p,a,b,n,was:t.o,gone,shot,hit})}
 // tell the people it concerns what happened while they were not looking
 function note(G,ev){if(ev.kind==='battle'||ev.kind==='sunk'||ev.kind==='raid')G.P.forEach((P,q)=>{if(P.human&&q!==ev.p&&(ev.was===q||ev.out!==undefined))P.news.push({p:ev.p,b:ev.b,was:ev.was,win:ev.win,tie:ev.tie||0,out:ev.out??-1,cap:ev.cap||0,...(ev.kind==='raid'?{raid:count(ev.hit)}:{})})});return ev}
 

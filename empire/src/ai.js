@@ -48,7 +48,7 @@ export function*aiTurn(G,p){const P=G.P[p],K=KINDS[P.kind]||KINDS.clever,D=DIFF[
 // powers that are used before the fighting: gold as soon as it is there, sabotage where the strongest army stands next door
 function early(G,p,soft){const P=G.P[p];if(P.cmd==='banker')return power(G,p);if(P.cmd!=='spy')return null;let top=null,m=14;for(const id of owned(G,p))for(const n of NB[id]){if(whyPower(G,p,n)||soft(n))continue;const s=attackOf(G.P[G.T[n].o],G.T[n].u)+G.T[n].b.walls*5;if(s>m){m=s;top=n}}return top&&power(G,p,top)}
 // bombers go where they destroy the most, next to land of their own if they can
-function*raids(G,p,soft){for(const a of owned(G,p)){const n=planes(G,a);if(!n)continue;let top=null,m=0;const seen=new Set(G.P[p].known);for(const b in flights(a)){const t=G.T[b];if(t.o===p||t.o<0||!seen.has(b)||truce(G,p,t.o)||soft(b))continue;const x=Math.min(count(t.u),n-t.f-t.b.walls);if(x<1)continue;const s=x+([...LAND[b]].some(q=>G.T[q].o===p)?1.5:0)+rnd(G)*.3;if(s>m){m=s;top=b}}if(top){const e=fly(G,a,top,n);if(e)yield e}}}
+function*raids(G,p,soft){for(const a of owned(G,p)){const n=planes(G,a);if(!n)continue;let top=null,m=0;const seen=new Set(G.P[p].known);for(const b in flights(a)){const t=G.T[b];if(t.o===p||t.o<0||!seen.has(b)||truce(G,p,t.o)||soft(b))continue;const down=Math.min(n,t.b.flak+t.f),x=Math.min(count(t.u),n-down);if(x<1||x<down)continue;const s=x-down*.7+([...LAND[b]].some(q=>G.T[q].o===p)?1.5:0)+rnd(G)*.3;if(s>m){m=s;top=b}}if(top){const e=fly(G,a,top,n);if(e)yield e}}}
 
 function spend(G,p,K,mine,fd,hot){const P=G.P[p],near=mine.slice().sort((a,b)=>threat(G,p,b)*(G.T[b].cap?2:1)-threat(G,p,a)*(G.T[a].cap?2:1));
   // first of all hold what is about to fall
@@ -63,6 +63,8 @@ function spend(G,p,K,mine,fd,hot){const P=G.P[p],near=mine.slice().sort((a,b)=>t
   // one airfield behind the front, and a few planes once the tanks are paid for
   if(has(P,'engines')&&hot&&mine.length>=6&&P.gold>60&&mine.filter(id=>G.T[id].b.airfield).length<1+Math.floor(mine.length/12)&&rnd(G)<.35){const c=mine.filter(id=>(fd[id]??9)<=1&&!G.T[id].b.airfield&&!whyBuild(G,id,'airfield')).sort((a,b)=>threat(G,p,a)-threat(G,p,b));if(c.length)build(G,c[0],'airfield')}
   for(const id of mine)if(G.T[id].b.airfield&&G.T[id].f<3&&P.oil>1&&P.gold>=45&&rnd(G)<.6)recruit(G,id,'f');
+  // guns where enemy planes can reach a city that matters
+  if(P.gold>=20&&rnd(G)<.5){const fly={};for(const id of IDS){const t=G.T[id];if(t.o>=0&&t.o!==p&&t.f&&!truce(G,p,t.o)&&P.known.includes(id))for(const b in flights(id))if(G.T[b].o===p)fly[b]=Math.max(fly[b]||0,t.f)}const c=Object.keys(fly).filter(id=>G.T[id].b.flak<Math.min(2,fly[id])&&!whyBuild(G,id,'flak')&&(G.T[id].cap||id===hot||count(G.T[id].u)>3)).sort((a,b)=>count(G.T[b].u)-count(G.T[a].u));if(c.length)build(G,c[0],'flak')}
   // warships guard the harbours that an enemy fleet or port can reach
   for(const id of mine)if(coastal(id)&&G.T[id].b.port&&P.gold>=30&&G.T[id].w<2&&[...SEA[id]].some(n=>{const t=G.T[n];return t.o>=0&&t.o!==p&&(t.b.port||t.w||t.b.walls>1)&&!truce(G,p,t.o)})&&rnd(G)<.35)recruit(G,id,'w');
   for(let k=0;k<5&&eco>=20;k++){let top=null;for(const id of safe)for(const b of['market','lab','barracks']){if(whyBuild(G,id,b))continue;const c=BCOST[G.T[id].b[b]];if(c>eco)continue;const gain=b==='market'?2*tr:b==='lab'?(P.kind==='turtle'||P.kind==='clever'?1.8:1.2)*(P.tech.army+P.tech.eco+P.tech.know>=9?0:1):(id===hot||G.T[id].cap?1.5:.2)*(P.gold>70?1.6:.6);const s=gain/c*(.9+rnd(G)*.2);if(!top||s>top.s)top={s,id,b,c}}if(!top||!build(G,top.id,top.b))break;eco-=top.c}

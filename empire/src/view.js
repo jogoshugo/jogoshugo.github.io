@@ -26,7 +26,7 @@ import W from '../world.json';
 import {NB} from './rules.js';
 
 const $=s=>document.querySelector(s),MOB=Math.min(innerWidth,innerHeight)<520||matchMedia('(pointer:coarse)').matches;
-export const ST={};for(const id of W.ids)ST[id]={o:-1,cap:0,w:0,f:0,port:0,wr:0,air:0,fl:0,site:null,lv:0,u:{i:0,t:0,a:0,s:0}};
+export const ST={};for(const id of W.ids)ST[id]={o:-1,cap:0,w:0,f:0,port:0,wr:0,air:0,flak:0,fl:0,site:null,lv:0,u:{i:0,t:0,a:0,s:0}};
 let POW=[],ME=0,vis=new Set(),seen=new Set(),ships=[];
 // what the page wants to hear about
 export const on={tap(){},drop(){},grab(){return false},ready(){},done(){}};
@@ -84,8 +84,8 @@ function harbour(id,n){const p=SITE[id];let b=null;const same=(x,z)=>idxAt(x,z)=
   p.har=b||{x:p.x,z:p.z+2,a:0}}
 function lots(){W.ids.forEach((id,n)=>{harbour(id,n);const p=SITE[id];p.y=ground(p.x,p.z);const dry=(a,d,m=0)=>{const x=p.x+(Math.sin(a)*d+Math.cos(a)*m)*p.k,z=p.z+(Math.cos(a)*d-Math.sin(a)*m)*p.k;return inland(x,z)&&idxAt(x,z)===n?1-Math.min(.6,Math.abs(ground(x,z)-p.y)*.5):0};
   let b=-1;for(let i=0;i<24;i++){const a=i/24*6.2832;let s=0;for(const d of[1.3,1.9,2.6,3.3])for(const m of[-1,0,1])s+=dry(a,d,m);s+=Math.cos(a)*1.1;if(s>b){b=s;p.dir=a}}
-  const used=[p.dir];p.lot=[1.55,1.62,1.7].map(d=>{let q=null,t=-9;for(let i=0;i<30;i++)for(const e of[d,d*.8,d*1.25]){const a=i/30*6.2832,near=Math.min(...used.map(u=>Math.abs(((a-u)%6.2832+9.4248)%6.2832-3.1416)));let s=dry(a,e)+dry(a,e,.45)+dry(a,e,-.45)+Math.min(near,1.1)*1.6-Math.cos(a)*-.15-(e===d?0:.1);if(s>t){t=s;q=[a,e]}}used.push(q[0]);return{x:p.x+Math.sin(q[0])*q[1]*p.k,z:p.z+Math.cos(q[0])*q[1]*p.k}})})}
-const STAT=['airfield','port','block0','block1','block2','wall','derrick','plant','mine','dish'];
+  const used=[p.dir];p.lot=[1.55,1.62,1.7,1.4,1.4,1.4].map(d=>{let q=null,t=-9;for(let i=0;i<30;i++)for(const e of[d,d*.8,d*1.25]){const a=i/30*6.2832,near=Math.min(...used.map(u=>Math.abs(((a-u)%6.2832+9.4248)%6.2832-3.1416)));let s=dry(a,e)+dry(a,e,.45)+dry(a,e,-.45)+Math.min(near,1.1)*1.6-Math.cos(a)*-.15-(e===d?0:.1);if(s>t){t=s;q=[a,e]}}used.push(q[0]);return{x:p.x+Math.sin(q[0])*q[1]*p.k,z:p.z+Math.cos(q[0])*q[1]*p.k}})})}
+const STAT=['flak','airfield','port','block0','block1','block2','wall','derrick','plant','mine','dish'];
 function buildStatic(){
   for(const k of STAT)sets[k].reset();
   for(const id of W.ids){const s=ST[id],p=SITE[id],c=s.o>=0?lin(POW[s.o].c):lin('#8d8a80'),k=p.k;p.y=ground(p.x,p.z);
@@ -101,6 +101,7 @@ function buildStatic(){
     if(s.site==='mine'){const{x,z}=l0;sets.mine.add(x,ground(x,z)-.01,z,.6,.050*k,.050*k,.050*k,c)}
     if(s.site==='lab'){const{x,z}=l0;sets.dish.add(x,ground(x,z)-.01,z,-.5,.052*k,.052*k,.052*k,c)}
     if(s.port){const{x,z,a}=p.har,q=.052*k*(.9+s.port*.12);sets.port.add(x,Math.max(.035,Math.min(.12,ground(x,z))),z,a,q,q,q,c)}
+    for(let i=0;i<s.flak;i++){const f=p.lot[3+i],q=.05*k;sets.flak.add(f.x,ground(f.x,f.z)-.005,f.z,Math.atan2(f.x-p.x,f.z-p.z),q,q,q,c)}
     if(s.air){const q=.042*k*(.9+s.air*.08),f=p.lot[2];sets.airfield.add(f.x,ground(f.x,f.z),f.z,AIRA,q,q,q,c)}
     if(s.f){const{x,z}=l1;sets.plant.add(x,ground(x,z)-.01,z,.35,.052*k,.052*k,.052*k,c)}
   }
@@ -190,15 +191,15 @@ export const seaFight=ev=>new Promise(ok=>{if(SEA.done)endSea();const p=SITE[ev.
   V.gx=h.x+sx*1.7*k;V.gz=h.z+cz*1.7*k;V.gd=(innerWidth<innerHeight?11:7.5)*Math.max(.9,k);clampV();V.slow=1;$('#skip').hidden=false});
 function seaStep(t,dt){if(!SEA.done)return;for(const q of SEA.q.splice(0))q[0]<=t?q[1]():SEA.q.push(q);for(const b of SEA.hulls)if(b.dies&&t>b.dies){if(!b.hit){b.hit=1;blast(b.x,.12,b.z,1.2*b.k,true)}b.sink+=dt*.11;if(Math.random()<dt*12)puff(b.x+rn(.2),.15,b.z+rn(.2),{vy:.34,vx:.1,s:.08,g:.2,l:2.4,a:.6,dr:.3,...SMK})}SEA.hulls=SEA.hulls.filter(b=>b.sink<.42);if(t>SEA.end)endSea()}
 
-// ---- an air raid. ev.gone planes meet defenders in the air and both go down, ev.stop are kept off by the guns on the walls, the others drop one bomb each (ev.hit units)
+// ---- an air raid. ev.shot planes are hit by the guns on the ground, ev.gone meet defenders in the air and both go down, the others drop one bomb each (ev.hit units)
 const AIR={id:null,gone:0,l:[],q:[],end:0,done:null},_e=new T.Euler(),_fq=new T.Quaternion();
 function endAir(){const d=AIR.done;AIR.id=null;AIR.gone=0;AIR.l=[];AIR.q=[];AIR.done=null;V.slow=0;$('#skip').hidden=true;d?.()}
-export const raid=ev=>new Promise(ok=>{if(AIR.done)endAir();const A=SITE[ev.a],p=SITE[ev.b],k=p.k,t=tNow.v,wrap=Math.abs(A.x-p.x)>80,ry=Math.atan2(wrap?A.x-p.x:p.x-A.x,p.z-A.z),n=Math.min(5,ev.n),lost=Math.min(ev.gone,n,3),c=lin(POW[ev.p].c),foe=lin(POW[ev.was]?.c||'#a39d8c');
+export const raid=ev=>new Promise(ok=>{if(AIR.done)endAir();const A=SITE[ev.a],p=SITE[ev.b],k=p.k,t=tNow.v,wrap=Math.abs(A.x-p.x)>80,ry=Math.atan2(wrap?A.x-p.x:p.x-A.x,p.z-A.z),n=Math.min(5,ev.n),lost=Math.min(ev.gone,n,3),shot=Math.min(ev.shot,n-lost),guns=SITE[ev.b].lot.slice(3,3+Math.max(1,ST[ev.b].flak)),c=lin(POW[ev.p].c),foe=lin(POW[ev.was]?.c||'#a39d8c');
   AIR.id=ev.b;AIR.gone=Math.min(3,ST[ev.b].fl);AIR.done=ok;AIR.end=t+5.6;const y=p.y+1.15*k;
-  for(let i=0;i<n;i++){const w=Math.ceil(i/2)*(i%2?1:-1);AIR.l.push({k,c,ry,lane:w*.85*k,d:-8*k-Math.abs(w)*.5*k,v:3.1*k,y,x0:p.x,z0:p.z,dies:i>=n-lost?t+1.45+(n-1-i)*.28:0})}
+  for(let i=0;i<n;i++){const w=Math.ceil(i/2)*(i%2?1:-1);AIR.l.push({k,c,ry,lane:w*.85*k,d:-8*k-Math.abs(w)*.5*k,v:3.1*k,y,x0:p.x,z0:p.z,dies:i>=n-lost?t+1.45+(n-1-i)*.28:i>=n-lost-shot?t+2.1+(n-lost-1-i)*.22:0})}
   for(let i=0;i<lost;i++){const m=AIR.l[n-1-i];AIR.l.push({k,c:foe,ry:ry+Math.PI,lane:-m.lane-.25*k,d:-4.4*k,v:2*k,y:y+.12*k,x0:p.x-Math.sin(ry)*2.5*k,z0:p.z-Math.cos(ry)*2.5*k,dies:m.dies+.1})}
   const hits=Math.min(6,ev.hit.i+ev.hit.a+ev.hit.t);for(let i=0;i<hits;i++){const x=p.x+rn(.75*k),z=p.z+rn(.6*k),T0=t+2.5+i*.2;AIR.q.push([T0-.45,()=>puff(x-Math.sin(ry)*.5*k,y-.1,z-Math.cos(ry)*.5*k,{vx:Math.sin(ry)*1.1*k,vz:Math.cos(ry)*1.1*k,vy:-(y-p.y)/.45,dr:0,s:.035,l:.45,a:1,r:.05,gr:.05,b:.05})]);AIR.q.push([T0,()=>blast(x,ftz(x,z),z,.95*k,i%2===0)])}
-  for(let i=0;i<Math.min(3,ev.stop)*4;i++)AIR.q.push([t+1.7+i*.13,()=>{const x=p.x+rn(1.2*k),z=p.z+rn(1.1*k),h=y+rn(.3);tracer({x:p.x+rn(.5*k),z:p.z+rn(.5*k)},{x,z},.1,h-.1,16);puff(x,h,z,{s:.09,g:.22,l:1.3,a:.8,...SMK});flash(x,h,z,.16*k)}]);
+  for(let i=0;i<Math.min(3,ev.shot)*9;i++)AIR.q.push([t+.9+i*(1.7/(Math.min(3,ev.shot)*9)),()=>{const u=guns[i%guns.length],m=AIR.l[n-lost-1-i%shot]||AIR.l[0];if(!m)return;const x=m.x+rn(.3*k),z=m.z+rn(.3*k),h=m.y+rn(.2*k),y0=ftz(u.x,u.z)+.12*k,D=Math.hypot(x-u.x,h-y0,z-u.z),T1=D/16;flash(u.x,y0,u.z,.12*k);puff(u.x,y0,u.z,{k:1,vx:(x-u.x)/T1,vy:(h-y0)/T1,vz:(z-u.z)/T1,dr:0,s:.009,L:.16,l:T1,r:4.5,gr:2.6,b:1,a:1.6});puff(x,h,z,{t:-T1,s:.07,g:.2,l:1.2,a:.8,...SMK});sfx('rifle',V.d)}]);
   AIR.q.push([t+.3,()=>sfx('plane',V.d)]);V.gx=p.x;V.gz=p.z+.4*k;V.gd=(innerWidth<innerHeight?13:9.5)*Math.max(.9,k);clampV();V.slow=1;$('#skip').hidden=false});
 function airStep(t,dt){if(!AIR.done)return;for(const q of AIR.q.splice(0))q[0]<=t?q[1]():AIR.q.push(q);
   for(const b of AIR.l){b.d+=b.v*dt;const s=Math.sin(b.ry),c=Math.cos(b.ry);b.x=b.x0+s*b.d+c*b.lane;b.z=b.z0+c*b.d-s*b.lane;b.on=1;b.pitch=0;b.roll=Math.sin(t*1.3+b.lane)*.05;if(b.dies&&t>b.dies){if(!b.hit){b.hit=1;b.f=0;flash(b.x,b.y,b.z,.5*b.k);for(let i=0;i<7;i++)puff(b.x,b.y,b.z,{k:1,vx:rn(1),vy:rn(1),vz:rn(1),s:.12*b.k,g:.3,l:.4,r:3.4,gr:1.2,b:.25})}b.f+=dt;b.y-=b.f*2.2*dt*b.k;b.pitch=Math.min(1,b.f*.8);b.roll=b.f*2.4;puff(b.x,b.y,b.z,{s:.07,g:.22,l:1.8,a:.7,dr:.3,...SMK});if(b.y<ftz(b.x,b.z)+.05){blast(b.x,ftz(b.x,b.z),b.z,.9*b.k,true);b.off=1}}}
@@ -308,7 +309,7 @@ let stat='';
 export function sync(s,{sweep,instant}={}){POW=s.players;const me=ME!==s.me;ME=s.me;vis=s.vis;seen=s.known;const old=sweep&&ST[sweep].o;for(const id of W.ids)Object.assign(ST[id],s.T[id]);
   ships=s.ships.map(q=>{const p=afloat(q.a,q.b);return{...q,...p}});
   if(sweep&&!instant&&old!==ST[sweep].o){const c=old>=0?lin(POW[old].c):null;uCapC.value.set(c?c.r:0,c?c.g:0,c?c.b:0,c?1:0);uCap.value.set(SITE[sweep].x,SITE[sweep].z,.2,W.ids.indexOf(sweep)+1)}
-  const k=W.ids.map(id=>{const t=ST[id];return[t.o,t.cap,t.w,t.f?1:0,t.port,t.air,t.site,t.lv]}).join();if(k!==stat){stat=k;owners();buildStatic()}
+  const k=W.ids.map(id=>{const t=ST[id];return[t.o,t.cap,t.w,t.f?1:0,t.port,t.air,t.flak,t.site,t.lv]}).join();if(k!==stat){stat=k;owners();buildStatic()}
   fogUpdate(instant||me?'now':undefined)}
 // where a ship waits between two shores
 export function afloat(a,b){const A=SITE[a],B=SITE[b],wrap=Math.abs(A.x-B.x)>80,ry=Math.atan2(wrap?A.x-B.x:B.x-A.x,B.z-A.z);if(wrap)return{x:A.x+Math.sin(ry)*4,z:A.z+Math.cos(ry)*4,ry};let bst=null;for(let i=2;i<39;i++){const t=i/40,x=A.x+(B.x-A.x)*t,z=A.z+(B.z-A.z)*t;if(!wet(x,z))continue;const m=Math.abs(t-.5);if(!bst||m<bst.m)bst={x,z,ry,m}}return bst||{x:(A.x+B.x)/2,z:(A.z+B.z)/2,ry}}
@@ -336,7 +337,7 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   mat=sm(S.modelV,S.modelF,{side:T.DoubleSide});shadMat=new T.ShaderMaterial({vertexShader:S.shadV,fragmentShader:S.shadF,uniforms:{uA:{value:.62},uQ:qFade},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   shadLite=shadMat.clone();shadLite.uniforms={uA:{value:.34},uQ:{value:1}};GEO=models();const mk=(k,n,s)=>sets[k]=new Batch(GEO[k],n,s);
   const mu=(k,n,s)=>sets[k]=new Batch(null,n,s,k);
-  mu('block0',2200,{w:1,h:.9});mu('block1',1400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('port',40,{w:9,h:6});mu('airfield',40,{w:9,h:4});for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
+  mu('block0',2200,{w:1,h:.9});mu('block1',1400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('port',40,{w:9,h:6});mu('airfield',40,{w:9,h:4});mu('flak',110,{w:4,h:2});for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
   mk('tree',30000,{w:.6,h:.8,a:1});mk('palm',30000,{w:.6,h:.7,a:1});
   msg(L('Raising the clouds','A levantar as nuvens'));sites();lots();trees();labels();on.world();
   const layers=MOB?7:14;for(let i=0;i<layers;i++){const k=i/(layers-1),q=new T.PlaneGeometry(420,300);q.rotateX(-Math.PI/2);const m=new T.Mesh(q,sm(S.cloudV,S.cloudF,{transparent:true,depthWrite:false,side:T.DoubleSide}));m.material.uniforms={...u,uK:{value:k},uOp:{value:MOB?1:.8}};m.position.y=2.1+k*1.5;m.renderOrder=5+i;m.frustumCulled=false;scene.add(m);dyn.push(m)}
