@@ -3,7 +3,7 @@ const srv=http.createServer((q,r)=>{const f='/tmp/e3/dist'+(q.url==='/'?'/index.
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:480,height:320},hasTouch:true});
 p.on('pageerror',e=>console.log('PE',e.message));p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,400)));
 await p.goto('http://localhost:'+srv.address().port);await p.waitForFunction(()=>window.__ready,null,{timeout:60000});
-await p.evaluate(()=>{const e=__e;e.V.intro=0;e.setPr(.5);e.V.x=e.V.gx=9;e.V.z=e.V.gz=3;e.V.d=e.V.gd=30});await p.waitForTimeout(3500);
+await p.evaluate(()=>{const e=__e;e.V.intro=0;e.setPr(.5);e.V.x=e.V.gx=9;e.V.z=e.V.gz=3;e.V.d=e.V.gd=30});await p.waitForTimeout(5000);
 const pos=id=>p.evaluate(i=>{const l=__e.LAB[i];return[l.sx,l.sy-4]},id);
 let a=await pos('egy');await p.mouse.click(...a);await p.waitForTimeout(700);console.log('panel',await p.evaluate(()=>document.querySelector('#panel').innerText.split('\n')[0]));
 a=await pos('sau');await p.mouse.click(...a);await p.waitForTimeout(500);console.log('moves',await p.evaluate(()=>__e.MOVES.length));
