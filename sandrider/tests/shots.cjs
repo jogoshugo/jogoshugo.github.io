@@ -4,6 +4,7 @@ const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/ind
 const S={
  title:()=>{T(3)},
  run:()=>{go('race');keep(4)},
+ coins:()=>{go('race');keep(1);clearAll();const p=G().P.x;for(let i=0;i<7;i++)G().ents.push({k:'spice',x:p+40+i*38,y:250-20*Math.sin(i*.5),ph:i*.9});keep(.05)},
  jump:()=>{go('race');keep(2.2);__sand.jumpDown();keep(.24)},
  glide:()=>{go('race');keep(1.5);__sand.jumpDown();keep(.85)},
  slide:()=>{go('race');keep(1.2);clearAll();__sand.slideDown();keep(.18)},

@@ -5,11 +5,17 @@ const PAR=[-1,0,1,0,3,4,0,6,7,1,9,1,11],PIV=[[0,.95,0],[0,1.05,0],[0,1.50,.02],[
 const FEET=[[5,[.11,.02,-.05]],[5,[.125,.02,.18]],[8,[-.11,.02,-.05]],[8,[-.125,.02,.18]],[0,[0,.84,-.10]],[4,[.10,.47,.05]],[7,[-.10,.47,.05]],[1,[0,1.2,-.22]],[10,[.245,.88,.05]],[12,[-.245,.88,.05]]].map(([b,p])=>[b,new T.Vector3(...p).multiplyScalar(K)]);
 // bone order: hips chest head | L thigh shin foot | R thigh shin foot | L arm forearm | R arm forearm.  x<0 swings a limb forward.
 const Z=()=>Array.from({length:13},()=>[0,0,0]);
-const leg=(ph,A,off,k0,k1)=>{const h=-(off+A*S(ph)),k=k0+k1*Math.max(0,C(ph))**1.3+.12*Math.max(0,S(ph-2.2));return[h,k,-(h+k)*.75+.45*Math.max(0,-S(ph))]};
+// The run: each ankle follows a sprinter's path (metres from the hip joint, height above the ground, foot tilt with toes down positive), and hip and knee angles are solved from it.
+// While a foot is on the ground it moves back exactly as fast as the ground does, so it never slides.
+const SWING=[[0,-.50,.30,1.0],[.13,-.66,.50,1.3],[.30,-.47,.71,1.15],[.48,-.05,.66,.65],[.66,.38,.56,.2],[.82,.57,.38,-.12],[.93,.45,.22,-.16],[1,.30,.13,-.06]],TH=.411,SH=.392,STEP=.80;
+const spline=(k,u,c)=>{let i=0;while(i<k.length-2&&u>k[i+1][0])i++;const a=k[i],b=k[i+1],p=k[i-1]||a,n=k[i+2]||b,h=b[0]-a[0],t=(u-a[0])/h,m0=(b[c]-p[c])/(b[0]-p[0])*h,m1=(n[c]-a[c])/(n[0]-a[0])*h,t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*a[c]+(t3-2*t2+t)*m0+(3*t2-2*t3)*b[c]+(t3-t2)*m1};
+const hipH=(p,f)=>.875-.035*C(4*PI*(p-f/2));
+const leg=(p,f,H,tilt)=>{p-=Math.floor(p);let x,y,r;if(p<f){const s=p/f,e=clamp((s-.4)/.6,0,1);x=.30-STEP*s;y=.13-.01*S(PI*Math.min(1,s*2))+.17*e*e;r=-.06*(1-s)+1.0*e*e}else{const u=(p-f)/(1-f);x=spline(SWING,u,1);y=spline(SWING,u,2);r=spline(SWING,u,3)}
+  const dy=H-y,L=clamp(Math.hypot(x,dy),.2,TH+SH-.004),k=PI-Math.acos((TH*TH+SH*SH-L*L)/(2*TH*SH)),th=Math.atan2(x,dy)+Math.acos((TH*TH+L*L-SH*SH)/(2*TH*L)),h=-(th-.073),w=-(th-k+.102);return[h-tilt,w-h,r-w]};
 const P0={
  idle(q,t){const b=S(t*1.4);q[0]=[.02,.35,0];q[1]=[.03+.02*b,-.12,0];q[2]=[-.06,-.18+.1*S(t*.5),0];q[3]=[-.14,0,.10];q[4]=[.16,0,0];q[5]=[-.02,0,-.06];q[6]=[.10,0,-.12];q[7]=[.08,0,0];q[8]=[-.16,0,.08];q[9]=[.10,0,.16];q[10]=[-.35,0,0];q[11]=[.05,0,-.16];q[12]=[-.30,0,0]},
- run(q,t,a,v){const L=leg(a,.80,.18,.24,1.35),R=leg(a+PI,.80,.18,.24,1.35),w=S(a);q[0]=[.16+.04*v,-.16*w,.03*C(a)];q[1]=[.17+.03*S(2*a),.34*w,-.03*C(a)];q[2]=[-.26,-.17*w,0];q[3]=[L[0]-.1,0,.02];q[4]=[L[1],0,0];q[5]=[L[2],0,0];q[6]=[R[0]-.1,0,-.02];q[7]=[R[1],0,0];q[8]=[R[2],0,0];
-  q[9]=[.95*w+.10,0,.16];q[10]=[-1.45-.35*w,0,0];q[11]=[-.95*w+.10,0,-.16];q[12]=[-1.45+.35*w,0,0]},
+ run(q,t,p,f){const H=hipH(p,f),tl=.13,L=leg(p,f,H,tl),R=leg(p+.5,f,H,tl),w=C(2*PI*(p-.84)),b=C(4*PI*(p-f/2));q[0]=[tl,-.13*w,.035*S(2*PI*(p-f/2))];q[1]=[.09+.03*b,.34*w,-.03*S(2*PI*(p-f/2))];q[2]=[-.13-.03*b,-.21*w,0];q[3]=[L[0],.10*w,0];q[4]=[L[1],0,0];q[5]=[L[2],0,0];q[6]=[R[0],.10*w,0];q[7]=[R[1],0,0];q[8]=[R[2],0,0];
+  const arm=(u,s)=>[[.02+.78*u-(u<0?.12*u*u:0),-.22*s*Math.max(0,-u),(.17-.05*u)*s],[-1.72-.42*Math.max(0,-u)+.38*Math.max(0,u)*(1-.5*u),0,0]];[q[9],q[10]]=arm(w,1);[q[11],q[12]]=arm(-w,-1)},
  up(q){q[0]=[.10,0,0];q[1]=[-.02,.12,0];q[2]=[-.22,0,0];q[3]=[-1.15,0,.05];q[4]=[1.35,0,0];q[5]=[.25,0,0];q[6]=[.42,0,-.05];q[7]=[.65,0,0];q[8]=[.45,0,0];q[9]=[.7,0,.5];q[10]=[-1.0,0,0];q[11]=[-2.1,0,-.35];q[12]=[-.7,0,0]},
  down(q,t){const w=.12*S(t*13);q[0]=[.14,0,0];q[1]=[.10,0,0];q[2]=[-.05,0,0];q[3]=[-.75+w,0,.10];q[4]=[.75,0,0];q[5]=[-.1,0,0];q[6]=[-.05-w,0,-.10];q[7]=[.9,0,0];q[8]=[.2,0,0];q[9]=[-.7,0,1.15+w];q[10]=[-.5,0,0];q[11]=[-.4,0,-1.2+w];q[12]=[-.6,0,0]},
  glide(q,t){const w=.05*S(t*7);q[0]=[.62,0,w];q[1]=[.12,0,-w];q[2]=[-.62,0,0];q[3]=[.02,0,.10];q[4]=[.55+w,0,0];q[5]=[.55,0,0];q[6]=[.22,0,-.10];q[7]=[.40-w,0,0];q[8]=[.55,0,0];q[9]=[-2.35,0,.62];q[10]=[-.22,0,0];q[11]=[-2.35,0,-.62];q[12]=[-.22,0,0]},
@@ -18,19 +24,21 @@ const P0={
  dead(q,t){const w=.10*S(t*6);q[0]=[.10,0,0];q[1]=[.42+w,0,0];q[2]=[.40,0,0];q[3]=[-.35,0,.12];q[4]=[1.95,0,0];q[5]=[.9,0,0];q[6]=[-.25,0,-.12];q[7]=[1.85,0,0];q[8]=[.9,0,0];q[9]=[-.6,0,.2];q[10]=[-.5,0,0];q[11]=[-.5,0,-.2];q[12]=[-.6,0,0]}};
 const W=10,HH=13,CL=W*HH,SN=14,SW=3;
 export class Nomad{
-  constructor(){this.q=Z();this.g=Z();this.M=Array.from({length:13},()=>new T.Matrix4());this.root=new T.Matrix4();this.pose='idle';this.thr=0;this.yaw=0;this.t=0;this.set=0;
+  constructor(){this.q=Z();this.g=Z();this.M=Array.from({length:13},()=>new T.Matrix4());this.root=new T.Matrix4();this.pose='idle';this.thr=0;this.yaw=0;this.t=0;this.set=0;this.ph=0;this.rb=0;this.foot=0;
     // cloak: W points across, HH down; scarf: two ribbons
     this.p=new Float32Array((CL+SN*SW)*3);this.o=new Float32Array(this.p.length);const n=CL+SN*SW,col=new Float32Array(n*3),uv=new Float32Array(n*2),ix=[];
     for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;const e=(i===0||i===W-1||j===HH-1)?1.25:1;col.set([.46*e,.355*e,.265*e],k*3);uv.set([i/(W-1),j/(HH-1)],k*2);if(i<W-1&&j<HH-1)ix.push(k,k+W,k+1,k+1,k+W,k+W+1)}
     for(let j=0;j<SN;j++)for(let i=0;i<SW;i++){const k=CL+j*SW+i;col.set([.15,.36,.72],k*3);uv.set([i*.2,j/(SN-1)],k*2);if(i<SW-1&&j<SN-1)ix.push(k,k+SW,k+1,k+1,k+SW,k+SW+1)}
     const g=this.geo=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage));g.setAttribute('aC',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(ix);this.ix=ix;this.fresh=true}
   // s: {pose,anim,v (rise/fall or strain -1..1),face,lean,vx,vy (speed through the air, y up),time}; feet end up at the origin of `root`
-  step(dt,s,x,y){this.t+=dt;const g=this.g;for(const r of g)r[0]=r[1]=r[2]=0;P0[s.pose](g,this.t,s.anim,s.v||0);const k=1-Math.exp(-dt*(s.pose==='run'?22:s.pose==='slide'?20:13));
+  step(dt,s,x,y){this.t+=dt;const g=this.g;for(const r of g)r[0]=r[1]=r[2]=0;this.foot=0;let f=.2;if(s.pose==='run'){if(this.was!=='run'){if(this.was!=='idle')this.ph=this.ph%1<.5?0:.5;this.rb=0}
+    const sp=Math.max(60,s.speed||235),hz=clamp(1.95+(sp-235)*.0028,1.25,2.6);f=clamp(STEP*K*hz/sp,.14,.42);const o=this.ph;this.ph+=dt*hz;if(Math.floor(o*2)!==Math.floor(this.ph*2))this.foot=1;this.rb=Math.min(1,this.rb+dt*5)}this.was=s.pose;
+    P0[s.pose](g,this.t,this.ph,s.pose==='run'?f:s.v||0);const k=1-Math.exp(-dt*(s.pose==='run'?20+this.rb*this.rb*400:s.pose==='slide'?20:13));
     for(let i=0;i<13;i++)for(let j=0;j<3;j++)this.q[i][j]+=(g[i][j]-this.q[i][j])*k;
     const q=this.q;this.thr=Math.max(0,this.thr-dt*4.2);let th=null;if(this.thr>0){const u=1-this.thr;th=u<.35?[-2.5,-1.5]:[lerp(-2.5,-.7,clamp((u-.35)/.25,0,1)),lerp(-1.5,-.05,clamp((u-.35)/.2,0,1))]}
     const M=this.M,A=_a,B=_b;for(let b=0;b<13;b++){let r=q[b];if(th&&b===11)r=[th[0],0,-.25];if(th&&b===12)r=[th[1],0,0];const p=PIV[b];A.makeRotationFromEuler(_e.set(r[0],r[1],r[2],'YXZ'));A.setPosition(...p);B.makeTranslation(-p[0],-p[1],-p[2]);A.multiply(B);if(PAR[b]<0)M[b].copy(A);else M[b].multiplyMatrices(M[PAR[b]],A)}
     let lo=99;for(const[b,p]of FEET){_v.copy(p).applyMatrix4(M[b]);if(_v.y<lo)lo=_v.y}
-    const goal=s.pose==='up'||s.pose==='down'||s.pose==='glide'?Math.max(lo-2,-3):lo;this.set+=(goal-this.set)*(s.pose==='run'?1:1-Math.exp(-dt*25));if(s.pose==='run'){this.set=lo-Math.max(0,S(2*s.anim-.5))*1.3}
+    const goal=s.pose==='up'||s.pose==='down'||s.pose==='glide'?Math.max(lo-2,-3):lo;if(s.pose==='run'){const r=Math.min(lo,(.92-hipH(this.ph,f))*K);this.set+=(r-this.set)*Math.max(this.rb,1-Math.exp(-dt*25));this.set=Math.min(this.set,lo)}else this.set+=(goal-this.set)*(1-Math.exp(-dt*25));
     const ty=s.face<0?-PI/2:PI/2;this.yaw+=(ty-this.yaw)*(1-Math.exp(-dt*14));this.root.makeRotationFromEuler(_e.set(0,this.yaw+(s.turn||0),s.lean||0,'ZYX'));_a.makeTranslation(0,-this.set,0);this.root.multiply(_a);
     this.cloth(dt,s)}
   at(b,x,y,z,o){return o.set(x*K,y*K,z*K).applyMatrix4(this.M[b]).applyMatrix4(this.root)}

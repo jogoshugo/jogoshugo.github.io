@@ -63,13 +63,13 @@ class One{constructor(k,o={}){const u=mu(k,o),def={BONES:1,...(o.def||{})};this.
   put(x,y,z,ry=0,s=1,rz=0,rx=0){this.m.visible=true;this.m.matrix.compose(_p.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz,'YZX')),_s.setScalar(s))}
   bone(i,px,py,pz,rx,ry,rz,par,dx=0,dy=0,dz=0){const M=this.B[i];M.makeRotationFromEuler(_e.set(rx,ry,rz,'YXZ'));M.setPosition(px+dx,py+dy,pz+dz);_m.makeTranslation(-px,-py,-pz);M.multiply(_m);if(par!==undefined)M.premultiply(this.B[par])}}
 // many of a kind
-class Many{constructor(k,max,o={}){const u=mu(k,o);this.u=u;const M=mat(S.modelV,S.modelF,u);this.m=new T.InstancedMesh(model(k),M,max);this.m.count=0;this.m.frustumCulled=false;this.m.renderOrder=1;this.max=max;scene.add(this.m);if(!o.noCast)cast(this.m,mat(S.depthV,S.depthF,u))}
+class Many{constructor(k,max,o={}){const u=mu(k,o);this.u=u;const M=mat(S.modelV,S.modelF,u,o.def?{def:o.def}:{});this.m=new T.InstancedMesh(model(k),M,max);this.m.count=0;this.m.frustumCulled=false;this.m.renderOrder=1;this.max=max;scene.add(this.m);if(!o.noCast)cast(this.m,mat(S.depthV,S.depthF,u))}
   add(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx,ord='YXZ'){if(this.m.count>=this.max)return;_m.compose(_p.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz,ord)),_s.set(sx,sy,sz));this.m.setMatrixAt(this.m.count++,_m);this.m.instanceMatrix.needsUpdate=true}}
 const _p=V(),_q=new T.Quaternion(),_e=new T.Euler(),_s=V(),_m=new T.Matrix4(),_v=V(),_w=V();
 const hero=new Nomad(),heroM=new One('nomad');heroM.u.uB.value=hero.M;heroM.m.userData.d.uniforms.uB.value=hero.M;
 const clothU={uFade:heroM.u.uFade},cloth=cast(add(hero.geo,mat(S.clothV,S.clothF,clothU,{side:T.DoubleSide}),1),new T.ShaderMaterial({vertexShader:S.clothV,fragmentShader:S.plainF,side:T.DoubleSide}));cloth.matrixAutoUpdate=false;
 const boss={gunship:new One('gunship'),raider:new One('raider'),scarab:new One('scarab'),golem:new One('golem',{rk:3.2}),wraith:new One('wraith',{def:{SWAY:1,ROBE:1}})};
-const M={};for(const[k,n,o]of[['drone',12],['knife',40],['bomb',12],['missile',2],['spike',14],['harpoon',8],['drum',1],['flask',4],['spice',90],['shard',14,{rk:0}],['rock0',160],['rock1',160],['rock2',160],['rock3',160],['arch0',4],['arch1',4],['pillar0',4],['pillar1',4],['butte0',40,{noCast:1}],['butte1',40,{noCast:1}],['butte2',40,{noCast:1}]])M[k]=new Many(k,n,o);
+const M={};for(const[k,n,o]of[['drone',12],['knife',40],['bomb',12],['missile',2],['spike',14],['harpoon',8],['drum',1],['flask',4],['spice',90,{def:{GEM:1}}],['shard',14,{rk:0}],['rock0',160],['rock1',160],['rock2',160],['rock3',160],['arch0',4],['arch1',4],['pillar0',4],['pillar1',4],['butte0',40,{noCast:1}],['butte1',40,{noCast:1}],['butte2',40,{noCast:1}]])M[k]=new Many(k,n,o);
 const rope=add(new T.CylinderGeometry(.32,.32,1,5,1),new T.ShaderMaterial({uniforms:U,vertexShader:`varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,fragmentShader:S.COMMON+`varying vec3 vP;void main(){gl_FragColor=vec4(haze(vec3(.42,.32,.20)*(uAmb+uSunC*.35),vP),1.);}`}),1),rope2=rope.clone();rope2.frustumCulled=false;scene.add(rope2);
 // ---- worms
 const tube=(n,m)=>{const g=new T.BufferGeometry(),p=[],ix=[];for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const a=j/m*2*PI;p.push(i/n,Math.cos(a),Math.sin(a));if(i<n&&j<m){const k=i*(m+1)+j;ix.push(k,k+1,k+m+1,k+1,k+m+2,k+m+1)}}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);return g};
@@ -153,7 +153,7 @@ function terrain(){let i=0;for(const s of segs)if(s.t==='gap'&&i<S.NG&&s.x1>ox-5
   worldRocks()}
 function entities(t){const bx=G.camX-200,ex=G.camX+W+500;let nl=0;
   for(const e of ents){if(e.dead||e.x<bx||e.x>ex)continue;const x=X(e.x),y=Y(e.y);
-    if(e.k==='spice'){const b=Math.sin(G.t*3+e.ph)*2;M.spice.add(x,y+b,0,0,t*1.6+e.ph,.15,1.05);spr(x,y+b,1,13,1.5,.42,.05,.42+.12*Math.sin(t*5+e.ph),1,0,e.ph);if(L.night>.3&&nl<4&&e.x>P.x-60){nl++;light(x,y,6,85,1.6,.62,.14,L.night)}continue}
+    if(e.k==='spice'){const b=Math.sin(G.t*3+e.ph)*2;M.spice.add(x,y+b,0,.10,t*.9+e.ph,.10,1.12);spr(x,y+b,-6,15,1.2,.40,.06,(.10+.30*L.night),1,0,e.ph);for(let q=0;q<2;q++){const a=t*(1.3+q*.5)+e.ph*3+q*3.1,tw=Math.sin(t*7+e.ph*5+q*2)**8;spr(x+Math.cos(a)*(8+q*2),y+b+Math.sin(a*1.4+q)*7,Math.sin(a)*8,.55+.5*tw,2.4,.95,.25,.35+.6*tw,2)}if(L.night>.3&&nl<4&&e.x>P.x-60){nl++;light(x,y,6,85,1.6,.62,.14,L.night)}continue}
     if(e.k==='flask'){const b=Math.sin(G.t*3)*2;M.flask.add(x,y+b,0,0,.5+Math.sin(t*1.3)*.6,0,1.05);spr(x,y+b,-2,25,.18,.55,1.0,.45,1);continue}
     if(e.k==='shield'){const b=Math.sin(G.t*3)*2;spr(x,y+b,0,14,.45,1.1,1.5,.95,3);spr(x,y+b,0,20,.25,.65,1.0,.35,1);for(let i=0;i<8;i++){const a=t*2.4+i*PI/4;spr(x+Math.cos(a)*15,y+b+Math.sin(a*1)*3,Math.sin(a)*15,2.2,1.6,1.1,.45,.9,1)}continue}
     if(e.k==='blades'){const b=Math.sin(G.t*3)*2;for(const s of[-1,1])M.knife.add(x,y+b,s,0,Math.sin(t*1.5)*.5,PI/2+s*.7,1.15);spr(x,y+b,-2,26,1.4,.5,.10,.6,1);continue}
@@ -191,7 +191,7 @@ function heroStep(t,dt){const m=heroM,ti=G.mode==='title',gone=P.gone||(P.state=
   for(const e of ents)if(e.k==='knife'&&!thrown.has(e)){thrown.add(e);hero.thr=1}
   const x=ti?W*.20+ox:P.x,gy=ti?dune(x):P.y,sl_=ti||!P.ground||ride?0:clamp(((groundY(P.x+8)??P.y)-(groundY(P.x-8)??P.y))/16,-.5,.5);
   let lean=pose==='run'||pose==='slide'?-sl_*(pose==='slide'?1:.35):0;if(ride&&G.ride){const a=G.ride.trail[3],b=G.ride.trail[9];if(a&&b)lean=clamp(Math.atan2(b.y-a.y,a.x-b.x),-.8,.8)*.6}
-  hero.step(Math.max(dt,.001),{pose,anim:P.anim,v,face:P.face||1,lean,vx:ti?55:ride?G.speed*1.25*.75:G.arena?(P.x-(was.x??P.x))/Math.max(dt,.004):spd*.85,vy:ti?0:P.ground&&!ride?0:-(P.vy||0),ground:P.ground&&!ride,turn:ti?-.75:0});was.x=P.x;
+  hero.step(Math.max(dt,.001),{pose,v,speed:G.arena?215:spd,face:P.face||1,lean,vx:ti?55:ride?G.speed*1.25*.75:G.arena?(P.x-(was.x??P.x))/Math.max(dt,.004):spd*.85,vy:ti?0:P.ground&&!ride?0:-(P.vy||0),ground:P.ground&&!ride,turn:ti?-.75:0});was.x=P.x;if(hero.foot&&pose==='run')for(let i=0;i<4;i++)puff(X(x)+rnd(-3,3),Y(gy)+1,rnd(-3,3),{vx:rnd(10,60),vy:rnd(8,46),vz:rnd(-16,16),s:rnd(1.2,2.4),gr:9,ml:rnd(.35,.6),a:.34,g:70});
   m.m.visible=cloth.visible=true;m.m.matrix.makeTranslation(X(x),Y(gy),0).multiply(hero.root);cloth.matrix.makeTranslation(X(x),Y(gy),0);
   m.u.uFade.value=P.inv>0&&!ride&&!ti&&!dead&&Math.floor(P.inv*12)%2?.45:1;
   // reins to the worm

@@ -129,6 +129,15 @@ void main(){float M=floor(vM+.5);vec3 w=pow(abs(vNo),vec3(4.));w/=w.x+w.y+w.z;ve
   else if(M<9.5){al*=.65+.7*tri(vec3(vO.x*.2,vO.y*.03,vO.z*.2),w).g;ro=.62;bp=c.r;bk=.15;}
   else if(M<10.5){al=mix(uSand,al,.45)*(.55+.8*tri(vec3(vO.x*.06,vO.y*.012,vO.z*.06),w).r);ro=.95;bp=c.g;bk=.4;}
   else{al*=.75+.45*b.r;ro=.5;}
+#ifdef GEM
+  if(M>11.5){vec3 V=normalize(uCam-vP),r=refract(-V,N,.66);float nv=clamp(dot(N,V),0.,1.),fr=.05+.95*pow(1.-nv,5.);float sh=mix(shadow(vP+uSun*6.,.0012),1.,.35)*mix(1.,.45,uStorm);
+    vec4 k=tri(vO*.045+r*.16,w),k2=tri(vO*.16+r*.42+.4,w);float vein=smoothstep(.10,.0,abs(k.r-.5)),cl=smoothstep(.45,.75,k2.g);
+    vec3 gc=vC*vec3(.86,1.30,1.4);float fc=.5+.5*sin(dot(vNo,vec3(9.1,13.7,7.3)));float deep=mix(2.1,.35,fc*.65+nv*.35)*(1.1-.5*k.b)+(1.-smoothstep(-5.,7.,vO.y))*.9;vec3 ab=exp(-deep*(1.05-gc)*vec3(.55,1.7,3.2));
+    vec3 beyond=mix(uSand*(uSunC*.30+uAmb),hz(normalize(vec3(r.x,max(r.y,.02),r.z))),smoothstep(-.25,.25,r.y));vec3 L=beyond*ab*1.15;
+    L+=uSunC*sh*ab*gc*(.05+(.25+.8*fc)*pow(clamp(dot(r,uSun)*.5+.5,0.,1.),4.)+.22*vein);L=mix(L,gc*(uSunC*sh*max(dot(N,uSun),0.)*.34+uAmb*.8+uSunC*.05),.10+.28*cl);
+    vec3 R=reflect(-V,N);L+=hz(normalize(vec3(R.x,abs(R.y)+.02,R.z)))*fr*.9+uSunC*sh*(pow(max(dot(R,uSun),0.),260.)*9.+pow(max(dot(R,uSun),0.),24.)*.35);
+    L+=gc*vec3(1.,.42,.10)*(.02+.40*uNight+.12*vein+.08*fc);gl_FragColor=vec4(haze(min(L*.80,vec3(9.)),vP),1.);return;}
+#endif
   if(bk>0.)N=bumpN(N,vP,bp*bk);
   float sh=dot(N,uSun)>0.?shadow(vP+normalize(vN)*.9,.0010):0.;sh*=mix(1.,.4,uStorm);
   vec3 L=lit(al,N,ro,me,ao,vP,sh)+em;L=mix(L,vec3(2.6,2.3,1.9),uFlash);gl_FragColor=vec4(haze(min(L,vec3(9.)),vP),1.);}`;
