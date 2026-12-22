@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#140d12">
+<title>Sandrider</title>
+<meta name="claude:search" content="A cinematic desert endless runner with a Race mode and a Battle mode with bosses, throwing knives and a mega bomb. A hooded desert nomad runs across golden dunes, salt flats, red canyons and the deep desert at night, jumping chasms, sliding under rock overhangs, dodging drones and sand eels, and gathering glowing orange spice. Forty spice lets you plant a drum stake in the sand to call a giant sand worm and ride it, steering it up and down, until it flings you through the air. Water canteens are your lives. Ominous orchestral-style soundtrack and a Top 10 table.">
+<link rel="icon" href="../icons/favicon-32.png">
+<script src="../config.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#f3e3c3}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+#g{position:absolute;pointer-events:none}#c{position:relative}
+#load{position:fixed;inset:0;background:#140d12;color:#f2c776;display:flex;align-items:center;justify-content:center;letter-spacing:.25em;text-transform:uppercase;font-size:14px;z-index:30}
+button.b{font:700 15px/1 "Trebuchet MS","Segoe UI",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#1b120c;background:linear-gradient(#f2c776,#d08a3c);
+  border:0;border-radius:3px;padding:13px 22px;margin:6px;cursor:pointer;box-shadow:0 0 0 1px #000,0 4px 18px rgba(0,0,0,.5)}
+button.b.alt{background:rgba(20,12,10,.72);color:#f2c776;box-shadow:0 0 0 1px #c98d45 inset}
+button.b:active{transform:translateY(1px)}
+#menu{position:fixed;left:0;right:0;bottom:12%;display:flex;justify-content:center;flex-wrap:wrap}
+#menu[hidden],#hud[hidden],#touch[hidden]{display:none}
+#hud{position:fixed;top:calc(6px + env(safe-area-inset-top));right:6px;display:flex;gap:2px}
+#hud button.b{padding:8px 10px;font-size:11px;letter-spacing:.1em;margin:3px}
+#hud button.b.off{opacity:.55;text-decoration:line-through}
+#arcadeLink{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;color:#f2c776;text-decoration:none;font-size:13px;letter-spacing:.15em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+#arcadeLink[hidden]{display:none}
+.overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,5,4,.62);z-index:5}
+.overlay.open{display:flex}
+.panel{background:rgba(18,11,9,.94);border:1px solid #c98d45;box-shadow:0 10px 50px rgba(0,0,0,.7);padding:18px 22px;max-width:92vw;max-height:88vh;overflow:auto;text-align:center;border-radius:4px}
+.panel h2{margin:0 0 12px;color:#f2c776;font-size:20px;letter-spacing:.3em;text-transform:uppercase;font-weight:700}
+.panel p{margin:6px 0;line-height:1.45;font-size:15px;text-align:left}
+.panel b{color:#ffb14a}
+table{border-collapse:collapse;margin:0 auto 10px;font-size:15px}
+td,th{padding:4px 8px;text-align:left}th{color:#a58a66;font-size:11px;letter-spacing:.15em;text-transform:uppercase}
+td:nth-child(1){color:#ffb14a;text-align:right}td:nth-child(3){text-align:right;color:#f2c776;font-weight:700}th:nth-child(3){text-align:right}
+td.dt{color:#a58a66;font-size:12px}
+tr.me td{background:rgba(201,141,69,.35)}
+#boardNote{color:#a58a66;font-size:12px;min-height:14px;margin-bottom:6px}
+#nameInput{font:700 20px "Trebuchet MS",sans-serif;text-transform:uppercase;letter-spacing:.1em;width:12ch;padding:8px;border:1px solid #c98d45;background:#000;color:#f2c776;text-align:center;outline:none;margin:8px 0}
+#nameInput.bad{border-color:#e0442a}
+#nameScore,#overScore{font-size:34px;color:#f2c776;font-weight:700}
+#nameRank,#overStats{color:#c9b089;margin-top:4px;font-size:14px;letter-spacing:.05em}
+#overTitle{color:#e0603a}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:3}
+#tSlide{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;
+  background:rgba(20,12,10,.38);border:2px solid rgba(242,199,118,.55);color:#f2c776;font:700 12px "Trebuchet MS",sans-serif;letter-spacing:.12em;pointer-events:auto}
+#tDrum{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;z-index:4;pointer-events:auto;
+  font:700 14px "Trebuchet MS",sans-serif;letter-spacing:.2em;padding:14px 22px;border-radius:40px;border:2px solid #ffd27a;color:#1b120c;
+  background:radial-gradient(#ffcf6a,#ff8a1f);box-shadow:0 0 24px #ff9a2a;animation:pulse 1s infinite}
+#tDrum.show{display:block}
+#touch .tb{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));width:70px;height:70px;border-radius:50%;display:none;
+  background:rgba(20,12,10,.38);border:2px solid rgba(242,199,118,.55);color:#f2c776;font:700 18px "Trebuchet MS",sans-serif;pointer-events:auto}
+#touch .tb.show{display:block}
+#tLeft{left:calc(112px + env(safe-area-inset-left))}#tRight{left:calc(192px + env(safe-area-inset-left))}
+#tKnife{right:calc(14px + env(safe-area-inset-right));width:84px!important;height:84px!important;font-size:12px!important;letter-spacing:.12em}
+#tBomb{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));display:none;z-index:4;pointer-events:auto;
+  font:700 13px "Trebuchet MS",sans-serif;letter-spacing:.15em;padding:14px 18px;border-radius:40px;border:2px solid #fff;color:#fff;
+  background:radial-gradient(#ff6a4a,#b0182c);box-shadow:0 0 24px #ff4a2a;animation:pulse2 .8s infinite}
+#tBomb.show{display:block}
+@media (pointer:fine){#tBomb{bottom:auto;top:calc(52px + env(safe-area-inset-top))}}
+@keyframes pulse2{50%{box-shadow:0 0 44px #ff8a4a;transform:scale(1.06)}}
+#boardModes{margin:-4px 0 10px}#boardModes button{padding:8px 14px;font-size:12px}#boardModes button.on{background:linear-gradient(#f2c776,#d08a3c);color:#1b120c}
+@keyframes pulse{50%{box-shadow:0 0 44px #ffb14a;transform:translateX(-50%) scale(1.06)}}
+#rotate{position:fixed;inset:0;background:#120b09;color:#f2c776;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;
+  font-size:18px;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+#rotate.open{display:flex}
+#rotate div{font-size:54px;margin-bottom:16px;animation:rot 2s infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="g"></canvas><canvas id="c"></canvas></div>
+<div id="load">Raising the dunes…</div>
+<a id="arcadeLink" href="../">‹ All games</a>
+<div id="hud"><button class="b alt" id="btnMusic" title="Music (M)">Music</button><button class="b alt" id="btnSound" title="Sounds (N)">Sounds</button><button class="b alt" id="btnPause" title="Pause (P)">II</button></div>
+<div id="menu"><button class="b" id="btnRace" title="The classic run">Race</button><button class="b" id="btnBattle" title="Bosses every 1000 points">Battle</button><button class="b alt" id="btnHelp">How to play</button><button class="b alt" id="btnTop">Top 10</button></div>
+<div id="touch" hidden><button id="tSlide">SLIDE</button><button id="tLeft" class="tb">◀</button><button id="tRight" class="tb">▶</button><button id="tKnife" class="tb">KNIFE</button></div>
+<button id="tDrum">CALL THE WORM</button><button id="tBomb">MEGA BOMB</button>
+<div class="overlay" id="help"><div class="panel"><h2>How to play</h2>
+  <p><b>Jump:</b> tap the screen, or Space / ↑. <b>Hold</b> it in the air to glide with your cloak.</p>
+  <p><b>Slide:</b> the Slide button, or ↓ / S. Slide under rock overhangs and drones. In the air it drops you fast.</p>
+  <p><b>Spice:</b> gather the glowing orange crystals. With 40 you can plant the drum stake (button or E) and call the great worm.</p>
+  <p><b>Riding:</b> hold to make the worm rise, let go to dive. It smashes everything in its way. At the end it throws you far ahead.</p>
+  <p><b>Wormsign:</b> when the sand trembles behind you, run and get onto the rocks before the worm reaches you!</p>
+  <p><b>Water:</b> 4 drops of water are your life. Canteens refill them. Falling into a chasm costs one drop.</p>
+  <p><b>Battle mode:</b> every 1000 points a boss attacks. Throw knives with the Knife button, F or X (hold to keep throwing). In the still arenas, move with ◀ ▶ or the arrow keys. Grab the crossed blades for flaming knives. Hits fill the Mega Bomb: when it is ready, press Q or the Mega Bomb button to fire a missile.</p>
+  <button class="b" id="helpOk">OK</button></div></div>
+<div class="overlay" id="pause"><div class="panel"><h2>Paused</h2><button class="b" id="pauseGo">Continue</button><button class="b alt" id="pauseQuit">Quit</button></div></div>
+<div class="overlay" id="over"><div class="panel"><h2 id="overTitle">The desert claims you</h2><div id="overScore"></div><div id="overStats"></div>
+  <div style="margin-top:14px"><button class="b" id="overAgain">Run again</button><button class="b alt" id="overTop">Top 10</button><button class="b alt" id="overMenu">Menu</button></div></div></div>
+<div class="overlay" id="board"><div class="panel"><h2>Top 10</h2><div id="boardModes"><button class="b alt" data-m="race">Race</button><button class="b alt" data-m="battle">Battle</button></div><table><thead><tr><th>#</th><th>Name</th><th>Score</th><th class="dt">Date</th></tr></thead><tbody id="boardRows"></tbody></table><div id="boardNote"></div><button class="b" id="boardClose">OK</button></div></div>
+<div class="overlay" id="nameEntry"><div class="panel"><h2>New record!</h2><div id="nameScore"></div><div id="nameRank"></div>
+  <div><input id="nameInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="NAME"></div>
+  <button class="b" id="nameSave">Save</button><button class="b alt" id="nameSkip">Skip</button></div></div>
+<div id="rotate"><div>📱</div>Turn your phone sideways</div>
+<script src="game.js"></script>
+</body>
+</html>
