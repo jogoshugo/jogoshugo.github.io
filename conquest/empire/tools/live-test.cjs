@@ -6,8 +6,8 @@ await p.goto('http://localhost:'+srv.address().port);await p.waitForFunction(()=
 await p.evaluate(()=>{const e=__e;e.V.intro=0;e.setPr(.5);e.V.x=e.V.gx=9;e.V.z=e.V.gz=3;e.V.d=e.V.gd=30});await p.waitForTimeout(5000);
 const pos=id=>p.evaluate(i=>{const l=__e.LAB[i];return[l.sx,l.sy-4]},id);
 let a=await pos('egy');await p.mouse.click(...a);await p.waitForTimeout(700);console.log('panel',await p.evaluate(()=>document.querySelector('#panel').innerText.split('\n')[0]));
-a=await pos('sau');await p.mouse.click(...a);await p.waitForTimeout(500);console.log('moves',await p.evaluate(()=>__e.MOVES.length));
-await p.waitForTimeout(7000);console.log('arabia owner',await p.evaluate(()=>__e.ST.sau.o),'moves',await p.evaluate(()=>__e.MOVES.length));
+a=await pos('sau');await p.mouse.click(...a);await p.waitForTimeout(500);console.log('moves',await p.evaluate(()=>__e.OP&&__e.OP.ph));
+await p.waitForTimeout(3000);await p.click('#skip');await p.waitForTimeout(400);console.log('arabia owner',await p.evaluate(()=>__e.ST.sau.o),'moves',await p.evaluate(()=>__e.OP&&__e.OP.ph));
 const g=await p.evaluate(()=>__e.V.gx);await p.mouse.move(240,200);await p.mouse.down();await p.mouse.move(140,190,{steps:5});await p.mouse.up();console.log('pan',g,await p.evaluate(()=>__e.V.gx));
 const d=await p.evaluate(()=>__e.V.gd);await p.mouse.wheel(0,-200);await p.waitForTimeout(400);console.log('zoom',d,await p.evaluate(()=>__e.V.gd));
-await p.click('#end');console.log(await p.innerText('#turn'));await b.close();srv.close()})();
+await p.evaluate(()=>document.querySelector('#end').click());console.log(await p.innerText('#turn'));await b.close();srv.close()})();

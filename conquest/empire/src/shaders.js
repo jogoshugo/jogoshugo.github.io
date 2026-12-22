@@ -28,7 +28,7 @@ export const terrainV=`
 uniform sampler2D tH;varying vec2 vUv;varying vec3 vP;
 void main(){vUv=uv;vec3 p=position;float h=texture2D(tH,uv).r;p.y=2.5*h*h;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 export const terrainF=COMMON+SHAD0+`
-uniform sampler2D tC,tS,tA,tCo,tB,tI,tD,tL,tN,tO,tF;uniform float uSel,uHov,uZoom;varying vec2 vUv;varying vec3 vP;
+uniform sampler2D tC,tS,tA,tCo,tB,tI,tD,tL,tN,tO,tF;uniform float uSel,uHov,uZoom;uniform vec4 uCap,uCapC;uniform vec4 uScar[12];varying vec2 vUv;varying vec3 vP;
 vec3 wave(vec2 p,float k){float far=.35+.65*k;
   vec2 a=texture2D(tN,p*.11+uTime*vec2(.004,.0025)).rg,b=texture2D(tN,p*.31-uTime*vec2(.006,-.005)).gb,c=texture2D(tN,p*.83+uTime*vec2(.011,.009)).bg;
   vec2 n=(a-.5)*.5+(b-.5)*.8*far+(c-.5)*.7*k;return normalize(vec3(n.x*.115,1.,n.y*.115));}
@@ -40,6 +40,7 @@ void main(){
   coast+=(n1.g-.5)*1.1*near;
   float land=smoothstep(-.35,.35,coast);
   float id=floor(texture2D(tI,vUv).r*255.+.5);vec4 own=texture2D(tO,vec2((id+.5)/64.,.5));
+  float capE=0.;if(abs(id-uCap.w)<.5){float q=length(vP.xz-uCap.xy)+(n1.r-.5)*1.2-uCap.z;if(q>0.)own=uCapC;capE=exp(-q*q*5.);}
   float bd=texture2D(tB,vUv).r*255./8.;bd+=(n1.g-.5)*.9*near;
   // ---- land
   vec3 al=pow(texture2D(tC,vUv).rgb,vec3(1.75));
@@ -49,6 +50,7 @@ void main(){
   vec2 so=SUN.xz*.03;float g1=texture2D(tN,vP.xz*.9+so).g-texture2D(tN,vP.xz*.9-so*.0).g,g2=texture2D(tN,vP.xz*4.1+so*1.3).g-texture2D(tN,vP.xz*4.1).g,g3=texture2D(tN,vP.xz*13.+so*2.).r-texture2D(tN,vP.xz*13.).r;
   float nr=clamp(1.4-dist/11.,0.,1.);sun*=clamp(1.-(g1*.75+g2*.9*near+g3*1.1*nr+(texture2D(tN,vP.xz*37.+so*3.).r-texture2D(tN,vP.xz*37.).r)*1.0*nr)*near,.25,1.7);al*=1.+(texture2D(tN,vP.xz*9.).g-.5)*.55*nr;
   sun*=shadow(vec3(vP.x,vP.y+.012,vP.z),.0012);
+  for(int i=0;i<12;i++){vec4 q=uScar[i];if(q.w>0.){float e=length(vP.xz-q.xy)/q.z;if(e<1.3)al=mix(al,vec3(.035,.028,.022),smoothstep(1.15,.25,e+(n2.r-.5)*.7)*q.w);}}
   vec3 L=al*(SUNC*sun*1.30+SKYC*(.35+ao*.95));
   L+=vec3(1.,.62,.28)*pow(texture2D(tL,vUv).r,2.)*(1.-sun)*1.1;
   // ---- sea
@@ -73,6 +75,7 @@ void main(){
       float cl=(1.-smoothstep(.2,1.6+px,abs(coast-.7)));c=mix(c,own.rgb*1.3,cl*mix(.22,.6,uZoom)*land);
     }
     c=mix(c,vec3(1.,.80,.52)*(.35+sun*.7),line*land*.62);
+    c+=own.rgb*capE*land*1.5*step(.5,own.a);
     float s=(abs(id-uSel)<.5?1.:0.)+(abs(id-uHov)<.5?.45:0.);
     c+=vec3(1.,.86,.62)*s*land*(.035+.55*max(glow*.8,1.-smoothstep(0.,3.,coast))*off*(.75+.25*sin(uTime*3.)));
   }
@@ -122,13 +125,46 @@ export const shadF=`uniform float uA,uQ;varying vec2 vU;void main(){float x=smoo
 
 // one shadow map from the low sun, around whatever the camera looks at
 export const SHAD=SHAD0;
-export const depthV=`attribute vec4 pm;uniform float uS;void main(){gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(pm.xyz*uS,1.);}`;
+// moves a vertex (metres, model space) and its normal: soldiers by bones, vehicles by part
+export const MOVE=`attribute vec4 pm;uniform float uS;
+#ifdef MAN
+attribute vec4 an;attribute vec4 ia;uniform sampler2D tBn;
+mat4 bone(int b,int f){vec4 a=texelFetch(tBn,ivec2(b*3,f),0),c=texelFetch(tBn,ivec2(b*3+1,f),0),d=texelFetch(tBn,ivec2(b*3+2,f),0);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
+void move(inout vec3 p,inout vec3 n){int f0=int(ia.x+.5),f1=int(ia.y+.5),a=int(an.x+.5),b=int(an.y+.5);float w=an.z*.001;
+  mat4 m=bone(a,f0)*(1.-ia.z)+bone(a,f1)*ia.z;if(w<.995)m=m*w+(bone(b,f0)*(1.-ia.z)+bone(b,f1)*ia.z)*(1.-w);p=(m*vec4(p,1.)).xyz;n=mat3(m)*n;}
+#elif defined(VEH)
+attribute vec4 an;attribute vec4 ia;uniform sampler2D tPa;uniform vec3 uRc;uniform float uPl,uTz;
+vec2 rot(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c-v.y*s,v.x*s+v.y*c);}
+void move(inout vec3 p,inout vec3 n){float k=an.x;
+  if(k>3.5){float g=PITCH;float u=fract(an.y/32000.-fract(ia.x/g)*g/uPl);float x=u*128.;vec4 a=texelFetch(tPa,ivec2(int(x)%128,0),0),b=texelFetch(tPa,ivec2((int(x)+1)%128,0),0),q=mix(a,b,fract(x));float an0=atan(q.w,q.z);float ca=cos(an0),sa=sin(an0);vec2 l=an.zw*.001;
+    float u0=an.y/128./250.*128.;vec4 q0=texelFetch(tPa,ivec2(int(u0),0),0);float a0=atan(q0.w,q0.z);p.yz=vec2(q.x+l.x*ca-l.y*sa,q.y+l.x*sa+l.y*ca);n.yz=rot(n.yz,an0-a0);}
+  else if(k>2.5){float a=ia.x/(an.w*.001);p.yz=rot(p.yz-an.yz*.001,a)+an.yz*.001;n.yz=rot(n.yz,a);}
+  else if(k>.5){if(k>1.5)p+=uRc*ia.z;p.xz=rot(p.xz-vec2(0.,uTz),-ia.y)+vec2(0.,uTz);n.xz=rot(n.xz,-ia.y);}}
+#else
+void move(inout vec3 p,inout vec3 n){}
+#endif
+`;
+export const depthV=MOVE+`void main(){vec3 p=pm.xyz*uS,n=vec3(0.,1.,0.);move(p,n);gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(p,1.);}`;
 export const depthF=`void main(){gl_FragColor=vec4(1.);}`;
-export const unitV=`attribute vec4 pm;attribute vec3 nm;attribute vec4 ca;attribute vec3 tint;uniform float uS;
-varying vec3 vN,vP,vO,vC,vT,vNo,vSc;varying float vA,vM;
-void main(){vO=pm.xyz*uS;vec4 p=instanceMatrix*vec4(vO,1.);vP=p.xyz;mat3 m=mat3(instanceMatrix);vSc=vec3(length(m[0]),length(m[1]),length(m[2]));
-  vNo=nm;vN=m*(nm/(vSc*vSc));vC=ca.rgb*ca.rgb;vA=ca.a;vM=pm.w;vT=tint;gl_Position=projectionMatrix*viewMatrix*p;}`;
-export const unitF=COMMON+SHAD+`uniform sampler2D tN;uniform float uTm,uS;varying vec3 vN,vP,vO,vC,vT,vNo,vSc;varying float vA,vM;
+export const unitV=MOVE+`attribute vec3 nm;attribute vec4 ca;attribute vec3 tint;
+varying vec3 vN,vP,vO,vC,vT,vNo,vSc;varying float vA,vM,vB;
+void main(){vO=pm.xyz*uS;vec3 q=vO,nn=nm;move(q,nn);vec4 p=instanceMatrix*vec4(q,1.);vP=p.xyz;mat3 m=mat3(instanceMatrix);vSc=vec3(length(m[0]),length(m[1]),length(m[2]));vB=0.;
+#ifdef VEH
+  vB=ia.w;
+#endif
+  vNo=nm;vN=m*(nn/(vSc*vSc));vC=ca.rgb*ca.rgb;vA=ca.a;vM=pm.w;vT=tint;gl_Position=projectionMatrix*viewMatrix*p;}`;
+// billowing smoke, dust, fire, sparks and tracers
+export const fxV=`attribute vec4 pa,pb,pc,pd;varying vec2 vU;varying vec4 vC,vK;varying vec3 vP;
+void main(){vU=uv*2.-1.;vC=pb;vK=vec4(pc.x,pc.y,pc.z,pa.w);vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec3 p;
+  if(pd.w>0.){vec3 s=normalize(cross(pd.xyz,cameraPosition-pa.xyz));p=pa.xyz+pd.xyz*vU.x*pd.w+s*vU.y*pa.w;}
+  else{float c=cos(pc.x),s=sin(pc.x);vec2 q=vec2(vU.x*c-vU.y*s,vU.x*s+vU.y*c)*pa.w;p=pa.xyz+r*q.x+u*q.y;}
+  vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+export const fxF=COMMON+`uniform sampler2D tPf;varying vec2 vU;varying vec4 vC,vK;varying vec3 vP;
+void main(){float d=length(vU);if(d>1.)discard;float n=texture2D(tPf,vU*.13+vK.y).r*.65+texture2D(tPf,vU*.31+vK.y*1.7).r*.35;
+  if(vK.z<.5){float a=smoothstep(1.,.25,d+(.55-n)*1.15)*vC.a;float c=cos(vK.x),s=sin(vK.x);vec2 q=vec2(vU.x*c-vU.y*s,vU.x*s+vU.y*c);float l=clamp(.52+(-q.x*.45+q.y*.55)*.75+(n-.5)*.9,0.,1.);
+    vec3 k=vC.rgb*(SKYC*1.5+SUNC*l*.72);gl_FragColor=vec4(haze(k,vP)*a,a);}
+  else{float a=pow(max(1.-d,0.),1.6)*(.55+n*.9)*vC.a;gl_FragColor=vec4(vC.rgb*a,0.);}}`;
+export const unitF=COMMON+SHAD+`uniform sampler2D tN;uniform float uTm,uS;varying vec3 vN,vP,vO,vC,vT,vNo,vSc;varying float vA,vM,vB;
 vec3 tri(vec3 p,vec3 w){return texture2D(tN,p.zy).rgb*w.x+texture2D(tN,p.xz).rgb*w.y+texture2D(tN,p.xy).rgb*w.z;}
 void main(){
   float M=floor(vM+.5);vec3 w=pow(abs(vNo),vec3(4.));w/=w.x+w.y+w.z;vec3 N=normalize(vN),V=normalize(uCam-vP);
@@ -153,6 +189,7 @@ void main(){
   else if(M>7.5&&M<8.5){em=al*4.5*(.85+.15*sin(uTime*6.+vP.x*30.));}
   else if(M>8.5&&M<9.5){al=mix(vec3(tl),vT,.92)*.72*(.72+b.g*.4);al=mix(al,dust,b.r*.22);ro=.6;}
   else if(M>9.5){al*=.75+f.g*.55;ro=.85;}
+  if(vB>0.){al=mix(al,vec3(.018,.016,.015)*(.5+b.g),vB*.93);ro=mix(ro,.95,vB);em+=vec3(1.,.28,.05)*smoothstep(.70,.95,b.r)*vB*.55*(.6+.4*sin(uTime*9.+vP.x*60.));}
   if(bump>0.){float hh=(f.g+b.b*1.2)*bump*vSc.x;vec3 dx=dFdx(vP),dy=dFdy(vP);vec3 r1=cross(dy,N),r2=cross(N,dx);float dt=dot(dx,r1);if(abs(dt)>1e-12){vec3 gr=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);vec3 nn=abs(dt)*N-gr;if(dot(nn,nn)>1e-18)N=normalize(mix(N,normalize(nn),.8));}}
   if(!gl_FrontFacing&&false)N=-N;
   float nl=dot(N,SUN),nv=max(dot(N,V),.02);vec3 H=normalize(V+SUN);float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.);
