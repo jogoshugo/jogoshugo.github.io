@@ -166,6 +166,28 @@ function craft(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)))
   a(box(5.2,1.7,2.0,.06),GR,'armor',0,1.75,-6.3);a(box(2.6,1.7,1.6,.06),GR,'armor',0,3.4,-6.3);a(box(2.4,.5,.05,0),GL,'glass',0,3.7,-5.48);a(box(3.0,.12,2.1,.02),GR,'armor',0,4.3,-6.3);a(cyl(.05,.08,2.6,7),MT,'metal',.7,5.6,-6.5);a(box(1.0,.10,.16,0),MT,'metal',.7,6.2,-6.5);a(cyl(.22,.25,1.3,12),MT,'metal',-.9,4.9,-6.8);
   return mergeGeometries(p)}
 
+// a destroyer, bow toward +z, waterline at y=0
+function ship(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const GR=[.27,.30,.32],DE=[.15,.16,.165],LG=[.34,.37,.39];
+  const out=(w,z0,z1,bow)=>[[0,z1],[w*.42,z1-bow*.45],[w*.86,z1-bow],[w,z1-bow*1.7],[w,0],[w*.94,z0+2],[w*.78,z0],[-w*.78,z0],[-w*.94,z0+2],[-w,0],[-w,z1-bow*1.7],[-w*.86,z1-bow],[-w*.42,z1-bow*.45]];
+  a(loft(out(1.15,-10.4,9.6,3.2),-.9,out(1.45,-11,11.6,4.2),1.15),GR,'metal');a(loft(out(1.45,-1,11.6,4.2),1.15,out(1.5,-1,12,4.3),1.75),GR,'metal');a(loft(out(1.17,-10.42,9.75,3.2),-.35,out(1.21,-10.55,10,3.3),-.08),[.05,.05,.05],'metal');
+  a(box(2.7,.04,9.6,0),DE,'metal',0,1.17,-6);a(box(2.5,.04,7.2,0),DE,'metal',0,1.77,3.2);
+  // superstructure, leaning inward
+  const sl=(w,l,h,y,z,k=.8)=>a(loft([[-w,-l],[w,-l],[w,l],[-w,l]],y,[[-w*k,-l*.9],[w*k,-l*.9],[w*k,l*.82],[-w*k,l*.82]],y+h),LG,'metal',0,0,z);
+  sl(1.25,2.7,1.7,1.7,1.6);sl(.95,1.7,1.25,3.4,1.7);sl(1.15,2.1,1.5,1.15,-4.6);a(box(1.62,.30,.06,0),GL,'glass',0,4.12,3.13,-.2);for(const q of[-1,1])a(box(.05,.28,1.5,0),GL,'glass',q*.86,4.12,2.1,0,0,q*.14);
+  a(loft([[-.55,-.9],[.55,-.9],[.55,.9],[-.55,.9]],2.6,[[-.42,-.8],[.42,-.8],[.42,.55],[-.42,.55]],4.5),GR,'metal',0,0,-1.8);a(box(.7,.12,1.2,0),[.04,.04,.04],'metal',0,4.52,-1.95);
+  // mast and radars
+  a(cyl(.07,.16,3.6,8),MT,'metal',0,6.3,1.0);a(box(1.9,.07,.10,0),MT,'metal',0,6.6,1.0);a(box(1.2,.06,.09,0),MT,'metal',0,7.4,1.0);a(box(1.3,.42,.10,.02),DE,'metal',0,5.3,1.5,-.15,.3);a(new T.SphereGeometry(.34,14,9),[.62,.62,.6],'metal',0,3.0,-4.9);a(new T.SphereGeometry(.24,12,8),[.62,.62,.6],'metal',.55,4.9,.6);
+  // guns, launchers, boats, helicopter deck
+  const gun=(y,z,f)=>{a(loft([[-.62,-.75],[.62,-.75],[.62,.75],[-.62,.75]],y,[[-.38,-.6],[.38,-.6],[.34,.35],[-.34,.35]],y+.8),LG,'metal',0,0,z);a(cyl(.07,.10,2.7,12),MT,'metal',0,y+.62,z+f*1.7,X-.13*f)};gun(1.78,6.0,1);
+  for(let i=0;i<8;i++)a(box(.30,.05,.42,0),MT,'metal',-.54+(i%4)*.36,1.82,3.9+(i>>2)*.52);for(const q of[-1,1])for(let i=0;i<2;i++)a(cyl(.16,.16,1.7,10),MT,'metal',q*.45,1.75+i*.36,-2.9,X-.35,q*1.2);
+  for(const q of[-1,1]){a(box(.36,.30,1.6,.1),[.42,.16,.06],'cloth',q*1.18,1.9,-.9);a(box(.05,.5,1.7,0),[1,1,1],'team',q*1.36,.78,-8.6,0,0,-q*.12);for(let i=0;i<17;i++)a(cyl(.014,.014,.34,4),MT,'metal',q*1.36,1.34,-10.4+i*.55);a(box(.02,.02,9.0,0),MT,'metal',q*1.36,1.5,-6)}
+  a(cyl(1.0,1.0,.012,28),[.5,.5,.47],'metal',0,1.20,-8.6);a(cyl(.88,.88,.014,28),DE,'metal',0,1.202,-8.6);a(box(1.3,.35,.05,0),[1,1,1],'team',0,3.75,-.72);return mergeGeometries(p)}
+// quay, crane, stacked containers and a shed; the water is toward +z
+function port(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const bar=bars(p,.13,[.46,.20,.05]);const CO=[.36,.35,.32];
+  a(box(15,1.6,6,.05),CO,'concrete',0,-.35,0);a(box(3.2,1.3,8,.05),CO,'concrete',-4.6,-.3,6);for(let i=0;i<8;i++)a(cyl(.16,.2,.4,8),MT,'metal',-6.6+i*1.9,.62,2.7);for(let i=0;i<4;i++)for(const q of[-1,1])a(cyl(.2,.2,2.6,8),[.18,.14,.10],'concrete',-4.6+q*1.3,-1.1,4.6+i*1.5);
+  a(box(5,2.6,3,.03),[.33,.28,.23],'facade',4.6,1.75,-1);a(prof([[-1.6,0],[0,.9],[1.6,0]],5.2,.02),[.20,.21,.22],'metal',4.6,3.05,-1);a(box(3,.5,.05,0),[1,1,1],'team',4.6,2.55,.53);
+  const K=[[.30,.09,.05],[.07,.17,.27],[.36,.25,.07],[.14,.24,.14],[.33,.33,.32]];for(let i=0;i<14;i++)a(box(2.0,.82,.80,0),K[(i*7)%5],'metal',-1.2-(i%3)*2.15,.86+Math.floor(i/6)*.84,-2.3+(Math.floor(i/3)%2)*.9);
+  for(const x of[-.7,1.7])for(const z of[.2,2.6]){bar([x,.45,z],[x,6.2,z*.5+.7]);}bar([-.7,3,.7],[1.7,3,.7],.09);bar([-.7,3,2.2],[1.7,3,2.2],.09);a(box(3,.4,2,.03),[.46,.20,.05],'metal',.5,6.3,1.4);for(const x of[.1,.9])bar([x,6.6,-2.6],[x,6.6,7.6],.12);for(let i=0;i<9;i++)bar([.1,6.6,-2.4+i*1.2],[.9,6.6,-1.8+i*1.2],.05);bar([.5,6.5,1],[.5,9,1],.14);bar([.5,9,1],[.5,6.7,7.2],.05);bar([.5,9,1],[.5,6.7,-2.4],.05);a(box(.9,.8,1,.03),[.6,.6,.58],'metal',.5,5.7,2.4);bar([.5,6.5,5.8],[.5,2.6,5.8],.03,[.1,.1,.1]);a(box(1.9,.76,.78,0),K[1],'metal',.5,2.2,5.8);a(cyl(.12,.12,.12,6),[1,.4,.15],'lamp',.5,9.1,1);return mergeGeometries(p)}
 function bunkerWall(){const p=[];const a=(g,c,m,...t)=>p.push(P(g,c,MAT[m],mx(...t)));const n=26,R=10,CO=[.34,.32,.29];
   for(let i=0;i<n;i++){const u=(i+.5)/n*2*PI;if(i===6)continue;const x=Math.sin(u)*R,z=Math.cos(u)*R,w=2*R*Math.sin(PI/n)-.07;const M=mx(x,0,z,0,u);p.push(P(prof([[-.75,0],[-.75,.35],[-.24,.9],[-.17,3.0],[.17,3.0],[.24,.9],[.75,.35],[.75,0]],w,.03),[CO[0]*(.9+(i*7%5)*.05),CO[1]*(.9+(i*7%5)*.05),CO[2]*(.9+(i*7%5)*.05)],MAT.concrete,M));
     p.push(P(tube([[-w/2,3.2,0],[-w/4,3.45,.12],[0,3.2,0],[w/4,3.45,-.12],[w/2,3.2,0]],.035,20),MT,MAT.metal,M))}
@@ -203,16 +225,18 @@ function sloppy(g,target){const w=mergeVertices((()=>{const h=new T.BufferGeomet
 function compact(g,o){const map=new Map(),A={};for(const k in g.attributes)A[k]=[];const I=[];for(const i of o){let j=map.get(i);if(j===undefined){j=map.size;map.set(i,j);for(const k in g.attributes){const a=g.attributes[k];for(let c=0;c<a.itemSize;c++)A[k].push(a.array[i*a.itemSize+c])}}I.push(j)}const h=new T.BufferGeometry();for(const k in A)h.setAttribute(k,new T.Float32BufferAttribute(A[k],g.attributes[k].itemSize));h.setIndex(I);return h}
 const tess=(f,e)=>{TE=e;const g=f();TE=0;return g};
 const OUT={};const put=(k,g)=>{OUT[k]=g;console.log(k,g.attributes.position.count,'v',g.index.count/3,'t')};
+const ONLY=(process.env.ONLY||'').split(',').filter(Boolean),NEW={ship:()=>bake(tess(ship,1.6),0,32,false),port:()=>bake(port(),0,24)}; // ONLY=ship,port adds or replaces just those in an existing models.bin
+if(ONLY.length)for(const k of ONLY)put(k,NEW[k]());else{
 {const t=bake(tess(tank,.45),0,56);put('tank',t);LO=true;put('tankL',bake(tess(tank,1.4),0,40));LO=false}
 {const t=bake(tess(howitzer,.45),0,48);put('gun',t);LO=true;put('gunL',bake(tess(howitzer,1.4),0,40));LO=false}
 {const{soft,hard}=soldier(REST,RIF);const m=bake(mergeGeometries([simp(soft,6200,.02).toNonIndexed(),hard]),0,48,false);put('man',m);put('manL',sloppy(m,1100))}
 put('craft',bake(tess(craft,1.6),0,32));
 {const w=bake(tess(bunkerWall,1.2),0,32);put('wall',w)}
 for(let i=0;i<3;i++)put('block'+i,bake(tess(()=>block(i),.34),0,32));
-put('plant',bake(tess(plant,1.6),0,32));put('derrick',bake(derrick(),0,16));put('mine',bake(mine(),0,16));put('dish',bake(dish(),0,20));
+put('plant',bake(tess(plant,1.6),0,32));put('derrick',bake(derrick(),0,16));put('mine',bake(mine(),0,16));put('dish',bake(dish(),0,20));for(const k in NEW)put(k,NEW[k]())}
 // pack: int16 position, int8 normal, 4x uint8 colour+material, uint8 occlusion
-const meta={},buf=[];let off=0;const add=a=>{const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength),pad=(4-b.length%4)%4;buf.push(b,Buffer.alloc(pad));const o=off;off+=b.length+pad;return o};
+const old=ONLY.length?fs.readFileSync('out/models.bin'):null;const meta=old?JSON.parse(fs.readFileSync('models.json')):{},buf=old?[old]:[];let off=old?old.length:0;const add=a=>{const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength),pad=(4-b.length%4)%4;buf.push(b,Buffer.alloc(pad));const o=off;off+=b.length+pad;return o};
 for(const[k,g]of Object.entries(OUT)){const n=g.attributes.position.count;let s=0;for(const v of g.attributes.position.array)s=Math.max(s,Math.abs(v));const p=new Int16Array(n*4),q=new Int8Array(n*4),c=new Uint8Array(n*4);for(let i=0;i<n;i++){for(let j=0;j<3;j++){p[i*4+j]=Math.round(g.attributes.position.array[i*3+j]/s*32767);q[i*4+j]=Math.round(g.attributes.normal.array[i*3+j]*127);c[i*4+j]=Math.round(Math.sqrt(Math.min(1,g.attributes.col.array[i*4+j]))*255)}p[i*4+3]=g.attributes.col.array[i*4+3];c[i*4+3]=Math.round(Math.min(1,Math.max(0,g.attributes.ao.array[i]))*255)}
   const an=new Int16Array(g.attributes.an.array);const I=n<65536?new Uint16Array(g.index.array):new Uint32Array(g.index.array);meta[k]={s,n,i:I.length,w:I.BYTES_PER_ELEMENT,p:add(p),q:add(q),c:add(c),x:add(I),a:add(an)}}
-{const pts=new Float32Array(128*4);for(let i=0;i<128;i++){const q=PATH.getPointAt(i/128),d=PATH.getTangentAt(i/128);pts.set([q.y,q.z,d.z,-d.y],i*4)}meta._={path:add(pts),plen:PATH.getLength(),bones:add(bones),rows:rows.length,clips:CL}}
+if(!old){const pts=new Float32Array(128*4);for(let i=0;i<128;i++){const q=PATH.getPointAt(i/128),d=PATH.getTangentAt(i/128);pts.set([q.y,q.z,d.z,-d.y],i*4)}meta._={path:add(pts),plen:PATH.getLength(),bones:add(bones),rows:rows.length,clips:CL}}
 fs.writeFileSync('out/models.bin',Buffer.concat(buf));fs.writeFileSync('models.json',JSON.stringify(meta));console.log('bytes',off);

@@ -26,7 +26,7 @@ import W from '../world.json';
 import {NB} from './rules.js';
 
 const $=s=>document.querySelector(s),MOB=Math.min(innerWidth,innerHeight)<520||matchMedia('(pointer:coarse)').matches;
-export const ST={};for(const id of W.ids)ST[id]={o:-1,cap:0,w:0,f:0,site:null,lv:0,u:{i:0,t:0,a:0,s:0}};
+export const ST={};for(const id of W.ids)ST[id]={o:-1,cap:0,w:0,f:0,port:0,wr:0,site:null,lv:0,u:{i:0,t:0,a:0,s:0}};
 let POW=[],ME=0,vis=new Set(),seen=new Set(),ships=[];
 // what the page wants to hear about
 export const on={tap(){},drop(){},grab(){return false},ready(){},done(){}};
@@ -76,10 +76,16 @@ const SITE={};
 function sites(){for(const id of W.ids){const t=W.t[id];const x=wx(t.x),z=wz(t.y),big=t.a>9000;SITE[id]={x,z,k:big?1.28:.86}}SITE.ita.z-=.0;SITE.egy.x+=0}
 // each city's ground: the side where its army parades, and dry places around it for mines, factories and so on
 const idxAt=(x,z)=>{const k=idFull[Math.floor((z+41)/82*820)*1600+Math.floor((x+80)/160*1600)];return k&&k<60?k-1:-1};
-function lots(){W.ids.forEach((id,n)=>{const p=SITE[id];p.y=ground(p.x,p.z);const dry=(a,d,m=0)=>{const x=p.x+(Math.sin(a)*d+Math.cos(a)*m)*p.k,z=p.z+(Math.cos(a)*d-Math.sin(a)*m)*p.k;return inland(x,z)&&idxAt(x,z)===n?1-Math.min(.6,Math.abs(ground(x,z)-p.y)*.5):0};
+// where a city meets the sea: the quay stands on the shore and warships lie in front of it
+function harbour(id,n){const p=SITE[id];let b=null;const same=(x,z)=>idxAt(x,z)===n;for(let i=0;i<72;i++){const a=i/72*6.2832,s=Math.sin(a),c=Math.cos(a);for(let d=1.1*p.k;d<13;d+=.12){const x=p.x+s*d,z=p.z+c*d;if(Math.abs(x)>79||Math.abs(z)>40)break;if(!wet(x,z))continue;
+    // open water, not a lake or a creek
+    let open=0;for(let q=0;q<9;q++){const e=a+(q-4)*.22;for(const m of[.7,1.5,2.6])open+=wet(x+Math.sin(e)*m,z+Math.cos(e)*m)?1:0}
+    const land=same(x-s*.25,z-c*.25)?0:4,cost=d+(27-open)*.42+land-c*.5;if(!b||cost<b.cost)b={x:x-s*.12*p.k,z:z-c*.12*p.k,a,cost};break}}
+  p.har=b||{x:p.x,z:p.z+2,a:0}}
+function lots(){W.ids.forEach((id,n)=>{harbour(id,n);const p=SITE[id];p.y=ground(p.x,p.z);const dry=(a,d,m=0)=>{const x=p.x+(Math.sin(a)*d+Math.cos(a)*m)*p.k,z=p.z+(Math.cos(a)*d-Math.sin(a)*m)*p.k;return inland(x,z)&&idxAt(x,z)===n?1-Math.min(.6,Math.abs(ground(x,z)-p.y)*.5):0};
   let b=-1;for(let i=0;i<24;i++){const a=i/24*6.2832;let s=0;for(const d of[1.3,1.9,2.6,3.3])for(const m of[-1,0,1])s+=dry(a,d,m);s+=Math.cos(a)*1.1;if(s>b){b=s;p.dir=a}}
   const used=[p.dir];p.lot=[1.55,1.62].map(d=>{let q=null,t=-9;for(let i=0;i<30;i++)for(const e of[d,d*.8,d*1.25]){const a=i/30*6.2832,near=Math.min(...used.map(u=>Math.abs(((a-u)%6.2832+9.4248)%6.2832-3.1416)));let s=dry(a,e)+dry(a,e,.45)+dry(a,e,-.45)+Math.min(near,1.1)*1.6-Math.cos(a)*-.15-(e===d?0:.1);if(s>t){t=s;q=[a,e]}}used.push(q[0]);return{x:p.x+Math.sin(q[0])*q[1]*p.k,z:p.z+Math.cos(q[0])*q[1]*p.k}})})}
-const STAT=['block0','block1','block2','wall','derrick','plant','mine','dish'];
+const STAT=['port','block0','block1','block2','wall','derrick','plant','mine','dish'];
 function buildStatic(){
   for(const k of STAT)sets[k].reset();
   for(const id of W.ids){const s=ST[id],p=SITE[id],c=s.o>=0?lin(POW[s.o].c):lin('#8d8a80'),k=p.k;p.y=ground(p.x,p.z);
@@ -94,6 +100,7 @@ function buildStatic(){
     const[l0,l1]=p.lot;if(s.site==='oil')for(const[a,b]of[[-.28,.12],[.30,.22],[.02,-.36]]){const x=l0.x+a*k,z=l0.z+b*k;sets.derrick.add(x,ground(x,z)-.01,z,.4+a,.042*k,.042*k,.042*k,c)}
     if(s.site==='mine'){const{x,z}=l0;sets.mine.add(x,ground(x,z)-.01,z,.6,.050*k,.050*k,.050*k,c)}
     if(s.site==='lab'){const{x,z}=l0;sets.dish.add(x,ground(x,z)-.01,z,-.5,.052*k,.052*k,.052*k,c)}
+    if(s.port){const{x,z,a}=p.har,q=.052*k*(.9+s.port*.12);sets.port.add(x,Math.max(.035,Math.min(.12,ground(x,z))),z,a,q,q,q,c)}
     if(s.f){const{x,z}=l1;sets.plant.add(x,ground(x,z)-.01,z,.35,.052*k,.052*k,.052*k,c)}
   }
   for(const k of STAT)sets[k].done()}
@@ -104,7 +111,7 @@ function trees(){const N=MOB?9000:28000;let n=0;const tw=800,th=410;for(let g=0;
     const r=cData[i],G=cData[i+1],b=cData[i+2];if(G<r*1.02||G<b*1.15||r>105)continue;if(rnd()>.25+(G-r)/22)continue;const y=ground(x,z);if(y>.95)continue;const near=SITE[W.ids[k-1]];const q=near.k,dz=z-near.z;if(Math.abs(near.x-x)<2.1*q&&dz>-1.4*q&&dz<3.5*q)continue;
     const s=.075+rnd()*.07;const trop=Math.abs((z-8)/40)<.30&&rnd()<.75;sets[trop?'palm':'tree'].add(x,y-.02,z,rnd()*6,s,s*(1+rnd()*.5),s);n++}sets.tree.done();sets.palm.done()}
 const ftz=(x,z)=>{const h=ground(x,z);return Math.max(h,.02)};
-const UNITS=['tank','tankL','gun','gunL','man','manL','craft'];
+const UNITS=['tank','tankL','gun','gunL','man','manL','craft','ship'];
 const TEAM=[[0,.0,.1],[-.17,-.10,-.2],[.16,-.13,.3],[-.02,-.27,.0]];
 const CL=META._.clips,H=i=>{const v=Math.sin(i*127.1+3.7)*43758.5453;return v-Math.floor(v)};
 function animTex(){const B=new Float32Array(BIN.buffer.slice(BIN.byteOffset+META._.bones,BIN.byteOffset+META._.bones+META._.rows*14*48)),t=new T.DataTexture(B,42,META._.rows,T.RGBAFormat,T.FloatType);t.needsUpdate=true;
@@ -136,9 +143,14 @@ function drawActor(o,far,now){const k=o.k,L=far?'L':'';
   _a[0]=o.towed?-o.dist:o.dist;_a[1]=o.tur;_a[2]=o.rec;_a[3]=o.burn;sets[o.ty+L].add(o.x,y-o.sink,o.z,o.towed?o.ry+Math.PI:o.ry,s,s,s,o.c,_a,q)}
 function drawUnits(now){dD=Math.min(.1,Math.max(0,now-lastD));lastD=now;const far=V.d>(MOB?13:19);for(const k of UNITS)sets[k].reset();
   for(const id of W.ids){const s=ST[id];if(!vis.has(id)||(OP&&OP.def&&OP.b===id&&!OP.settled)||(OP&&OP.settled&&OP.b===id))continue;const c=s.o>=0?lin(POW[s.o].c):lin('#a39d8c');for(const o of cache(id,s,c)){if(o.ty==='man')o.ct=now*.16+H(o.seed+id.charCodeAt(0));drawActor(o,far,now)}}
+  for(const id of W.ids){const s=ST[id];if(!s.wr||!vis.has(id))continue;const n=Math.min(3,s.wr)-(SEA.id===id?SEA.gone:0);for(let i=0;i<n;i++)hull(id,i,now,s.o>=0?lin(POW[s.o].c):lin('#a39d8c'))}
+  for(const b of SEA.hulls){const q=.068*b.k;sets.ship.add(b.x,.03-b.sink+Math.sin(now*1.4+b.x)*.005,b.z,b.ry,q,q,q,b.c)}
   if(OP){for(const o of OP.all)if(!o.gone)drawActor(o,far,now);for(const b of OP.boats)if(b.on){const s=.105*b.k;sets.craft.add(b.x,.02+.09*b.k+Math.sin(now*2+b.k*9)*.004,b.z,b.ry,s,s,s,b.c)}}
-  for(const s of ships){const k=.9,q=.105*k;sets.craft.add(s.x,.02+.09*k+Math.sin(now*1.7+s.x)*.006,s.z,s.ry,q,q,q,lin(POW[s.p].c));const n=['t','a','i'].find(k=>s.u[k]);const o=s.act??={side:0,c:lin(POW[s.p].c),k:.75,ty:n==='t'?'tank':n==='a'?'gun':'man',kind:'',unit:'x',ry:s.ry,alive:1,dist:0,tur:0,rec:0,burn:0,cl:'idle',ct:0,v:0,sink:0,seed:3,x:s.x,z:s.z,boat:1,act:0};o.ct=now*.16;drawActor(o,far,now)}
+  for(const s of ships){const k=.9,q=.105*k;if(s.u.w){const h=.068*k;for(let i=0;i<Math.min(2,s.u.w);i++){const e=i?-1:1;sets.ship.add(s.x+Math.cos(s.ry)*.62*e+Math.sin(s.ry)*.5,.03+Math.sin(now*1.3+i*2+s.x)*.005,s.z-Math.sin(s.ry)*.62*e+Math.cos(s.ry)*.5,s.ry,h,h,h,lin(POW[s.p].c))}if(!(s.u.i||s.u.a||s.u.t))continue}sets.craft.add(s.x,.02+.09*k+Math.sin(now*1.7+s.x)*.006,s.z,s.ry,q,q,q,lin(POW[s.p].c));const n=['t','a','i'].find(k=>s.u[k]);const o=s.act??={side:0,c:lin(POW[s.p].c),k:.75,ty:n==='t'?'tank':n==='a'?'gun':'man',kind:'',unit:'x',ry:s.ry,alive:1,dist:0,tur:0,rec:0,burn:0,cl:'idle',ct:0,v:0,sink:0,seed:3,x:s.x,z:s.z,boat:1,act:0};o.ct=now*.16;drawActor(o,far,now)}
   for(const k of UNITS)sets[k].done()}
+// warships at anchor off the quay
+const berth=(id,i)=>{const p=SITE[id],h=p.har,k=p.k,m=(i===0?0:i===1?1:-1)*1.0,f=.72+(i?.32:0);return{x:h.x+(Math.sin(h.a)*f+Math.cos(h.a)*m)*k,z:h.z+(Math.cos(h.a)*f-Math.sin(h.a)*m)*k,ry:h.a+Math.PI/2+(i-1)*.12,k}};
+function hull(id,i,now,c){const b=berth(id,i),q=.068*b.k;sets.ship.add(b.x,.03+Math.sin(now*1.4+i*2+b.x)*.005,b.z,b.ry,q,q,q,c)}
 const CA={};const cache=(id,s,c)=>{const key=s.o+'|'+s.u.i+'|'+s.u.t+'|'+s.u.a+'|'+s.u.s+'|'+s.cap+(s.o===ME);if(CA[id]?.key!==key)CA[id]={key,L:actors(id,s.u,0,c)};return CA[id].L};
 
 // ---- particles
@@ -160,6 +172,19 @@ function blast(x,y,z,s,big){flash(x,y+.08*s,z,.55*s);for(let i=0;i<(big?14:7);i+
   for(let i=0;i<(big?14:8);i++)puff(x+rn(.1*s),y+.04*s,z+rn(.1*s),{vx:rn(.8*s),vy:(.35+Math.random()*.9)*s,vz:rn(.8*s),s:.10*s,g:.30*s,l:1.2+Math.random()*(big?2.2:1),a:.85,dr:2.2,...(big&&i%2?SMK:DUST)});
   for(let i=0;i<(big?16:8);i++)puff(x,y+.05,z,{k:1,vx:rn(1.8*s),vy:.8*s+Math.random()*1.8*s,vz:rn(1.8*s),w:3.2,dr:.3,s:.008,L:.035,l:.5+Math.random()*.5,r:4,gr:1.9,b:.5,a:1.3});
   const q=SCAR[scarI++%12];q.set(x,z,.26*s,.85);V.shake=Math.min(1.2,V.shake+(big?.75:.3)*s);sfx(big?'boom':'hit',V.d)}
+
+// ---- a fight on the water in front of a harbour. the rules have decided it already: ev.gone ships sink on both sides, ev.sunk units go down with their boats
+const SEA={id:null,gone:0,hulls:[],q:[],end:0,done:null};
+function endSea(){const d=SEA.done;SEA.id=null;SEA.gone=0;SEA.hulls=[];SEA.q=[];SEA.done=null;V.slow=0;$('#skip').hidden=true;d?.()}
+export const seaFight=ev=>new Promise(ok=>{if(SEA.done)endSea();const p=SITE[ev.b],h=p.har,k=p.k,t=tNow.v,sx=Math.sin(h.a),cz=Math.cos(h.a),mine=lin(POW[ev.p].c),lost=ev.sunk.i+ev.sunk.a+ev.sunk.t,n=Math.min(3,Math.max(1,ev.u.w||0)),foe=Math.min(3,ev.gone+ev.left);
+  SEA.id=ev.b;SEA.done=ok;SEA.gone=Math.min(3,ST[ev.b].wr);SEA.end=t+5.2;const add=(x,z,ry,c,dies)=>SEA.hulls.push({x,z,ry,c,k,sink:0,dies});
+  for(let i=0;i<foe;i++){const b=berth(ev.b,i);add(b.x,b.z,b.ry,lin(POW[ev.was]?.c||'#a39d8c'),i<ev.gone?t+2.2+i*.5:0)}
+  if(ev.u.w)for(let i=0;i<n;i++){const m=(i-(n-1)/2)*1.2*k;add(h.x+sx*3.4*k+cz*m,h.z+cz*3.4*k-sx*m,h.a+Math.PI/2,mine,i<ev.gone?t+2.5+i*.5:0)}
+  const at=(d,m)=>[h.x+sx*d*k+cz*m*k,h.z+cz*d*k-sx*m*k];
+  for(let i=0;i<9;i++)SEA.q.push([t+.6+i*.32,()=>{const a=SEA.hulls[i%SEA.hulls.length];if(!a||a.sink>.02)return;const o=i%2?at(3.2,rn(1.4)):at(1,rn(1.2));flash(a.x,.2,a.z,.16*k);tracer({x:a.x,z:a.z},{x:o[0],z:o[1]},.18,.04,20);sfx('cannon',V.d);SEA.q.push([tNow.v+.2,()=>blast(o[0],.03,o[1],.5*k)])}]);
+  for(let i=0;i<Math.min(4,lost);i++)SEA.q.push([t+2+i*.55,()=>{const o=at(2.4,rn(1.5));blast(o[0],.05,o[1],1.1*k,true)}]);
+  V.gx=h.x+sx*1.7*k;V.gz=h.z+cz*1.7*k;V.gd=(innerWidth<innerHeight?11:7.5)*Math.max(.9,k);clampV();V.slow=1;$('#skip').hidden=false});
+function seaStep(t,dt){if(!SEA.done)return;for(const q of SEA.q.splice(0))q[0]<=t?q[1]():SEA.q.push(q);for(const b of SEA.hulls)if(b.dies&&t>b.dies){if(!b.hit){b.hit=1;blast(b.x,.12,b.z,1.2*b.k,true)}b.sink+=dt*.11;if(Math.random()<dt*12)puff(b.x+rn(.2),.15,b.z+rn(.2),{vy:.34,vx:.1,s:.08,g:.2,l:2.4,a:.6,dr:.3,...SMK})}SEA.hulls=SEA.hulls.filter(b=>b.sink<.42);if(t>SEA.end)endSea()}
 
 // ---- one operation at a time: march, battle, capture
 export let OP=null;const tNow={v:0};
@@ -196,7 +221,7 @@ function shoot(o,foes,now){const f=foes[Math.floor(Math.random()*foes.length)];i
 function warStep(t,dt){tNow.v=t;
   if(uCap.value.z<60){uCap.value.z+=dt*(2.2+uCap.value.z*1.1);if(uCap.value.z>40)uCap.value.set(0,0,99,-9)}
   for(const q of SCAR)if(q.w>0&&!OP)q.w=Math.max(0,q.w-dt*.04);
-  if(!OP)return;const O=OP;const el=t-O.t0;
+  seaStep(t,dt);if(!OP)return;const O=OP;const el=t-O.t0;
   for(let i=O.shots.length-1;i>=0;i--)if(O.shots[i][0]<=t){const[f]=O.shots.splice(i,1);f[1]();if(OP!==O)return}
   for(const o of O.all){o.rec*=Math.exp(-dt*3.2);if(!o.alive){const a=t-o.td;if(o.ty==='man'){o.ct=a/1.05}else if(Math.random()<dt*9)puff(o.x+rn(.08),ftz(o.x,o.z)+.16*o.k,o.z+rn(.08),{vy:.34,vx:.10,vz:.05,s:.07,g:.17,l:2.6,a:.62,dr:.3,...SMK});if(O.ph==='end'&&a>1.5){o.sink+=dt*.10;if(o.sink>.4)o.gone=1}}}
   const move=(o,sp)=>{const done=step(o,dt,sp);const w=wet(o.x,o.z);o.boat=w&&O.sea!==0;if(o.ty==='man'){if(done||o.boat){if(!o.alive)return done;o.cl=done?(o.cl==='run'?'idle':o.cl):'idle';o.ct=t*.2+H(o.seed)}else{o.cl='run';o.ct=(o.dist/2.7)*.62+H(o.seed)}}
@@ -226,7 +251,7 @@ function plan(t){const O=OP,R=O.res;O.T=O.def.length&&R.df>0?Math.min(10.5,3.2+O
 function settle(){const O=OP;if(O.settled)return;O.settled=1;
   on.settle?.(O.ev);if(O.res)sfx(O.p===ME===!!O.res.win?'win':'lose',V.d)}
 function finish(){settle();for(const id of[OP.a,OP.b])delete CA[id];const O=OP;OP=null;V.baz=0;V.slow=0;$('#skip').hidden=true;on.busy?.(false);O.done?.()}
-export const skip=()=>{if(OP)finish()};
+export const skip=()=>{if(SEA.done)endSea();if(OP)finish()};
 // shows a march or a battle; resolves when it is over
 export const play=ev=>new Promise(ok=>{if(OP)finish();launch(ev);OP.done=ok});
 
@@ -243,7 +268,7 @@ function place(dt){const k=1-Math.exp(-dt*(V.intro>0?.95:V.slow?1.5:7));V.x+=(V.
   let p=pitchOf(V.d);if(V.intro>0){V.intro=Math.max(0,V.intro-dt/4.2);const e=V.intro*V.intro*(3-2*V.intro);p=p*(1-e)+.075*e;V.az=-.42*e}else V.az=V.baz;
   const gy=Math.max(0,ground(V.x,V.z)),h=Math.sin(p)*V.d,r=Math.cos(p)*V.d;cam.position.set(V.x-Math.sin(V.az)*r,gy+h,V.z+Math.cos(V.az)*r);
   cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+.45);{const q=V.shake;if(q>.002){V.shake*=Math.exp(-dt*5);const t=uni.uTime.value*41,w=q*V.d*.016;cam.position.x+=Math.sin(t)*w;cam.position.y+=Math.sin(t*1.3+1)*w}}cam.lookAt(V.x,gy+(V.intro>0?V.intro*1.2:0),V.z);cam.updateMatrixWorld();uni.uCam.value.copy(cam.position);uni.uHaze.value=26+V.d*1.75}
-const clampV=()=>{V.gd=Math.min(MOB&&innerWidth<innerHeight?150:104,Math.max(3.6,V.gd));V.gx=Math.min(72,Math.max(-72,V.gx));V.gz=Math.min(37,Math.max(-32,V.gz))};
+function clampV(){V.gd=Math.min(MOB&&innerWidth<innerHeight?150:104,Math.max(3.6,V.gd));V.gx=Math.min(72,Math.max(-72,V.gx));V.gz=Math.min(37,Math.max(-32,V.gz))}
 const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-.12);
 function pick(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},cam);const p=ray.ray.intersectPlane(plane,new T.Vector3());return p&&Math.abs(p.x)<80&&Math.abs(p.z)<41?p:null}
 function idAt(px,py){let b=null,bd=30;for(const id in LAB){const l=LAB[id];if(l.on&&Math.hypot(l.sx-px,l.sy-py)<bd){b=id;bd=Math.hypot(l.sx-px,l.sy-py)}}if(b)return b;const p=pick(px,py);if(!p)return null;const k=idFull[Math.floor((p.z+41)/82*820)*1600+Math.floor((p.x+80)/160*1600)];return k&&k<60?W.ids[k-1]:null}
@@ -265,7 +290,7 @@ let stat='';
 export function sync(s,{sweep,instant}={}){POW=s.players;const me=ME!==s.me;ME=s.me;vis=s.vis;seen=s.known;const old=sweep&&ST[sweep].o;for(const id of W.ids)Object.assign(ST[id],s.T[id]);
   ships=s.ships.map(q=>{const p=afloat(q.a,q.b);return{...q,...p}});
   if(sweep&&!instant&&old!==ST[sweep].o){const c=old>=0?lin(POW[old].c):null;uCapC.value.set(c?c.r:0,c?c.g:0,c?c.b:0,c?1:0);uCap.value.set(SITE[sweep].x,SITE[sweep].z,.2,W.ids.indexOf(sweep)+1)}
-  const k=W.ids.map(id=>{const t=ST[id];return[t.o,t.cap,t.w,t.f?1:0,t.site,t.lv]}).join();if(k!==stat){stat=k;owners();buildStatic()}
+  const k=W.ids.map(id=>{const t=ST[id];return[t.o,t.cap,t.w,t.f?1:0,t.port,t.site,t.lv]}).join();if(k!==stat){stat=k;owners();buildStatic()}
   fogUpdate(instant||me?'now':undefined)}
 // where a ship waits between two shores
 export function afloat(a,b){const A=SITE[a],B=SITE[b],wrap=Math.abs(A.x-B.x)>80,ry=Math.atan2(wrap?A.x-B.x:B.x-A.x,B.z-A.z);if(wrap)return{x:A.x+Math.sin(ry)*4,z:A.z+Math.cos(ry)*4,ry};let bst=null;for(let i=2;i<39;i++){const t=i/40,x=A.x+(B.x-A.x)*t,z=A.z+(B.z-A.z)*t;if(!wet(x,z))continue;const m=Math.abs(t-.5);if(!bst||m<bst.m)bst={x,z,ry,m}}return bst||{x:(A.x+B.x)/2,z:(A.z+B.z)/2,ry}}
@@ -293,7 +318,7 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   mat=sm(S.modelV,S.modelF,{side:T.DoubleSide});shadMat=new T.ShaderMaterial({vertexShader:S.shadV,fragmentShader:S.shadF,uniforms:{uA:{value:.62},uQ:qFade},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   shadLite=shadMat.clone();shadLite.uniforms={uA:{value:.34},uQ:{value:1}};GEO=models();const mk=(k,n,s)=>sets[k]=new Batch(GEO[k],n,s);
   const mu=(k,n,s)=>sets[k]=new Batch(null,n,s,k);
-  mu('block0',2200,{w:1,h:.9});mu('block1',1400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('craft',60);for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
+  mu('block0',2200,{w:1,h:.9});mu('block1',1400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('port',40,{w:9,h:6});for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
   mk('tree',30000,{w:.6,h:.8,a:1});mk('palm',30000,{w:.6,h:.7,a:1});
   msg(L('Raising the clouds','A levantar as nuvens'));sites();lots();trees();labels();on.world();
   const layers=MOB?7:14;for(let i=0;i<layers;i++){const k=i/(layers-1),q=new T.PlaneGeometry(420,300);q.rotateX(-Math.PI/2);const m=new T.Mesh(q,sm(S.cloudV,S.cloudF,{transparent:true,depthWrite:false,side:T.DoubleSide}));m.material.uniforms={...u,uK:{value:k},uOp:{value:MOB?1:.8}};m.position.y=2.1+k*1.5;m.renderOrder=5+i;m.frustumCulled=false;scene.add(m);dyn.push(m)}
