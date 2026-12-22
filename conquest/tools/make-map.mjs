@@ -1,5 +1,5 @@
 // Builds src/05_mapdata.js from Natural Earth (world-atlas 110m): three map sizes.
-// Run from a scratch folder that has: npm i world-atlas@2 topojson-client@3 d3-geo@3 @turf/bbox-clip@7
+// Run from a scratch folder that has: npm i world-atlas@2 topojson-client@3 d3-geo@3 polygon-clipping@0.15
 //   node /path/to/conquest/tools/make-map.mjs /path/to/conquest/src/05_mapdata.js
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -7,7 +7,7 @@ const require = createRequire(process.cwd() + '/');
 const world = require('world-atlas/countries-110m.json');
 const topo = require('topojson-client');
 const d3 = require('d3-geo');
-const bboxClip = require('@turf/bbox-clip').default;
+const pc = require('polygon-clipping');
 
 // ---- the large map: territory -> [continent, Natural Earth countries] ----
 const L = {
@@ -70,14 +70,17 @@ const polysOf = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : 
 // geometry pieces of each large territory
 const pieces = {}; const neName = {};
 const russia = feat(byName('Russia'));
-const clipRus = boxes => boxes.flatMap(b => { const c = bboxClip(russia, b); return c.geometry.coordinates.length ? polysOf(c).filter(p => p.length && p[0].length > 3) : [] });
+// real polygon clipping: a plain bbox clip leaves edges running along the box, which d3 then bends across the Arctic
+// Russia's mainland crosses the date line: carry on past 180 instead of jumping to -180, or the ring folds over the whole map
+const russiaFlat = polysOf(russia).map(p => p.map(r => r.map(([x, y]) => [x < 0 ? x + 360 : x, y])));
+const clipRus = boxes => boxes.flatMap(([x0, y0, x1, y1]) => pc.intersection(russiaFlat, [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]));
 for (const [id, [, names]] of Object.entries(L)) {
   let polys = [];
   for (const n of names) {
     if (n === '@alaska') { polys.push(...polysOf(feat(byName('United States of America'))).filter(p => p[0][0][0] < -130 && p[0][0][1] > 50)); continue }
     if (n === '@russiaW') { polys.push(...clipRus([[0, 30, 60, 90]])); continue }
     if (n === '@russiaC') { polys.push(...clipRus([[60, 30, 110, 90]])); continue }
-    if (n === '@russiaE') { polys.push(...clipRus([[110, 30, 180, 90], [-180, 30, -160, 90]])); continue }
+    if (n === '@russiaE') { polys.push(...clipRus([[110, 30, 200, 90]])); continue }
     neName[n] = id;
     let ps = polysOf(feat(byName(n)));
     if (n === 'United States of America') ps = ps.filter(p => !(p[0][0][0] < -130 && p[0][0][1] > 50));
