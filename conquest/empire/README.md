@@ -1,10 +1,12 @@
-# Empire mode: 3D look test
+# Empire, the turn-based mode of Empire Rush
 
-Three.js scene for the turn-based mode. `sh build.sh` writes `artifact-empire/`.
+`npm i && sh build.sh` makes `artifact-empire/` (index.html + main.js, everything inlined). Not on the live site yet.
 
-- `src/`: scene (`main.js`), shaders (`shaders.js`), models (`models.js`)
-- `textures/`: baked by `tools/bake.py` in the same projection as the Rush map: colour, sunlight with mountain shadows, ambient light, coast and border distances, territory ids, relief
-- `tools/make-models.mjs`: builds tank, howitzer, soldiers and buildings from code (needs three, three-mesh-bvh, meshoptimizer), writes models.bin and models.json
-- `tools/`: `raster.cjs` (territory ids from a countries-50m run of `../tools/make-map.mjs`), `inv.cjs` (pixel to longitude/latitude), `bake.py`. They were run in a scratch folder, so check the paths before running them again.
+- `src/rules.js` all rules on one plain object G (saved as JSON). No page, no graphics.
+- `src/ai.js` the computer rivals (personalities in KINDS, difficulty in DIFF of rules.js).
+- `src/main.js` turns, panels, research, title, two players, saving (localStorage empireSave).
+- `src/view.js` everything 3D: `sync()` shows a state, `play(event)` shows a march or battle. Change visuals here without touching rules.
+- `src/shaders.js`, `src/sound.js`, `src/text.js` (English and Portuguese).
+- `textures/`, `models.json`: made by `tools/` (bake.py, make-models.mjs).
 
-Data: NASA Blue Marble and Black Marble (public domain, via the three-globe package), Terrain Tiles by Mapzen on AWS (credit required, shown on the loading screen), Natural Earth (public domain).
+Tests: `tests/sim.mjs` (rival-only games, bundle with esbuild and run in node), `tests/play.cjs` (a bot plays through the real page), `tests/touch.cjs` (real touches), `tests/shots.cjs` (pictures).

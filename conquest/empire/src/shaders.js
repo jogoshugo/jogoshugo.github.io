@@ -104,7 +104,7 @@ void main(){
   vec3 v=normalize(vP-uCam);float fw=pow(max(dot(v,SUN),0.),4.);
   vec3 c=mix(vec3(.20,.29,.44),vec3(1.30,1.02,.78),li)+vec3(1.,.76,.50)*fw*exp(-d*9.)*.55;
   float a=smoothstep(0.,.09,d)*uOp*(1.-far)*smoothstep(1.5,7.,length(vP-uCam));
-  gl_FragColor=vec4(haze(c,vP),a*.72);
+  c*=mix(vec3(.60,.64,.72),vec3(1.),smoothstep(.0,.5,f));gl_FragColor=vec4(haze(c,vP),a*.78);
 }`;
 // models: vertex colour, alpha channel 1 = painted in the owner's colour, 2 = lamp / window
 export const modelV=`attribute vec2 uv2x;varying vec2 vU;attribute vec4 col;attribute vec3 tint;varying vec3 vN,vP,vC,vL;varying float vK;
