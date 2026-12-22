@@ -40,25 +40,45 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'
 let PR={high:Math.min(1.5,devicePixelRatio),medium:Math.min(1.5,devicePixelRatio),low:1}[QUALITY];
 renderer.setPixelRatio(PR);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.95;
 renderer.shadowMap.enabled=QUALITY!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x050308);scene.fog=new THREE.FogExp2(0x07040a,0.28);
+const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(46,1,0.01,20);
 
-// ---------- procedural environment map (dark theatre with warm practicals) ----------
+// ---------- the room: a small, dim old theatre with the table standing in the aisle ----------
 function buildEnv(){
-  const es=new THREE.Scene();
-  const room=new THREE.Mesh(new THREE.SphereGeometry(5,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=mix(vec3(0.02,0.012,0.01),vec3(0.06,0.035,0.03),smoothstep(-0.3,0.6,h));c+=vec3(0.35,0.05,0.05)*pow(max(0.,1.-abs(h+0.05)*3.),3.)*0.4;gl_FragColor=vec4(c,1.);}'}));
-  es.add(room);
-  // soft round light sources (a chrome ball mirrors these, so no hard-edged shapes)
-  const gl=mkCanvas(128,128),gg=gl.getContext('2d');const gr=gg.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.35,'rgba(255,255,255,0.85)');gr.addColorStop(0.7,'rgba(255,255,255,0.2)');gr.addColorStop(1,'rgba(255,255,255,0)');gg.fillStyle=gr;gg.fillRect(0,0,128,128);
-  const soft=new THREE.CanvasTexture(gl);
-  const lamp=(w,h,col,int,pos)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(int),map:soft,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));m.position.set(...pos);m.lookAt(0,0,0);es.add(m)};
-  lamp(3.2,0.9,0xffd29a,2.4,[0,2.2,-1.5]);   // backbox glow
-  lamp(1.1,1.1,0xffffff,4,[1.2,2.5,1]);      // overhead practical
-  lamp(0.9,0.9,0xfff0d8,3,[-1.6,2,0.4]);
-  lamp(4.5,0.6,0xff6030,0.9,[0,0.6,3]);      // warm low glow behind the player
-  lamp(0.7,1.8,0x9fb0ff,1,[-2.5,1,-1]);
-  const pm=new THREE.PMREMGenerator(renderer);const rt=pm.fromScene(es,0.015);pm.dispose();return rt.texture;
+  return makeRoom((R,es)=>{
+    es.background=new THREE.Color(0x060304);
+    // carpet: deep red with a woven pattern, pools of warm light and the shadow of the table
+    {const S=1024,c=mkCanvas(S,S),g=c.getContext('2d');g.fillStyle='#3d0a10';g.fillRect(0,0,S,S);
+     for(let y=0;y<34;y++)for(let x=0;x<34;x++){const X=(x+(y%2)*0.5)*31,Y=y*31;g.fillStyle='#55131a';starPath(g,X+15,Y+15,12,5,8,0);g.fill();g.fillStyle='#7a4c22';g.beginPath();g.arc(X+15,Y+15,2.4,0,TAU);g.fill()}
+     for(const [x,y,r,a] of [[90,330,330,0.5],[930,330,330,0.5],[120,800,300,0.4],[900,800,300,0.4],[512,60,360,0.35]]){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(255,170,90,${a})`);q.addColorStop(1,'rgba(255,150,70,0)');g.fillStyle=q;g.fillRect(0,0,S,S)}
+     const q=g.createRadialGradient(512,512,20,512,512,110);q.addColorStop(0,'rgba(0,0,0,0.7)');q.addColorStop(0.55,'rgba(0,0,0,0.5)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,S,S);
+     R.panel(9,11,c,[0,-0.95,-0.6],[-Math.PI/2,0,0],2.4)}
+    // walls: dark panelling, red damask and gilded boxes with a warm light inside
+    {const W=2048,H=768,c=mkCanvas(W,H),g=c.getContext('2d');let q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,'#120406');q.addColorStop(0.5,'#4a0d14');q.addColorStop(1,'#230709');g.fillStyle=q;g.fillRect(0,0,W,H);
+     g.fillStyle='#1c0d07';g.fillRect(0,H*0.74,W,H*0.26);
+     for(let i=0;i<8;i++){const x=i*W/8;g.strokeStyle='#5a3216';g.lineWidth=7;g.strokeRect(x+26,H*0.78,W/8-52,H*0.17);
+       // gilded pilaster
+       g.fillStyle=goldGrad(g,x-14,0,x+14,0);g.globalAlpha=0.55;g.fillRect(x-14,0,28,H*0.74);g.globalAlpha=1;
+       // box with an arch, a lit back wall and curtains
+       const bx=x+48,bw=W/8-96,by=H*0.16;q=g.createLinearGradient(0,by,0,by+H*0.3);q.addColorStop(0,'#ffb465');q.addColorStop(1,'#6a2412');g.fillStyle=q;g.beginPath();g.moveTo(bx,by+H*0.3);g.lineTo(bx,by+60);g.quadraticCurveTo(bx+bw/2,by-50,bx+bw,by+60);g.lineTo(bx+bw,by+H*0.3);g.closePath();g.fill();
+       g.fillStyle='#5e0c14';g.fillRect(bx,by+20,bw*0.2,H*0.28);g.fillRect(bx+bw*0.8,by+20,bw*0.2,H*0.28);
+       g.fillStyle=goldGrad(g,0,by+H*0.3,0,by+H*0.36);g.fillRect(x+30,by+H*0.3,W/8-60,H*0.055);
+       for(let k=0;k<5;k++){g.fillStyle='#ffe2a8';g.beginPath();g.arc(x+50+k*(W/8-100)/4,by+H*0.385,6,0,TAU);g.fill()}}
+     g.fillStyle=goldGrad(g,0,H*0.71,0,H*0.745);g.globalAlpha=0.8;g.fillRect(0,H*0.71,W,H*0.035);g.globalAlpha=1;
+     const long=()=>{const d=mkCanvas(W,H);d.getContext('2d').drawImage(c,0,0);return d};
+     R.panel(11,3.6,long(),[-4.2,0.85,-0.6],[0,Math.PI/2,0],0.75);R.panel(11,3.6,long(),[4.2,0.85,-0.6],[0,-Math.PI/2,0],0.75);
+     R.panel(8.6,3.6,long(),[0,0.85,4.4],[0,Math.PI,0],0.55)}
+    // the big curtain at the far end
+    {const W=1024,H=512,c=mkCanvas(W,H),g=c.getContext('2d');const q=g.createLinearGradient(0,0,W,0);for(let i=0;i<=60;i++){const f=0.5+0.5*Math.sin(i*1.9);q.addColorStop(i/60,`rgb(${50+f*120|0},${5+f*10|0},${10+f*14|0})`)}g.fillStyle=q;g.fillRect(0,0,W,H);
+     const s=g.createLinearGradient(0,0,0,H);s.addColorStop(0,'rgba(0,0,0,0.8)');s.addColorStop(0.55,'rgba(0,0,0,0.25)');s.addColorStop(0.9,'rgba(255,160,70,0.25)');s.addColorStop(1,'rgba(0,0,0,0.5)');g.fillStyle=s;g.fillRect(0,0,W,H);g.fillStyle=goldGrad(g,0,H-26,0,H-8);g.fillRect(0,H-24,W,12);
+     R.panel(8.6,3.6,c,[0,0.85,-6],[0,0,0],0.6)}
+    // rows of red seats on both sides of the aisle
+    {const W=1024,H=192,c=mkCanvas(W,H),g=c.getContext('2d');for(let i=0;i<8;i++){const x=i*128;const q=g.createLinearGradient(0,20,0,H);q.addColorStop(0,'#a52430');q.addColorStop(0.3,'#6c0f1a');q.addColorStop(1,'#1c0407');g.fillStyle=q;g.beginPath();g.roundRect(x+8,16,112,200,[44,44,0,0]);g.fill();g.strokeStyle='rgba(230,170,90,0.55)';g.lineWidth=4;g.stroke()}
+     for(let r=0;r<9;r++)for(const s of [-1,1]){const m=R.panel(2.9,0.55,c,[s*2.45,-0.66,-5+r*0.95],[-0.12,0,0],0.8);m.material.alphaTest=0.5;m.material.needsUpdate=true}}
+    // lamps: kept to the sides, so their reflections never cover the middle of the playfield
+    for(const s of [-1,1]){R.lamp(1.5,1.5,0xffc27a,9,[s*3.0,2.3,-0.6]);R.lamp(1.0,1.0,0xffb868,6,[s*3.4,1.5,-3.4]);R.lamp(0.8,0.8,0xffb868,5,[s*3.4,1.5,2.2])}
+    R.lamp(4.5,1.2,0xffa468,2.2,[0,2.6,3.4]);R.lamp(3,1,0xffe2c0,0.7,[0,3.2,-2.5]);
+  });
 }
 
 let TABLE,STAGE,BALLMESH={},PARTS,DUST,FLASH,LIGHTS={},composer,bloom,finalPass,shaft,blobT;
@@ -99,14 +119,14 @@ async function init(){
   try{await Promise.race([Promise.all([document.fonts.load('40px "IM Fell English SC"'),document.fonts.load('700 20px Cinzel')]),new Promise(r=>setTimeout(r,3000))])}catch(e){}
   lmark('fonts');
   prog(0.03,'Varnishing the boards…');await yield_();
-  scene.environment=buildEnv();
+  scene.environment=scene.background=buildEnv();scene.backgroundIntensity=0.55;scene.backgroundBlurriness=0.075;
   buildMaterials(QUALITY);lmark('environment + materials');prog(0.08,'Painting the playfield…');await yield_();
   TABLE=await buildTable(root,QUALITY,p=>prog(p*0.6,p<0.6?'Painting the playfield…':'Fitting the hardware…'));
   lmark('playfield + table');prog(0.5,'Carving the marionette…');await yield_();
   STAGE=buildStage(TABLE);scene.add(STAGE.strings,STAGE.dangles);
   lmark('marionette + stage');prog(0.6,'Hanging the lights…');await yield_();
-  buildLights();buildFX();buildPost();
-  {const dyn=new Set([...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.P.bar.parent,...STG.curtains.map(c=>c.m)]);
+  buildLights();buildFX();buildPost();mirrorInit(1.6);BALLREF.uPf.value=MAT.playfield.map;
+  {const dyn=new Set([PF_MESH,...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.P.bar.parent,...STG.curtains.map(c=>c.m)]);
    window.__merge=mergeStatic(TABLE,dyn)}
   lmark('lights, effects, merge');
   blobT=blobTex();
@@ -126,12 +146,12 @@ async function init(){
 function showHigh(){renderBoard()}
 
 function buildLights(){
-  scene.add(new THREE.HemisphereLight(0x5a4a70,0x120806,0.12));
-  const gi=new THREE.SpotLight(0xffd3a0,1.9,4,0.62,0.85,2);gi.position.copy(P3(0,1.30,0.62));gi.target.position.copy(P3(0,0.42,0));
-  TABLE.add(gi,gi.target);gi.castShadow=QUALITY!=='low';gi.shadow.mapSize.set(QUALITY==='high'?2048:1024,QUALITY==='high'?2048:1024);gi.shadow.bias=-0.0004;gi.shadow.normalBias=0.012;gi.shadow.camera.near=0.2;gi.shadow.camera.far=3;gi.shadow.radius=4;LIGHTS.gi=gi;
-  for(const sx of [-1,1]){const side=new THREE.SpotLight(0xffc890,0.7,3,0.8,1,2);side.position.copy(P3(sx*0.45,0.9,0.35));side.target.position.copy(P3(-sx*0.05,0.45,0));TABLE.add(side,side.target)}
-  const fill=new THREE.SpotLight(0xffe4c4,0.55,4,0.7,1,2);fill.position.copy(P3(0,-0.35,0.75));fill.target.position.copy(P3(0,0.55,0));TABLE.add(fill,fill.target);LIGHTS.fill=fill;
-  const st=new THREE.SpotLight(0xc8d4ff,1.4,3,0.2,0.6,2);st.position.copy(P3(0.05,0.58,0.62));st.target.position.copy(P3(0,1.14,0.12));TABLE.add(st,st.target);
+  // The main lamps hang left and right of the table: they throw long, soft-edged shadows, and seen from the player's
+  // side their glare falls outside the playfield instead of in the middle of it.
+  const gi=new THREE.SpotLight(0xffdfba,8.5,4,0.52,0.9,1.4);gi.position.copy(P3(-0.80,0.30,1.15));gi.target.position.copy(P3(0,0.56,0));
+  TABLE.add(gi,gi.target);gi.castShadow=QUALITY!=='low';gi.shadow.mapSize.set(QUALITY==='high'?2048:1024,QUALITY==='high'?2048:1024);gi.shadow.bias=-0.0004;gi.shadow.normalBias=0.008;gi.shadow.camera.near=0.5;gi.shadow.camera.far=2.4;gi.shadow.radius=5;LIGHTS.gi=gi;
+  const rim=new THREE.SpotLight(0xffb070,3.4,4,0.6,1,1.6);rim.position.copy(P3(0.85,0.75,0.95));rim.target.position.copy(P3(0,0.60,0));TABLE.add(rim,rim.target);LIGHTS.fill=rim;
+  const st=new THREE.SpotLight(0xe0e4ff,1.4,3,0.2,0.6,2);st.position.copy(P3(0.05,0.58,0.62));st.target.position.copy(P3(0,1.14,0.12));TABLE.add(st,st.target);
   st.castShadow=QUALITY!=='low';st.shadow.mapSize.set(1024,1024);st.shadow.bias=-0.0006;st.shadow.normalBias=0.01;st.shadow.camera.near=0.3;st.shadow.camera.far=2;LIGHTS.stage=st;
   // flashers (domed, near the stage corners)
   FLASH=[];for(const [x,col] of [[-0.205,0xff2a18],[0.205,0xffa020]]){const dome=new THREE.Mesh(new THREE.SphereGeometry(0.014,20,12,0,TAU,0,Math.PI/2),new THREE.MeshPhysicalMaterial({color:col,emissive:col,emissiveIntensity:0.2,roughness:0.1,transparent:true,opacity:0.85,clearcoat:1}));
@@ -171,7 +191,7 @@ const FinalShader={uniforms:{tDiffuse:{value:null},uT:{value:0},uRes:{value:new 
   float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 off=c*r*0.006;
     vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
-    col*=1.-smoothstep(0.12,0.62,r)*0.62;
+    col*=1.-smoothstep(0.16,0.7,r)*0.42;
     col=mix(col,col*vec3(1.05,0.98,0.9),0.5);
     col+=uFlash*0.25*(1.-r*2.);
     float g=hash(vUv*uRes+fract(uT*7.3))-.5;col+=g*0.028;
@@ -182,10 +202,10 @@ function buildPost(){
   // clamp HDR fireflies (pinpoint specular on the chrome ball) before bloom, so they can't smear into square blocks
   composer.addPass(new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 v=c.rgb;if(!(v.r==v.r&&v.g==v.g&&v.b==v.b))v=vec3(0.);float m=max(v.r,max(v.g,v.b));if(m>4.)v*=4./m;gl_FragColor=vec4(v,c.a);}'}));
-  bloom=new UnrealBloomPass(new THREE.Vector2(256,256),0.32,0.4,1.0);if(QUALITY!=='low')composer.addPass(bloom);
+  bloom=new UnrealBloomPass(new THREE.Vector2(256,256),0.22,0.5,1.0);if(QUALITY!=='low')composer.addPass(bloom);
   composer.addPass(new OutputPass());finalPass=new ShaderPass(FinalShader);composer.addPass(finalPass);
 }
-function resize(){const w=innerWidth,h=innerHeight;FIT.cache={};autoCam();renderer.setSize(w,h,false);composer&&composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+function resize(){const w=innerWidth,h=innerHeight;FIT.cache={};autoCam();renderer.setSize(w,h,false);composer&&composer.setSize(w,h);mirrorResize(w*PR,h*PR);camera.aspect=w/h;camera.updateProjectionMatrix();
   if(bloom)bloom.resolution.set(w/2,h/2);if(finalPass)finalPass.uniforms.uRes.value.set(w,h);if(PARTS){PARTS.pts.material.uniforms.uScale.value=h*PR*0.004;DUST.material.uniforms.uScale.value=h*PR*0.004}}
 
 // ---------- cameras ----------
@@ -250,8 +270,7 @@ function updateCamera(dt,t){root.updateMatrixWorld();const [p,l,fov]=window.__ca
 
 // ---------- per-frame visual sync ----------
 const ballGeo=new THREE.SphereGeometry(BALL_R,48,32);
-const ballMat=new THREE.MeshStandardMaterial({color:0xf2f2f4,metalness:1,roughness:0.1,envMapIntensity:1.6});
-const ballMatBlur=new THREE.MeshStandardMaterial({color:0xf2f2f4,metalness:1,roughness:0.05,envMapIntensity:1.6,transparent:true,opacity:0.6});
+const ballMat=steelBall(new THREE.MeshStandardMaterial({color:0xf4f4f6,metalness:1,roughness:0.06,envMapIntensity:1.25}));
 const GHOSTS=5;
 function getBallMesh(b){let m=BALLMESH[b.id];if(!m){const mesh=new THREE.Mesh(ballGeo,ballMat);mesh.castShadow=true;const blob=new THREE.Mesh(new THREE.PlaneGeometry(BALL_R*3.2,BALL_R*3.2),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:0.55}));blob.rotation.x=-Math.PI/2;TABLE.add(mesh,blob);
   const streak=new THREE.Mesh(streakGeo,ghostMat.clone());streak.visible=false;streak.renderOrder=2;TABLE.add(streak);const ghosts=[streak];
@@ -362,17 +381,17 @@ function frame(dt){
   const t1=performance.now();T0+=paused?0:dt;
   audioFrame(W.balls,dt);updateVisuals(dt,T0);updateCamera(dt,T0);dmdDraw(dt);
   if(msgT>0){msgT-=dt;if(msgT<=0)document.getElementById('msg').textContent=''}
-  composer.render(dt);
+  mirrorRender(PF_MESH);steelBallUpdate();composer.render(dt);
   PERF.phys+=t1-t0;PERF.frame+=performance.now()-t0;PERF.n++;
 }
 const ADAPT={acc:0,n:0};const FPS={acc:0,n:0,v:0,on:false};
 function loop(now){const raw=(now-last)/1000,dt=Math.min(1/20,raw);FPS.acc+=raw;FPS.n++;if(FPS.acc>=0.5){FPS.v=FPS.n/FPS.acc;FPS.acc=FPS.n=0;if(FPS.on)document.getElementById('fps').textContent=`${FPS.v.toFixed(0)} fps · ${QUALITY} · ${(PR*100).toFixed(0)}% res`}last=now;frame(dt);
-  // adaptive resolution: if the GPU can't hold ~45 fps, step the pixel ratio down
+  // adaptive quality: if the GPU can't hold ~45 fps, drop the mirror image first, then step the pixel ratio down
   if(!paused&&raw<0.5){ADAPT.acc+=raw;ADAPT.n++;if(ADAPT.n>=120){const avg=ADAPT.acc/ADAPT.n;ADAPT.acc=ADAPT.n=0;
-    if(avg>0.022&&PR>0.75){PR=Math.max(0.75,PR-0.25);renderer.setPixelRatio(PR);resize()}}}
+    if(avg>0.022&&MIRROR.rt)mirrorOff();else if(avg>0.022&&PR>0.75){PR=Math.max(0.75,PR-0.25);renderer.setPixelRatio(PR);resize()}}}
   requestAnimationFrame(loop)}
 
 // test hooks (headless inspection)
-window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camChosen=true;camInit=false},renderer,camera,scene,PERF,refreshLamps,setPuppetMode,handleEvents,updateVisuals,updateCamera,newBall,MAT,INSERTS,
+window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camChosen=true;camInit=false},renderer,camera,scene,PERF,refreshLamps,setPuppetMode,handleEvents,updateVisuals,updateCamera,newBall,MAT,MIRROR,INSERTS,
   ready:false,info:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,tex:renderer.info.memory.textures,geo:renderer.info.memory.geometries})};
 init().then(()=>{window.__pb.ready=true}).catch(e=>{console.error(e);document.getElementById('loadt').textContent='Error: '+e.message});

@@ -38,25 +38,40 @@ setSpeed(SPEED);for(const el of spdSels)el.addEventListener('change',()=>setSpee
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:TEST});
 let PR={high:Math.min(1.5,devicePixelRatio),medium:Math.min(1.5,devicePixelRatio),low:1}[QUALITY];
-renderer.setPixelRatio(PR);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.setPixelRatio(PR);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.93;
 renderer.shadowMap.enabled=QUALITY!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const SKY_DAY=new THREE.Color(0x7db4e6),SKY_NIGHT=new THREE.Color(0x060a1c);
-const scene=new THREE.Scene();scene.background=SKY_DAY.clone();scene.fog=new THREE.FogExp2(0x9cc4e8,0.10);
+const SUN=11;let ENV_DAY,ENV_NIGHT;
+const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(46,1,0.01,20);
 
-// ---------- procedural environment map (open sky, bright horizon, the stand below) ----------
-function buildEnv(){
-  const es=new THREE.Scene();
-  const room=new THREE.Mesh(new THREE.SphereGeometry(5,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 sky=mix(vec3(0.75,0.86,0.98),vec3(0.22,0.46,0.86),smoothstep(0.0,0.9,h));vec3 gnd=mix(vec3(0.10,0.22,0.15),vec3(0.03,0.07,0.05),smoothstep(0.0,-0.8,h));vec3 c=h>0.?sky:gnd;c+=vec3(1.,0.97,0.9)*pow(max(0.,1.-abs(h)*4.),2.)*0.25;gl_FragColor=vec4(c*0.85,1.);}'}));
-  es.add(room);
-  const gl=mkCanvas(128,128),gg=gl.getContext('2d');const gr=gg.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.35,'rgba(255,255,255,0.85)');gr.addColorStop(0.7,'rgba(255,255,255,0.2)');gr.addColorStop(1,'rgba(255,255,255,0)');gg.fillStyle=gr;gg.fillRect(0,0,128,128);
-  const soft=new THREE.CanvasTexture(gl);
-  const lamp=(w,h,col,int,pos)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(int),map:soft,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));m.position.set(...pos);m.lookAt(0,0,0);es.add(m)};
-  lamp(1.6,1.6,0xfff4d8,7,[1.5,3.2,1.2]);     // the sun
-  lamp(3.0,1.0,0xffffff,1.6,[-1.5,2.4,-1.2]); // bright cloud
-  lamp(4.5,0.8,0xffffff,0.8,[0,0.7,3]);
-  const pm=new THREE.PMREMGenerator(renderer);const rt=pm.fromScene(es,0.015);pm.dispose();return rt.texture;
+// ---------- the stadium: the table stands on a big court, in the sun or under floodlights ----------
+function buildEnv(night){
+  return makeRoom((R,es)=>{
+    // sky with soft clouds, darker and starry at night
+    {const W=2048,H=512,c=mkCanvas(W,H),g=c.getContext('2d');const q=g.createLinearGradient(0,0,0,H);
+     if(night){q.addColorStop(0,'#03050f');q.addColorStop(0.6,'#0a1230');q.addColorStop(1,'#1c2452')}else{q.addColorStop(0,'#2f6fc4');q.addColorStop(0.55,'#6aa6e2');q.addColorStop(1,'#cfe4f4')}
+     g.fillStyle=q;g.fillRect(0,0,W,H);
+     if(!night)for(let i=0;i<26;i++){const x=h2(i,1,3)*W,y=H*(0.35+0.45*h2(i,2,3)),w=70+h2(i,3,3)*130;for(let k=0;k<12;k++){const px=x+(h2(i,k,5)-0.5)*w*2,py=y+(h2(i,k,6)-0.5)*w*0.3,r=w*(0.18+0.25*h2(i,k,7));const u=g.createRadialGradient(px,py,0,px,py,r);u.addColorStop(0,'rgba(255,255,255,0.5)');u.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=u;g.fillRect(px-r,py-r,r*2,r*2)}}
+     const t=ctex(c),m=new THREE.Mesh(new THREE.SphereGeometry(30,48,24,0,TAU,0,Math.PI*0.55),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,color:new THREE.Color().setScalar(night?0.8:1)}));es.add(m)}
+    // the court around the table
+    {const S=1024,c=mkCanvas(S,S),g=c.getContext('2d');g.fillStyle=night?'#1b3a2c':'#5a7f45';g.fillRect(0,0,S,S);g.fillStyle=night?'#224a34':'#6b9152';for(let i=0;i<S;i+=64)g.fillRect(i,0,32,S);
+     g.fillStyle='rgba(255,255,255,0.05)';for(let i=0;i<5000;i++)g.fillRect(h2(i,1,9)*S,h2(i,2,9)*S,2,3);
+     g.strokeStyle='#f2f6f2';g.lineWidth=7;g.strokeRect(200,120,624,784);g.strokeRect(280,120,464,784);g.beginPath();g.moveTo(280,320);g.lineTo(744,320);g.moveTo(280,704);g.lineTo(744,704);g.stroke();
+     // shadow of the table, falling away from the sun
+     g.save();g.translate(488,520);g.scale(0.5,0.85);const q=g.createRadialGradient(0,0,10,0,0,150);q.addColorStop(0,'rgba(4,14,10,0.72)');q.addColorStop(0.6,'rgba(4,14,10,0.5)');q.addColorStop(1,'rgba(0,8,16,0)');g.fillStyle=q;g.fillRect(-160,-160,320,320);g.restore();
+     R.panel(11,14,c,[0,-0.95,-1],[-Math.PI/2,0,0],0.75)}
+    // stands full of people behind green boards
+    {const W=2048,H=512,c=mkCanvas(W,H),g=c.getContext('2d');g.fillStyle=night?'#10142c':'#33443f';g.fillRect(0,0,W,H);
+     const cols=['#f4f1e6','#e7c9a2','#d8503c','#2f6fc0','#f0d24a','#9ad0ee','#ffffff','#3f8c55','#c78a5a'];
+     for(let r=0;r<17;r++)for(let i=0;i<150;i++){if(h2(i,r,2)<0.12)continue;const x=(i+0.5*(r%2)+h2(i,r,4)*0.3)*W/150,y=20+r*21;g.globalAlpha=night?0.4:0.85;g.fillStyle=cols[Math.floor(h2(i,r,1)*cols.length)];g.fillRect(x,y+7,9,12);g.fillStyle='#c99873';g.beginPath();g.arc(x+4.5,y+4,4,0,TAU);g.fill()}
+     g.globalAlpha=1;g.fillStyle=night?'#0b2a20':'#0f5a3a';g.fillRect(0,H*0.77,W,H*0.23);g.fillStyle='#e8efe6';g.fillRect(0,H*0.765,W,6);
+     g.font=`800 60px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(240,246,238,0.9)';for(let i=0;i<6;i++)g.fillText(i%2?'ACE':'CENTRE COURT',(i+0.5)*W/6,H*0.89);
+     const cp=()=>{const d=mkCanvas(W,H);d.getContext('2d').drawImage(c,0,0);return d},k=night?0.7:1;
+     R.panel(11.5,3.2,cp(),[0,0.6,-8],[-0.25,0,0],0.9*k);R.panel(13,3.2,cp(),[-5.4,0.6,-1.5],[0,Math.PI/2,0],0.62*k);R.panel(13,3.2,cp(),[5.4,0.6,-1.5],[0,-Math.PI/2,0],0.95*k);R.panel(11.5,3.2,cp(),[0,0.6,5.2],[0,Math.PI,0],0.8*k)}
+    // the sun (or the floodlights), off to the side so its glare stays clear of the playfield
+    if(night)for(const s of [-1,1]){R.lamp(2.6,1.3,0xf4f2ff,14,[s*5,4.4,-4.5]);R.lamp(2.6,1.3,0xf4f2ff,10,[s*5,4.4,3.5])}
+    else{R.lamp(2.2,2.2,0xfff0d0,26,[5.5,6.5,-0.6]);R.lamp(9,4,0xffffff,0.35,[-5,6,-4])}
+  });
 }
 
 let TABLE,STAGE,BALLMESH={},PARTS,FLASH,LIGHTS={},composer,bloom,finalPass,blobT;
@@ -97,14 +112,14 @@ async function init(){
   try{await Promise.race([Promise.all([document.fonts.load('800 40px "Barlow Condensed"'),document.fonts.load('600 20px "Barlow Condensed"')]),new Promise(r=>setTimeout(r,3000))])}catch(e){}
   lmark('fonts');
   prog(0.03,'Rolling the court…');await yield_();
-  scene.environment=buildEnv();
+  ENV_DAY=buildEnv(false);ENV_NIGHT=buildEnv(true);scene.environment=scene.background=ENV_DAY;scene.backgroundBlurriness=0.085;
   buildMaterials(QUALITY);lmark('environment + materials');prog(0.08,'Painting the lines…');await yield_();
   TABLE=await buildTable(root,QUALITY,p=>prog(p*0.6,p<0.6?'Painting the lines…':'Putting up the net…'));
   lmark('playfield + table');prog(0.5,'Waking up the Bot…');await yield_();
   STAGE=buildStage(TABLE);
   lmark('bot + stand');prog(0.6,'Switching on the floodlights…');await yield_();
-  buildLights();buildFX();buildPost();
-  {const dyn=new Set([...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.crowd,VIS.umpire.um,VIS.net]);
+  buildLights();buildFX();buildPost();MIRROR.gain=1.1;mirrorInit(2.4);
+  {const dyn=new Set([PF_MESH,...(VIS.standups||[]).map(v=>v.g),VIS.spinner&&VIS.spinner.pivot.parent,...VIS.flippers.map(v=>v.g),...VIS.bumpers.map(v=>v.g),...VIS.slings.map(v=>v.band),...VIS.drops.map(v=>v.m),...VIS.lanes.map(v=>v.w),VIS.plungerTip,VIS.knob,VIS.rod,VIS.gate,STG.P.root,STG.crowd,VIS.umpire.um,VIS.net]);
    window.__merge=mergeStatic(TABLE,dyn)}
   lmark('lights, effects, merge');
   blobT=blobTex();
@@ -124,12 +139,11 @@ async function init(){
 function showHigh(){renderBoard()}
 
 function buildLights(){
-  const hemi=new THREE.HemisphereLight(0xcfe4ff,0x35553a,0.55);scene.add(hemi);LIGHTS.hemi=hemi;
-  // the sun: high, from the front right, casting the shadows
-  const gi=new THREE.SpotLight(0xfff1d6,3.2,5,0.62,0.9,1.6);gi.position.copy(P3(0.32,0.05,1.25));gi.target.position.copy(P3(0,0.55,0));
-  TABLE.add(gi,gi.target);gi.castShadow=QUALITY!=='low';gi.shadow.mapSize.set(QUALITY==='high'?2048:1024,QUALITY==='high'?2048:1024);gi.shadow.bias=-0.0004;gi.shadow.normalBias=0.012;gi.shadow.camera.near=0.2;gi.shadow.camera.far=3;gi.shadow.radius=4;LIGHTS.gi=gi;
-  const fill=new THREE.SpotLight(0xdfeaff,0.9,4,0.8,1,2);fill.position.copy(P3(-0.4,-0.3,0.8));fill.target.position.copy(P3(0,0.6,0));TABLE.add(fill,fill.target);LIGHTS.fill=fill;
-  const st=new THREE.SpotLight(0xffffff,1.2,3,0.32,0.7,2);st.position.copy(P3(0.0,0.62,0.7));st.target.position.copy(P3(0,1.14,0.08));TABLE.add(st,st.target);LIGHTS.stage=st;
+  // the sun: from the right, so shadows fall across the court and its glare stays outside the playfield
+  const gi=new THREE.SpotLight(0xfff0d6,SUN,5,0.45,0.6,1.2);gi.position.copy(P3(0.98,0.30,1.45));gi.target.position.copy(P3(0,0.56,0));
+  TABLE.add(gi,gi.target);gi.castShadow=QUALITY!=='low';gi.shadow.mapSize.set(QUALITY==='high'?2048:1024,QUALITY==='high'?2048:1024);gi.shadow.bias=-0.0004;gi.shadow.normalBias=0.006;gi.shadow.camera.near=0.6;gi.shadow.camera.far=2.8;gi.shadow.radius=2.5;LIGHTS.gi=gi;
+  const fill=new THREE.SpotLight(0xd6e6ff,0.8,4,0.7,1,2);fill.position.copy(P3(-0.9,0.1,0.9));fill.target.position.copy(P3(0,0.6,0));TABLE.add(fill,fill.target);LIGHTS.fill=fill;
+  const st=new THREE.SpotLight(0xffffff,0.6,3,0.32,0.7,2);st.position.copy(P3(0.0,0.62,0.7));st.target.position.copy(P3(0,1.14,0.08));TABLE.add(st,st.target);LIGHTS.stage=st;
   // camera flashes in the stand
   FLASH=[];for(const [x,col] of [[-0.205,0xffffff],[0.205,0xffffff]]){const dome=new THREE.Mesh(new THREE.SphereGeometry(0.012,20,12,0,TAU,0,Math.PI/2),new THREE.MeshPhysicalMaterial({color:col,emissive:col,emissiveIntensity:0.2,roughness:0.1,transparent:true,opacity:0.85,clearcoat:1}));
     dome.position.copy(P3(x,1.03,0.0));TABLE.add(dome);const base=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,0.004,20),MAT.darkMetal);base.position.copy(P3(x,1.03,0.002));TABLE.add(base);
@@ -166,10 +180,10 @@ function buildPost(){
   // clamp HDR fireflies (pinpoint specular on the chrome ball) before bloom, so they can't smear into square blocks
   composer.addPass(new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 v=c.rgb;if(!(v.r==v.r&&v.g==v.g&&v.b==v.b))v=vec3(0.);float m=max(v.r,max(v.g,v.b));if(m>4.)v*=4./m;gl_FragColor=vec4(v,c.a);}'}));
-  bloom=new UnrealBloomPass(new THREE.Vector2(256,256),0.22,0.4,1.0);if(QUALITY!=='low')composer.addPass(bloom);
+  bloom=new UnrealBloomPass(new THREE.Vector2(256,256),0.12,0.4,1.0);if(QUALITY!=='low')composer.addPass(bloom);
   composer.addPass(new OutputPass());finalPass=new ShaderPass(FinalShader);composer.addPass(finalPass);
 }
-function resize(){const w=innerWidth,h=innerHeight;FIT.cache={};autoCam();renderer.setSize(w,h,false);composer&&composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+function resize(){const w=innerWidth,h=innerHeight;FIT.cache={};autoCam();renderer.setSize(w,h,false);composer&&composer.setSize(w,h);mirrorResize(w*PR,h*PR);camera.aspect=w/h;camera.updateProjectionMatrix();
   if(bloom)bloom.resolution.set(w/2,h/2);if(finalPass)finalPass.uniforms.uRes.value.set(w,h);if(PARTS){PARTS.pts.material.uniforms.uScale.value=h*PR*0.004}}
 
 // ---------- cameras ----------
@@ -277,7 +291,9 @@ function updateVisuals(dt,t){
   {const live=W.balls.filter(b=>b.state==='play'||b.state==='ramp');let bx=0;if(live.length){const b=live.reduce((a,c)=>c.y>a.y?c:a);bx=b.x}
    STG.A.lookX+=(bx*0.75-STG.A.lookX)*Math.min(1,dt*3);updateBot(STG.A,t,dt);updateStage(t,dt)}
   if(VIS.umpire){const u=VIS.umpire;u.t=Math.max(0,u.t-dt);u.armU.rotation.z=-2.4+(u.t>0?1.9+Math.sin(t*16)*0.25:0);u.um.rotation.y=Math.sin(t*0.6)*0.5}
-  {const n=STG.night;scene.background.lerpColors(SKY_DAY,SKY_NIGHT,n);scene.fog.color.lerpColors(SKY_DAY,SKY_NIGHT,n);LIGHTS.hemi.intensity=0.55-0.37*n;LIGHTS.gi.intensity=3.2-1.9*n;LIGHTS.gi.color.setRGB(1,0.945-0.06*n,0.84+0.16*n);LIGHTS.fill.intensity=0.9-0.6*n;scene.environmentIntensity=1-0.6*n}
+  // day turns to night: the light dips, the room picture changes in the dark, the floodlights come up
+  {const n=STG.night,env=n>0.5?ENV_NIGHT:ENV_DAY,dip=0.15+0.85*Math.min(1,Math.abs(n-0.5)*2);if(scene.environment!==env)scene.environment=scene.background=env;
+   LIGHTS.gi.intensity=SUN*(1-0.72*n);LIGHTS.gi.color.setRGB(1,0.93-0.04*n,0.82+0.18*n);LIGHTS.fill.intensity=0.8-0.4*n;scene.environmentIntensity=dip*0.5;scene.backgroundIntensity=dip*(n>0.5?0.9:0.8)}
   // flashers
   G.flash=Math.max(0,G.flash-dt*1.6);const fl=G.flash>0?(Math.floor(t*14)%2?1:0.25)*Math.min(1,G.flash):0;
   for(const f of FLASH){f.pl.intensity=fl*1.6;f.dome.material.emissiveIntensity=0.2+fl*6}
@@ -288,7 +304,7 @@ function updateVisuals(dt,t){
       const a=p.life>0?p.life/p.max:0;pa[i*3]=p.x;pa[i*3+1]=p.y;pa[i*3+2]=p.z;sa[i]=p.s;ca[i*3]=p.c.r;ca[i*3+1]=p.c.g;ca[i*3+2]=p.c.b;aa[i]=a}
     g.attributes.position.needsUpdate=g.attributes.size.needsUpdate=g.attributes.col.needsUpdate=g.attributes.alpha.needsUpdate=true;
 }
-  LIGHTS.stage.intensity=1.0+STG.night*0.8;
+  LIGHTS.stage.intensity=0.5+STG.night*0.9;
 }
 
 // ---------- input ----------
@@ -342,17 +358,17 @@ function frame(dt){
   const t1=performance.now();T0+=paused?0:dt;
   audioFrame(W.balls,dt);updateVisuals(dt,T0);updateCamera(dt,T0);dmdDraw(dt);
   if(msgT>0){msgT-=dt;if(msgT<=0)document.getElementById('msg').textContent=''}
-  composer.render(dt);
+  mirrorRender(PF_MESH);composer.render(dt);
   PERF.phys+=t1-t0;PERF.frame+=performance.now()-t0;PERF.n++;
 }
 const ADAPT={acc:0,n:0};const FPS={acc:0,n:0,v:0,on:false};
 function loop(now){const raw=(now-last)/1000,dt=Math.min(1/20,raw);FPS.acc+=raw;FPS.n++;if(FPS.acc>=0.5){FPS.v=FPS.n/FPS.acc;FPS.acc=FPS.n=0;if(FPS.on)document.getElementById('fps').textContent=`${FPS.v.toFixed(0)} fps · ${QUALITY} · ${(PR*100).toFixed(0)}% res`}last=now;frame(dt);
-  // adaptive resolution: if the GPU can't hold ~45 fps, step the pixel ratio down
+  // adaptive quality: if the GPU can't hold ~45 fps, drop the mirror image first, then step the pixel ratio down
   if(!paused&&raw<0.5){ADAPT.acc+=raw;ADAPT.n++;if(ADAPT.n>=120){const avg=ADAPT.acc/ADAPT.n;ADAPT.acc=ADAPT.n=0;
-    if(avg>0.022&&PR>0.75){PR=Math.max(0.75,PR-0.25);renderer.setPixelRatio(PR);resize()}}}
+    if(avg>0.022&&MIRROR.rt)mirrorOff();else if(avg>0.022&&PR>0.75){PR=Math.max(0.75,PR-0.25);renderer.setPixelRatio(PR);resize()}}}
   requestAnimationFrame(loop)}
 
 // test hooks (headless inspection)
-window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camChosen=true;camInit=false},renderer,camera,scene,PERF,refreshLamps,setBotMode,pointTo,startRally,paintSurface,stageTour,TOURS,SHOTS,PF,handleEvents,updateVisuals,updateCamera,newBall,MAT,INSERTS,
+window.__AU=AU;window.audioInit=audioInit;window.THREE=THREE;window.__pb={SC,saveScore,qualifies,askName,gameOver,getSpeed:()=>SPEED,tick:dt=>{physAdvance(dt);for(const e of W.events)(window.__evc=window.__evc||{})[e.type]=(window.__evc[e.type]||0)+1;handleEvents();gameTick(dt)},camAt:(a,b)=>{camMode=-1;camInit=false;window.__camOverride=[tableToWorld(...a),tableToWorld(...b),a[3]||40]},G,W,L,STG,VIS,plunger,serveBall,physAdvance,frame,startGame:()=>begin(),flipKey,plungeKey,plungerRelease,setCam:m=>{camMode=m;camChosen=true;camInit=false},renderer,camera,scene,PERF,refreshLamps,setBotMode,pointTo,startRally,paintSurface,stageTour,TOURS,SHOTS,PF,handleEvents,updateVisuals,updateCamera,newBall,MAT,MIRROR,INSERTS,
   ready:false,info:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,tex:renderer.info.memory.textures,geo:renderer.info.memory.geometries})};
 init().then(()=>{window.__pb.ready=true}).catch(e=>{console.error(e);document.getElementById('loadt').textContent='Error: '+e.message});

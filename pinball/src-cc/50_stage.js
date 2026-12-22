@@ -129,7 +129,7 @@ function buildStage(T){
   for(const sx of [-1,1]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.005,0.007,0.40,12),MAT.steel);pole.position.copy(P3(sx*0.232,BACK-0.03,SH+0.20));Gp.add(pole);pole.castShadow=true;
     const fm=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff6d8,emissiveIntensity:0.6,roughness:0.3});
     const head=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.045,0.012),[MAT.darkMetal,MAT.darkMetal,MAT.darkMetal,MAT.darkMetal,fm,MAT.darkMetal]);head.position.copy(P3(sx*0.222,BACK-0.03,SH+0.41));head.rotation.y=-sx*0.5;head.rotation.x=0.45;Gp.add(head);
-    const pl=new THREE.SpotLight(0xfff2d0,0,2.5,0.7,0.8,2);pl.position.copy(P3(sx*0.22,BACK-0.03,SH+0.42));pl.target.position.copy(P3(-sx*0.03,0.75,0));Gp.add(pl,pl.target);
+    const pl=new THREE.SpotLight(0xfff2d0,0,3,0.7,0.8,2);pl.position.copy(P3(sx*0.8,BACK-0.05,0.75));pl.target.position.copy(P3(-sx*0.03,0.75,0));Gp.add(pl,pl.target);
     STG.floods.push({fm,pl})}
   // side wings to close the box
   for(const sx of [-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(0.09,0.26),MAT.green);w.position.copy(P3(sx*0.214,1.13,SH+0.13));w.rotation.y=-sx*Math.PI/2;Gp.add(w)}

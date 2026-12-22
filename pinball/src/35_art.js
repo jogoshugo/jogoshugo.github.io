@@ -174,9 +174,9 @@ function paintApron(){
   g.strokeStyle=goldGrad(g,0,0,w,0);g.lineWidth=6;g.strokeRect(10,10,w-20,h-20);g.lineWidth=2;g.strokeRect(22,22,w-44,h-44);
   const card=(x,y,cw,ch,title,lines)=>{g.fillStyle='#efe2c4';g.fillRect(x,y,cw,ch);g.strokeStyle='#6b4a1c';g.lineWidth=3;g.strokeRect(x+6,y+6,cw-12,ch-12);
     g.fillStyle='#2a1208';g.font='400 30px "IM Fell English SC", serif';g.textAlign='center';g.fillText(title,x+cw/2,y+44);
-    g.font='500 17px Cinzel, serif';lines.forEach((l,i)=>g.fillText(l,x+cw/2,y+80+i*25))};
-  card(40,170,300,220,'Programme',['Cut all three strings','then visit the Prompter','for a Curtain Call','and 15 s of ball save']);
-  card(w-340,170,300,220,'House Rules',['Six wire walks spell ENCORE','Light all 3 bumpers','to raise their value','Fill APPLAUSE: super ×5']);
+    g.font='500 16px Cinzel, serif';lines.forEach((l,i)=>g.fillText(l,x+cw/2,y+80+i*25))};
+  card(30,170,262,220,'Programme',['Cut all three strings','then visit the Prompter','for a Curtain Call','and 15 s of ball save']);
+  card(w-292,170,262,220,'House Rules',['6 wire walks spell ENCORE','Light all 3 bumpers','to raise their value','Fill APPLAUSE: super ×5']);
   g.fillStyle=goldGrad(g,300,0,720,0);g.font='400 64px "IM Fell English SC", serif';g.textAlign='center';g.fillText('The Puppet Theatre',w/2,110);
   g.font='500 20px Cinzel, serif';g.fillStyle='#d9b768';g.fillText('nightly performances · no refunds',w/2,146);
   return c;

@@ -1,5 +1,5 @@
 // ===================== 3D TABLE =====================
-const MAT={};
+const MAT={};let PF_MESH;
 const VIS={inserts:{},bumpers:[],drops:[],lanes:[],slings:[],flippers:[],lights:{},anim:[]};
 
 // geometry along a 2D polyline: rectangular wall section (sides + top)
@@ -50,6 +50,7 @@ function buildMaterials(quality){
   MAT.lightWood=new THREE.MeshPhysicalMaterial({map:birch.map,normalMap:birch.normalMap,roughnessMap:birch.roughnessMap,roughness:1,clearcoat:0.6,clearcoatRoughness:0.3});
   const vel=genVelvet(256);const velMap=ctex(vel.col,true,true);velMap.repeat.set(4,4);
   MAT.velvet=new THREE.MeshPhysicalMaterial({color:0x6a0712,map:velMap,roughness:0.9,sheen:1,sheenColor:new THREE.Color(0xff4a5a),sheenRoughness:0.4,side:THREE.DoubleSide});
+  MAT.rail=new THREE.MeshStandardMaterial({color:0xc9c4bc,metalness:1,roughness:0.75,roughnessMap:br.r,envMapIntensity:env});
   MAT.gold=new THREE.MeshStandardMaterial({color:0xd7a948,metalness:1,roughness:0.3});
 }
 
@@ -66,9 +67,9 @@ async function buildTable(root,quality,progress){
   ag.beginPath();ag.roundRect(AX(CX-0.105),AY(0.068),0.21*AS,0.04*AS,6);ag.fill();
   for(const d of L.drops)ag.fillRect(AX(d.x-0.0145),AY(d.y+0.004),0.029*AS,0.008*AS);
   const pfA=ctex(ac,false);
-  MAT.playfield=new THREE.MeshPhysicalMaterial({map:pfMap,normalMap:pfN,normalScale:new THREE.Vector2(0.5,0.5),roughness:0.62,clearcoat:0.6,clearcoatRoughness:0.22,alphaMap:pfA,alphaTest:0.5});
+  MAT.playfield=mirrorMaterial(new THREE.MeshPhysicalMaterial({map:pfMap,normalMap:pfN,normalScale:new THREE.Vector2(0.5,0.5),roughness:0.62,clearcoat:1,clearcoatRoughness:0.1,alphaMap:pfA,alphaTest:0.5}));
   const pfg=new THREE.PlaneGeometry(XR-XL,Y_MAX-Y_MIN,1,1);pfg.rotateX(-Math.PI/2);
-  const pf=new THREE.Mesh(pfg,MAT.playfield);pf.position.set((XL+XR)/2,0,-(Y_MIN+Y_MAX)/2);pf.receiveShadow=true;T.add(pf);
+  const pf=PF_MESH=new THREE.Mesh(pfg,MAT.playfield);pf.position.set((XL+XR)/2,0,-(Y_MIN+Y_MAX)/2);pf.receiveShadow=true;T.add(pf);
   // underside pits
   const pit=new THREE.Mesh(new THREE.BoxGeometry(XR-XL,0.002,Y_MAX-Y_MIN),MAT.hole);pit.position.set(0,-0.04,-(Y_MIN+Y_MAX)/2);T.add(pit);
   progress(0.62);await yield_();
@@ -78,7 +79,7 @@ async function buildTable(root,quality,progress){
   for(const s of [-1,1]){
     const wall=new THREE.Mesh(new THREE.BoxGeometry(0.022,0.16,cabLen),MAT.cab);wall.position.set(s*(XR+0.011),0.03,-(Y_MIN+Y_MAX)/2+0.0);T.add(wall);shadowAll(wall,false,true);
     const inner=new THREE.Mesh(new THREE.PlaneGeometry(cabLen,0.075),MAT.sideboard);inner.rotation.y=s*-Math.PI/2;inner.position.set(s*(XR-0.0002),0.0375,-(Y_MIN+Y_MAX)/2);inner.receiveShadow=true;T.add(inner);
-    const rail=new THREE.Mesh(new THREE.CapsuleGeometry(0.011,cabLen-0.02,6,16),new THREE.MeshStandardMaterial({color:0x8c8c90,metalness:1,roughness:0.42}));rail.rotation.x=Math.PI/2;rail.position.set(s*(XR+0.013),0.112,-(Y_MIN+Y_MAX)/2);T.add(rail);
+    const rail=new THREE.Mesh(new THREE.CapsuleGeometry(0.011,cabLen-0.02,6,16),MAT.rail);rail.rotation.x=Math.PI/2;rail.position.set(s*(XR+0.013),0.112,-(Y_MIN+Y_MAX)/2);T.add(rail);
   }
   const lock=new THREE.Mesh(new THREE.CapsuleGeometry(0.014,XR-XL+0.02,6,16),MAT.chrome);lock.rotation.z=Math.PI/2;lock.position.set(0,0.10,-Y_MIN+0.035);T.add(lock);
   const front=new THREE.Mesh(new THREE.BoxGeometry(XR-XL+0.044,0.16,0.03),MAT.cab);front.position.set(0,0.02,-Y_MIN+0.03);T.add(front);
@@ -263,7 +264,7 @@ async function buildTable(root,quality,progress){
   const glow=glowTex(128);
   for(const d of INSERTS){
     const tex=ctex(insertCanvas(d));const col=new THREE.Color(d.color);
-    const m=new THREE.MeshStandardMaterial({map:tex,color:new THREE.Color(0.25,0.22,0.2),emissive:col,emissiveMap:tex,emissiveIntensity:0,roughness:0.12,metalness:0,transparent:true,opacity:0.92});
+    const m=new THREE.MeshStandardMaterial({map:tex,color:new THREE.Color(0.25,0.22,0.2),emissive:col,emissiveMap:tex,emissiveIntensity:0,normalMap:lensNormal(),roughness:0.12,metalness:0,transparent:true,opacity:0.94});
     const geo=new THREE.ShapeGeometry(insertShape(d),24);geo.rotateX(-Math.PI/2);
     // remap uv to the insert's bounding box
     geo.computeBoundingBox();const bb=geo.boundingBox,uv=geo.attributes.uv,p=geo.attributes.position;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-bb.min.x)/(bb.max.x-bb.min.x),1-(p.getZ(i)-bb.min.z)/(bb.max.z-bb.min.z));
