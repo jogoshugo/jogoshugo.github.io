@@ -1,8 +1,9 @@
 // The painted pictures (made with Higgsfield, see tools/make-art.py): five surfaces, four skies and the skins of three models.
+// The test card has them packed in pictures.js (window.ART): its frame has no origin of its own, so the browser won't hand picture files to the 3D scene there.
 // Everything still works without them: a file that doesn't load leaves its plain stand-in and the look worked out in the shaders.
 import * as T from 'three';
 export const SURF=['sand','salt','rock','hide','hull'];
-const img=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('picture '+n));i.src='art/'+n+'.webp'});
+const img=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('picture '+n));i.src=(window.ART&&window.ART[n])||'art/'+n+'.webp'});
 const dot=(...c)=>{const t=new T.DataTexture(new Uint8Array(c),1,1);t.needsUpdate=true;return t};
 export function makeArt(U,{small,aniso}){
   const flat=new T.DataArrayTexture(new Uint8Array(SURF.length*4).fill(128),1,1,SURF.length);flat.needsUpdate=true;
