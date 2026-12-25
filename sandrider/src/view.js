@@ -4,7 +4,7 @@ import * as S from './shaders.js';
 import BIN from './models.bin';
 import META from './models.json';
 import {makeArt} from './art.js';
-import {Nomad} from './nomad.js';
+import {Nomad,Fighter} from './nomad.js';
 import {G,P,ents,segs,ledges,parts,W,H,GY,BIOME_M,dune,groundY,baseAt,hsh,clamp,lerp,rnd,wormR,wyrmPt,TOUCH,PAL} from './game.js';
 const PER=S.PERIOD,PI=Math.PI,LOW=/[?&]low\b/.test(location.search),MOB=TOUCH&&Math.min(screen.width,screen.height)<900;
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},mod=(a,n)=>((a%n)+n)%n;
@@ -71,7 +71,7 @@ const _p=V(),_q=new T.Quaternion(),_e=new T.Euler(),_s=V(),_m=new T.Matrix4(),_v
 const hero=new Nomad(),heroM=new One('nomad',{skin:'runner',rk:1.55,def:{GOGGLES:1}});heroM.u.uB.value=hero.M;heroM.m.userData.d.uniforms.uB.value=hero.M;
 const clothU={uFade:heroM.u.uFade},cloth=cast(add(hero.geo,mat(S.clothV,S.clothF,clothU,{side:T.DoubleSide}),1),new T.ShaderMaterial({vertexShader:S.clothV,fragmentShader:S.plainF,side:T.DoubleSide}));cloth.matrixAutoUpdate=false;
 const boss={gunship:new One('gunship'),raider:new One('raider'),scarab:new One('scarab'),golem:new One('golem',{rk:1.75,def:{MAGMA:1}}),wraith:new One('wraith',{def:{SWAY:1,ROBE:1}})};
-const M={};for(const[k,n,o]of[['drone',12],['knife',40],['bomb',12],['missile',2],['spike',14],['harpoon',8],['drum',1],['flask',4],['spice',90,{def:{GEM:1}}],['shard',14,{rk:0}],['rock0',160],['rock1',160],['rock2',160],['rock3',160],['arch0',4],['arch1',4],['pillar0',4],['pillar1',4],['butte0',40,{noCast:1}],['butte1',40,{noCast:1}],['butte2',40,{noCast:1}],['harvester',2,{noCast:1,flat:1,rk:1.7,def:{LAMPS:1}}],['flyer',10,{noCast:1,flat:1}],['blade',80,{noCast:1,flat:1}],['tent0',6,{noCast:1,flat:1}],['tent1',12,{noCast:1,flat:1}],['folk',40,{noCast:1,flat:1}],['town0',14,{noCast:1}],['town1',14,{noCast:1}],['keep',4,{noCast:1}]])M[k]=new Many(k,n,o);
+const M={};for(const[k,n,o]of[['drone',12],['knife',64],['bomb',12],['missile',2],['spike',14],['harpoon',8],['drum',1],['flask',4],['spice',90,{def:{GEM:1}}],['shard',14,{rk:0}],['rock0',160],['rock1',160],['rock2',160],['rock3',160],['arch0',4],['arch1',4],['pillar0',4],['pillar1',4],['butte0',40,{noCast:1}],['butte1',40,{noCast:1}],['butte2',40,{noCast:1}],['harvester',2,{noCast:1,flat:1,rk:1.7,def:{LAMPS:1}}],['flyer',10,{noCast:1,flat:1}],['blade',80,{noCast:1,flat:1}],['tent0',6,{noCast:1,flat:1}],['tent1',12,{noCast:1,flat:1}],['folk',40,{noCast:1,flat:1}],['town0',14,{noCast:1}],['town1',14,{noCast:1}],['keep',4,{noCast:1}]])M[k]=new Many(k,n,o);
 const rope=add(new T.CylinderGeometry(.32,.32,1,5,1),new T.ShaderMaterial({uniforms:U,vertexShader:`varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,fragmentShader:S.COMMON+`varying vec3 vP;void main(){gl_FragColor=vec4(haze(vec3(.42,.32,.20)*(uAmb+uSunC*.35),vP),1.);}`}),1),rope2=rope.clone();rope2.frustumCulled=false;scene.add(rope2);
 // ---- worms
 const tube=(n,m)=>{const g=new T.BufferGeometry(),p=[],ix=[];for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const a=j/m*2*PI;p.push(i/n,Math.cos(a),Math.sin(a));if(i<n&&j<m){const k=i*(m+1)+j;ix.push(k,k+1,k+m+1,k+1,k+m+2,k+m+1)}}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);return g};
@@ -158,9 +158,45 @@ let harvX=1e9,tiZ=null;const SIGHT=2900,seen=new Map();let sq=null,sqT=3;
 // a flyer: body and eight long blades that beat too fast to follow
 function flyer(x,y,z,ry,s,t,beat=1,pitch=0){M.flyer.add(x,y,z,0,ry,pitch,s);const c=Math.cos(ry),n=Math.sin(ry);for(let i=0;i<8;i++){const sd=i<4?1:-1,k=i&3,sw=(-.62+k*.42),fl=beat?(.10+.34*Math.sin(t*41+k*1.7)):.03-.05*k*.5,px=(6-k*3.4)*s,pz=sd*3.4*s,a=ry+sd*-(PI/2+sw*-1);M.blade.add(x+px*c+pz*n,y+3.6*s,z-px*n+pz*c,0,a,fl,s*(k===0||k===3?.92:1),s,s)}}
 function smoke(x,y,z,s,k,vx){if(puffs.length<PF*.75)puff(x,y,z,{vx:vx??rnd(-30,4),vy:rnd(24,60)*k,vz:rnd(-14,14),s,gr:s*.75,ml:rnd(2.2,3.8),a:.42,g:-8,dr:.35,c:L.night>.5?[.10,.10,.12]:[L.hor[0]*.55+.05,L.hor[1]*.5+.04,L.hor[2]*.48+.04]})}
-function sights(t,dt){harvX=1e9;const tg=G.mode==='title'?1:0;tiZ=tiZ===null?tg:tiZ+(tg-tiZ)*(1-Math.exp(-dt*1.5));const k=C.D*C.zoom,z0=-1000,mid=ox+W/2+(k+1000)*Math.tan(C.yaw),half=2400,a=Math.floor((mid-half-2600)/SIGHT),b=Math.ceil((mid+half+1200)/SIGHT);
-  for(let c=Math.max(0,a);c<=b;c++){const h=hsh(c*4.7+2.1),h2=hsh(c*8.3+5.5),kind=[0,1,2,0,1,3][c%6],wx=c*SIGHT+(c?h*500:760);
+// ---- things that happen on the horizon while you run past (only to look at; nothing here touches the game)
+const acts=new Map(),across=(x,z)=>{const k=C.D*C.zoom;return(x-W/2-(k-z)*Math.tan(C.yaw))/(W*(k-z)/k/2)}; // -1 left edge of the picture, 1 right edge
+let bigBusy=0;const every=(dt,n)=>Math.random()<dt*n;
+const act=(c,x,z,at)=>{let a=acts.get(c);if(!a){if(G.mode==='title'||G.arena||G.boss||across(x,z)>at)return-1;acts.set(c,a={t:0,f:{}});if(acts.size>8)acts.delete(acts.keys().next().value)}return a};
+const cloud=(x,y,z,s,o={})=>puff(x+rnd(-1,1)*s,y+rnd(0,.4)*s,z+rnd(-.3,.7)*s,{vx:rnd(-.7,.7)*s,vy:rnd(.2,1.3)*s,vz:rnd(-.3,.6)*s,s:s*rnd(.28,.5),gr:s*.3,ml:rnd(1.5,3),a:.62,g:s*.4,dr:1,...o});
+// a worm under the harvester opens its mouth, closes it over the machine and sinks back
+function feast(c,x,z,s,t,dt,ry){const a=act(c,x,z,.62),g=hgt(x,z)-7,Rw=s*49;if(a===-1){M.harvester.add(x,g+1.2*Math.sin(t*1.7),z,0,ry,0,s);if(every(dt,7))smoke(x-57*s*Math.cos(ry),g+63*s,z,s*3.4,1);return}
+  a.t+=dt;const q=a.t;const head=lerp(-Rw*1.6,Rw*.42,sm(.7,2.3,q))-Rw*3.0*sm(2.9,4.9,q)**1.3,open=1.25*(1-sm(1.7,2.7,q))+.05+.05*Math.sin(q*9);
+  if(q<4.9){bigBusy=2;const pts=[];for(let i=0;i<40;i++){const d=i*Rw*.11,w=Math.sin(q*1.5-i*.12)*Rw*.05;pts.push([x+w-i*i*.12*s*.1,g+head-d,z+w*.4,Rw*(1-.10*Math.exp(-i*.35))])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,open,1)}
+  const up=Math.max(0,head+Rw*.10),sh=q<1.5?sm(0,1,q)*2.2*s*.4:0;if(q<3.9){const dn=q>1.3?sm(1.3,2.9,q):0;M.harvester.add(x+rnd(-sh,sh),g+(q>2.7?head-Rw*.15:Math.min(up*.55,Rw*.40))-dn*s*4,z,.10*dn,ry,-.42*dn,s*(1-.22*dn))}
+  if(q<5.4)for(let i=0;i<(MOB?1:2);i++)if(every(dt,q<.7?22:42)){const an=rnd(0,2*PI),e=Rw*rnd(.95,1.25);cloud(x+Math.cos(an)*e,g+2,z+Math.sin(an)*e*.6,Rw*(q<.7?.22:.42),{vy:rnd(.3,1.4)*Rw*(q<.7?.25:.5)})}
+  if(q>1.6&&q<2.9&&every(dt,26)){spr(x+rnd(-1,1)*Rw*.6,g+head+rnd(0,.5)*Rw,z+Rw*.5,Rw*.16,3.4,1.5,.4,.9,1);puff(x+rnd(-1,1)*Rw*.7,g+head+rnd(0,.4)*Rw,z+Rw*.4,{vx:rnd(-1,1)*Rw,vy:rnd(.2,1)*Rw,s:s*.9,gr:0,ml:rnd(.5,1.1),a:1,k:1,c:[3.2,1.3,.32],g:Rw*1.6,dr:.5})}
+  if(q>2.2&&q<4.4&&every(dt,8))smoke(x+rnd(-.4,.4)*Rw,g+Math.max(0,head)+Rw*.3,z,s*5,1.6);
+  if(q>4.6&&every(dt,q<9?3:0))cloud(x+rnd(-1,1)*Rw,g,z,Rw*.25,{vy:rnd(10,60)})}
+// a worm leaps through a city: every tower it hits leans over and sinks in its own dust
+function ruin(c,x,z,s,t,dt){const a=act(c,x,z,.86),q=a===-1?-9:(a.t+=dt),sp=108*s,g0=hgt(x,z),h=c*3.1,u=(q-.7)/1.55,Rw=s*27;
+  for(let i=0;i<3;i++){const tx=x+(1-i)*sp,tz=z+(i%2)*40,p=clamp((u-i)/1.25,0,1),e=p*p*(3-2*p);if(p<1)M['town'+(i&1)].add(tx+(p>0?rnd(-3,3):0),Math.min(hgt(tx,tz),g0+40)-18-e*s*100,tz,.12*e,.12*(i-1)+hsh(h+i)*.12,(i===1?-1:1)*-.42*e,s,s*(1.15+.25*hsh(h+i*6.1)),s);
+    if(p>0&&p<1){for(let n=0;n<(MOB?1:2);n++)if(every(dt,46))cloud(tx+rnd(-1,1)*s*42,g0+rnd(0,1-p)*s*45,tz+s*25,s*24);if(every(dt,16))puff(tx+rnd(-30,30)*s,g0+rnd(20,70)*s*(1-p),tz+s*20,{vx:rnd(-60,60)*s*.6,vy:rnd(10,60)*s*.6,s:s*1.1,gr:0,ml:rnd(.7,1.5),a:1,k:1,c:[2.8,1.1,.3],g:s*70,dr:.4})}
+    if(p>=1&&q<16){if(every(dt,1.6))smoke(tx,g0+4*s,tz,s*4,1.2,-16);spr(tx,g0+5*s,tz+s*20,s*(16+3*Math.sin(t*9+i)),1.7,.6,.14,.5,1)}
+    if(p>0)for(let n=0;n<5;n++)M['rock'+(n&3)].add(tx+(hsh(n+i*7)-.5)*s*85,g0-6+s*3*p,tz+s*(12+16*hsh(n*3+i)),n,n*2,i,s*.5*p)}
+  if(u>-.3&&u<3.6){bigBusy=2;const pts=[];for(let i=0;i<48;i++){const w=u-i*.026,m=w<0?w:w<2?Math.abs(Math.sin(w*PI)):2-w,k=w>0&&w<2?m*1.28-.28:-.28+Math.min(0,m)*1.2;pts.push([x+sp-w*sp,g0+k*s*100,z+s*(16+10*Math.sin(w*2)),wormR(i,48,Rw)])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,.95,1)}}
+// two bands with swords on the near dunes
+const FN_=MOB?6:10,band=[],rear=[];const troop=()=>{if(!band.length)for(let i=0;i<FN_;i++){const f=new Fighter(),m=new One('nomad',{skin:i%2?'nomad':'runner',rk:1.55});m.u.uB.value=f.M;m.m.userData.d.uniforms.uB.value=f.M;band.push({f,m})}if(!rear.length)for(let i=0;i<(MOB?4:8);i++){const m=new One('nomad',{skin:i%2?'nomad':'runner',rk:1.55,noCast:1});m.u.uB.value=band[(i+2)%FN_].f.M;rear.push(m)}return band};let fightOn=false;
+function battle(c,x,t,dt){const near=across(x,-400);if(near<-2.2||near>2.6)return;
+  if(every(dt,3))smoke(x+rnd(-300,300),hgt(x,-660)+8,-680,14,1,-12);if(G.arena||G.boss)return;fightOn=true;const T_=troop();
+  const sword=(m,B)=>{const K_=M.knife;if(K_.m.count<K_.max){_m2.makeRotationFromEuler(_e.set(0,-PI/2,.25)).scale(_s.set(1.35,1.1,1.1)).setPosition(-.245*22.5,.90*22.5,.34*22.5);_m.multiplyMatrices(m.m.matrix,B[12]).multiply(_m2);K_.m.setMatrixAt(K_.m.count++,_m);K_.m.instanceMatrix.needsUpdate=true}};
+  const stand=(m,x,z,ry)=>{m.m.visible=true;m.m.matrix.compose(_p.set(x,hgt(x,z),z),_q.setFromEuler(_e.set(0,ry,0)),_s.setScalar(1.12))};
+  for(let p=0;p<FN_/2;p++){const q=hsh(c*2.3+p*4.1),px=x+(p-(FN_/2-1)/2)*(MOB?150:122)+q*36,pz=-330-(p%2)*105-q*40,ax=(q-.5)*.9,clk=t+p*2.63+q*3,cx=Math.cos(ax)*21,cz=Math.sin(ax)*21;
+    for(let s=0;s<2;s++){const{f,m}=T_[p*2+s],o=s?1:-1,fx=px+cx*o,fz=pz+cz*o,y=hgt(fx,fz),ry=Math.atan2(-cx*o,-cz*o);f.step(Math.max(dt,.0001),clk,s);stand(m,fx,fz,ry);sword(m,f.M);
+      if(f.clash&&s===0)for(let n=0;n<7;n++)puff(px,hgt(px,pz)+31,pz+6,{vx:rnd(-90,90),vy:rnd(-20,110),vz:rnd(-40,40),s:rnd(.8,1.5),gr:0,ml:rnd(.2,.45),a:1,k:1,c:[3.6,2.2,.8],g:260});if(every(dt,2.5))puff(fx,y+2,fz,{vx:rnd(-20,20),vy:rnd(6,26),s:3,gr:12,ml:.9,a:.4})}}
+  // a second row farther back repeats the same duels
+  for(let i=0;i<rear.length;i++){const p=i>>1,o=i%2?-1:1,q=hsh(c*5.1+p*3.3),ax=(q-.5)*1.6,px=x-250+p*(MOB?330:165)+q*60,pz=-590-q*110-(p%2)*60,cx=Math.cos(ax)*21*o,cz=Math.sin(ax)*21*o;stand(rear[i],px+cx,pz+cz,Math.atan2(-cx,-cz));sword(rear[i],rear[i].u.uB.value)}}
+function sights(t,dt){bigBusy=Math.max(0,bigBusy-1);if(G.mode==='title'||G.dist<30)acts.clear();fightOn=false;scenery(t,dt);if(!fightOn){for(const b of band)b.m.hide();for(const m of rear)m.hide()}}
+function scenery(t,dt){harvX=1e9;const tg=G.mode==='title'?1:0;tiZ=tiZ===null?tg:tiZ+(tg-tiZ)*(1-Math.exp(-dt*1.5));const k=C.D*C.zoom,z0=-1000,mid=ox+W/2+(k+1000)*Math.tan(C.yaw),half=2400,a=Math.floor((mid-half-2600)/SIGHT),b=Math.ceil((mid+half+1200)/SIGHT);
+  for(let c=Math.max(0,a);c<=b;c++){const h=hsh(c*4.7+2.1),h2=hsh(c*8.3+5.5),kind=[0,4,5,1,6,4,0,2][c%8],wx=c*SIGHT+(c?h*500:760);
     if(!seen.has(c))seen.set(c,t);const age=t-seen.get(c);if(seen.size>12)for(const q of seen.keys())if(q<a-1||q>b+1)seen.delete(q);
+    if(kind===4){battle(c,X(wx+500),t,dt);continue}
+    if(kind===5){const z=-1750-h2*200,s=6.6,x=X(wx+900);if(x<-2600||x>4400)continue;harvX=x;feast(c,x,z,s,t,dt,.24-.5*h);const a=acts.get(c),q=a?a.t:0;for(let i=0;i<9;i++){const o=i%2?1:-1,r0=hsh(c+i*3.3),px=x+(o*(150+r0*260))+o*Math.max(0,q-.2-r0*.4)*150,pz=z+430+r0*90;M.folk.add(px,hgt(px,pz)+(q>.2?Math.abs(Math.sin(t*13+i))*3:0),pz,0,q>.2?o*PI/2:i,q>.2?.18*o:0,1.25)}continue}
+    if(kind===6){const x=X(wx+1100);if(x<-3400||x>5600)continue;ruin(c,x,-2150,5.4,t,dt);continue}
     if(kind===0){ // the harvester at work, flyers around it, men on the sand
       const z=-1180-h2*420-tiZ*1000,s=5.9,x=X(wx+age*9+tiZ*330),g=hgt(x,z)-7,ry=.24-.5*h,cs=Math.cos(ry),sn=Math.sin(ry);if(x<-1500||x>3000)continue;harvX=x;const at=(lx,ly,lz)=>[x+(lx*cs+lz*sn)*s,g+ly*s,z+(-lx*sn+lz*cs)*s];
       M.harvester.add(x,g+1.2*Math.sin(t*1.7),z,0,ry,.004*Math.sin(t*1.1),s);
@@ -211,7 +247,7 @@ function wormsAll(t,dt){const R_=G.ride;if(R_&&R_.trail.length>2){const tr=R_.tr
   for(const f of G.fx){const pts=[];for(let k=0;k<48;k++){const u=f.u-k*.0235;pts.push({x:f.x0+u*f.span,y:GY+30-(f.h+30)*Math.sin(clamp(u,-.4,1.4)*PI)})}wormFrom(pts,f.rh,48,{open:f.u<.55?1:.4});if(!seenF.has(f)){seenF.set(f,1);plume(X(f.x0),MOB?26:48,1.15,1.3)}}
   const B=G.boss;if(B&&B.id==='wyrm'&&!B.dead&&B.hy<GY+60){const pts=[];for(let i=0;i<=40;i++)pts.push(wyrmPt(B,i/40));wormFrom(pts,30,41,{skin:[.62,.56,.50],flash:B.flash>0?.5:0,open:B.st==='rear'?(B.fired?.35:.5+.5*Math.sin(clamp(B.stT/1.3,0,1)*PI)):.9,v:B.st==='burst'||B.st==='dive'?1.1:.25})}
   // the great one far away
-  const f=G.farWorm;if(f&&!G.arena){const z=harvX<1e8?-2100:-1500,k=C.D*C.zoom,sc=(k-z)/k,cx=W/2+(k-z)*Math.tan(C.yaw)*.75,pts=[],x0=cx+(f.sx/W-.5)*W*sc*.8,sp=1150;const g0=hgt(x0,z),g1=hgt(x0+sp,z);for(let i=0;i<48;i++){const u=f.u-i*.022,h=Math.sin(clamp(u,-.35,1.35)*PI);pts.push([x0+u*sp,lerp(g0,g1,clamp(u,0,1))-90+h*370,z+Math.sin(u*2)*40,wormR(i,48,82)])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.set(pts,.8,1);
+  const f=G.farWorm;if(f&&!G.arena&&!bigBusy){const z=harvX<1e8?-2100:-1500,k=C.D*C.zoom,sc=(k-z)/k,cx=W/2+(k-z)*Math.tan(C.yaw)*.75,pts=[],x0=cx+(f.sx/W-.5)*W*sc*.8,sp=1150;const g0=hgt(x0,z),g1=hgt(x0+sp,z);for(let i=0;i<48;i++){const u=f.u-i*.022,h=Math.sin(clamp(u,-.35,1.35)*PI);pts.push([x0+u*sp,lerp(g0,g1,clamp(u,0,1))-90+h*370,z+Math.sin(u*2)*40,wormR(i,48,82)])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.set(pts,.8,1);
     for(const[x,g]of[[x0,g0],[x0+sp,g1]]){const head=pts[0][0],d=(head-x)/sp;if(d>-.08&&d<1.1&&Math.random()<dt*26)puff(x+rnd(-90,90),g+rnd(0,40),z+rnd(40,110),{vx:rnd(-50,50),vy:rnd(70,240),s:rnd(50,90),gr:60,ml:rnd(1.6,2.8),a:.7,g:110,dr:.8})}}}
 function heroStep(t,dt){const m=heroM,ti=G.mode==='title',gone=P.gone||(P.state==='dead'&&P.gone);if(gone){m.hide();cloth.visible=false;rope.visible=rope2.visible=false;hero.fresh=true;return}
   const ride=P.state==='ride',sl=P.slide>0&&P.ground&&P.state==='run',spd=G.arena?0:G.speed+P.boost,dead=P.state==='dead';let pose='run',v=0;
@@ -268,7 +304,7 @@ export function sim3d(now){const t=now/1000,dt=lt?clamp(t-lt,.0005,.05):.016;lt=
   for(const[v,k]of COLS)v.set(...L[k]);const c=Math.cos(L.el);U.uSun.value.set(AZ[0]*c,Math.sin(L.el),AZ[1]*c).normalize();const wsX=mod(ox,PER);U.uOx.value=wsX;U.uFog.value=L.fog;U.uNight.value=L.night;U.uStorm.value=G.storm;U.uAmp.value=L.amp;U.uSalt.value=L.salt;U.uCl.value=L.cl;U.uRidge.value=L.ridge;U.uLane.value.set(mod(ox*.0061,2*PI),mod(ox*.017+1.3,2*PI),mod(ox*.041,2*PI),0);
   camera(dt);fn=0;wn=0;en=0;lights=[];for(const k in M)M[k].m.count=0;
   mounds();terrain();sights(T0,run);entities(T0);wormsAll(T0,run);heroStep(T0,run);bossStep(T0,run);effects(T0,run);
-  for(let i=wn;i<worms.length;i++)worms[i].hide();for(let i=en;i<eels.length;i++)eels[i].hide();if(!G.farWorm||G.arena)farW.hide();
+  for(let i=wn;i<worms.length;i++)worms[i].hide();for(let i=en;i<eels.length;i++)eels[i].hide();if((!G.farWorm||G.arena)&&!bigBusy)farW.hide();
   lights.sort((a,b)=>(Math.abs(a[0]-W/2)-a[3])-(Math.abs(b[0]-W/2)-b[3]));for(let i=0;i<S.NL;i++){const l=lights[i];if(l){U.uLP.value[i].set(l[0],l[1],l[2],l[3]);U.uLC.value[i].set(l[4],l[5],l[6])}else U.uLP.value[i].w=0}
   for(const k in M)if(M[k].f)M[k].f.count=M[k].m.count;fxg.instanceCount=fn;for(const a of[...fa,fd]){a.clearUpdateRanges();a.addUpdateRange(0,fn*a.itemSize);a.needsUpdate=true}
 }
@@ -276,4 +312,4 @@ function render(){R.info.reset();shadows();R.setRenderTarget(hd);R.clear();R.ren
   const F=mF.uniforms;F.tA.value=hd.texture;if(BL){mB.uniforms.tA.value=hd.texture;mB.uniforms.uPx.value.set(1/pw,1/ph);pass(mB,b1);const bl=(a,b,n)=>{for(let i=0;i<n;i++){mG.uniforms.tA.value=a.texture;mG.uniforms.uPx.value.set((1+i)/a.width,0);pass(mG,b);mG.uniforms.tA.value=b.texture;mG.uniforms.uPx.value.set(0,(1+i)/a.height);pass(mG,a)}};
     _v.copy(U.uSun.value).multiplyScalar(5000).add(cam.position).applyMatrix4(vp);mR.uniforms.uS2.value.set(_v.x*.5+.5,_v.y*.5+.5);const vis=Math.max(0,1-Math.max(0,Math.abs(_v.x)-1)*1.6)*Math.max(0,1-Math.max(0,Math.abs(_v.y)-1)*1.6);F.uRay.value=.20*vis*(1-L.night*.6);bl(b1,b2,1);mG.uniforms.tA.value=b1.texture;mG.uniforms.uPx.value.set(0,0);pass(mG,b3);bl(b3,b4,2);mR.uniforms.tA.value=b3.texture;pass(mR,ry);F.tB1.value=b1.texture;F.tB2.value=b3.texture;F.tR.value=ry.texture}
   F.uExp.value=L.exp;F.uFl.value=G.flash*.6;F.uHit.value=G.hitFlash;F.uDust.value.set(L.hor[0]*.55+L.sand[0]*.35,L.hor[1]*.55+L.sand[1]*.35,L.hor[2]*.55+L.sand[2]*.35);pass(mF,null)}
-export const dbg={heroM,R,scene,render,cam,U,C,hero,L,boss,worms,get PR(){return PR}};
+export const dbg={heroM,R,scene,render,cam,U,C,hero,L,boss,worms,acts,get PR(){return PR}};

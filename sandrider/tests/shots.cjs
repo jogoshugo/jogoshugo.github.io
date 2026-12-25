@@ -24,6 +24,19 @@ const S={
  dead:()=>{go('race');keep(2);clearAll();G().P.water=1;G().P.inv=0;G().P.shield=false;__sand.die_();keep(1.35,1)},
  salt:()=>{go('race');keep(1);G().G.dist=900;keep(2)},canyon:()=>{go('race');keep(1);G().G.dist=1700;keep(2)},night:()=>{go('race');keep(1);G().G.dist=2450;keep(2)},
  storm:()=>{go('race');keep(1);G().G.stormOn=9;keep(3)},far:()=>{go('race');keep(1);G().G.farWorm={sx:420,u:.62,span:250,dur:7};keep(.1)},
+ // the scenes on the horizon: run to the place, then wait some seconds
+ fight0:()=>sight(1,1.5),
+ fight1:()=>sight(1,3.2),
+ eat0:()=>sight(2,0.3),
+ eat1:()=>sight(2,1.4),
+ eat2:()=>sight(2,2.1),
+ eat3:()=>sight(2,2.8),
+ eat4:()=>sight(2,3.8),
+ city0:()=>sight(4,1.0),
+ city1:()=>sight(4,2.0),
+ city2:()=>sight(4,3.0),
+ city3:()=>sight(4,4.0),
+ city4:()=>sight(4,5.2),
  gunship:()=>{boss(0,4.2)},scarab:()=>{boss(1,3.6)},dizzy:()=>{boss(1,5.6)},wyrm:()=>{boss(2,3.0)},wyrm2:()=>{boss(2,4.4)},raider:()=>{boss(3,4)},golem:()=>{boss(4,4)},golem2:()=>{boss(4,9.4)},wraith:()=>{boss(5,2.4)},devils:()=>{boss(5,6)},
  bomb:()=>{boss(0,3);G().G.bombCharge=1;__sand.megaBomb();keep(1.12)}};
 (async()=>{const w=process.argv[2]||'d',b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -32,7 +45,7 @@ pg.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|ERR_FAILE
 await pg.addInitScript(()=>{window.__manual=true;window.__fixed=true;let now=1000;let r=7;Math.random=()=>{r=r*16807%2147483647;return r/2147483647};window.G=()=>__sand;
  // let the picture follow while skipping the costly part: every step moves the game, only the last few are drawn
  window.keep=(s,mortal)=>{const n=Math.round(s*60);for(let i=0;i<n;i++){if(!mortal){__sand.P.water=4;if(__sand.P.inv<=0.02)__sand.P.inv=.02}__sand.update(1/60);now+=1000/60;const v=__sand.view;if(v&&v.sim3d&&i>n-100)v.sim3d(now)}if(!mortal)__sand.P.inv=0};
- window.T=s=>keep(s);window.go=m=>__sand.startGame(m);window.clearAll=()=>{const s=__sand;s.ents.length=0;s.segs.length=0;s.ledges.length=0};window.at=(x,d)=>{go('race');keep(.3);__sand.P.x=x;__sand.G.camX=x-150;clearAll();if(d)__sand.G.dist=d;keep(.6);clearAll();keep(2)};window.boss=(i,s)=>{go('battle');keep(.6);clearAll();__sand.G.bossLvl=i;__sand.startBoss();keep(s)};window.shot=()=>{now+=1;__sand.draw(now)}});
+ window.T=s=>keep(s);window.go=m=>__sand.startGame(m);window.clearAll=()=>{const s=__sand;s.ents.length=0;s.segs.length=0;s.ledges.length=0};window.at=(x,d)=>{go('race');keep(.3);__sand.P.x=x;__sand.G.camX=x-150;clearAll();if(d)__sand.G.dist=d;keep(.6);clearAll();keep(2)};window.sight=(c,s)=>{go('race');keep(.3);__sand.G.dist=600;__sand.P.x=c*2900-(c===1?100:900);__sand.G.camX=__sand.P.x-150;const A=__sand.view.dbg.acts;for(let i=0;i<900&&c!==1&&!A.has(c);i++){clearAll();keep(1/60)}for(let i=0;i<s*60;i++){clearAll();keep(1/60)}};window.boss=(i,s)=>{go('battle');keep(.6);clearAll();__sand.G.bossLvl=i;__sand.startBoss();keep(s)};window.shot=()=>{now+=1;__sand.draw(now)}});
 await pg.goto('http://localhost:'+srv.address().port+'/'+(process.env.Q||''));await pg.waitForFunction(()=>window.__ready,null,{timeout:60000});
 for(const s of(process.argv[3]||'title').split(',')){const t=Date.now();try{await pg.evaluate(S[s]);await pg.evaluate(()=>shot())}catch(e){console.log(s,e.message.slice(0,500))}await pg.screenshot({path:`/tmp/sand_${w}_${s}.jpg`,quality:88,type:'jpeg'});console.log(s,Date.now()-t,'ms')}
 await b.close();srv.close()})();

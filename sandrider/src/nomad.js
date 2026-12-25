@@ -121,4 +121,15 @@ export class Nomad{
     const P=this.geo.attributes.position,Q=this.geo.attributes.normal,a=P.array,q=Q.array;a.set(p);q.fill(0);const ix=this.ix;
     for(let i=0;i<ix.length;i+=3){const A=ix[i]*3,B=ix[i+1]*3,D=ix[i+2]*3,x1=a[B]-a[A],y1=a[B+1]-a[A+1],z1=a[B+2]-a[A+2],x2=a[D]-a[A],y2=a[D+1]-a[A+1],z2=a[D+2]-a[A+2],nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;for(const k of[A,B,D]){q[k]+=nx;q[k+1]+=ny;q[k+2]+=nz}}
     P.needsUpdate=Q.needsUpdate=true}}
+// ---------- people fighting in the background: two swordsmen who trade blows, one goes down and gets up again ----------
+// [seconds, what the first does, what the second does]; the blows land about .3 s into a swing and .55 s into a chop
+const DUEL=[[.45,'swing','block'],[.9,'swingBack','block'],[1.3,'struck','chop'],[.5,'guard','guard'],[.45,'swing','struck'],[.8,'swingBack','guard'],[1.3,'block','chop'],[.5,'guard','guard'],[1.0,'chop','block'],[2.0,'guard','fall2'],[1.5,'guard','rise'],[.6,'guard','guard']],DUR=DUEL.reduce((a,d)=>a+d[0],0);
+export class Fighter{
+  constructor(){this.M=Array.from({length:13},()=>new T.Matrix4());this.L=quats(13);this.R=quats(13);this.W=quats(13);this.pos=Array.from({length:13},()=>new T.Vector3());this.h=new T.Vector3();this.hp=new T.Vector3();this.fresh=true;this.clash=0}
+  // t: clock of the duel, side: 0 or 1; clash is 1 in the frame a blow meets a blade
+  step(dt,t,side){t=((side<2?t:0)%DUR+DUR)%DUR;let u=t,d;for(d of DUEL){if(u<d[0])break;u-=d[0]}const a=d[1+side],hit=(d[1]==='swing'||d[2]==='swing')?.3:(d[1]==='chop'||d[2]==='chop')?.55:9;this.clash=u>=hit&&u-dt<hit&&(d[1]==='block'||d[2]==='block')?1:0;
+    sample(a==='guard'?'guard':a,a==='guard'?t:u,this.L,this.h);const k=this.fresh?1:1-Math.exp(-dt*20);this.fresh=false;const P=this.pos,W=this.W;
+    for(let b=0;b<13;b++){this.R[b].slerp(this.L[b],k)}this.hp.lerp(this.h,k);
+    for(let b=0;b<13;b++){const p=PAR[b],c=PIV[b];if(p<0){W[b].copy(this.R[b]);P[b].set(c[0]+this.hp.x,c[1]+this.hp.y,c[2]+this.hp.z)}else{const q=PIV[p];W[b].multiplyQuaternions(W[p],this.R[b]);P[b].set(c[0]-q[0],c[1]-q[1],c[2]-q[2]).applyQuaternion(W[p]).add(P[p])}
+      this.M[b].makeRotationFromQuaternion(W[b]).setPosition(P[b]);this.M[b].multiply(_b.makeTranslation(-c[0],-c[1],-c[2]))}}}
 const _a=new T.Matrix4(),_b=new T.Matrix4(),_e=new T.Euler(),_v=new T.Vector3();

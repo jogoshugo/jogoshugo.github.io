@@ -15,3 +15,7 @@ Sprint, idle, jump, fall, slide and knife throw are recorded moves from Quaterni
 - On top (`Nomad.step`): the run is played at ground speed while a foot is down, so feet don't slide; every new move flows out of the last pose; springs bend the knees on landing and make the chest nod; the legs follow the slope of the dune. Only looks: jump height, speed and collisions live in `src/game.js` and don't know about any of this.
 - `?oldrun` in the address brings back the runner as he moved before.
 - `node tests/moves.cjs run jump slide ...` draws the moves as strips of frames and measures how much a planted foot slips.
+
+## Scenes on the horizon
+
+`scenery` in `src/view.js` places one sight every 2,900 units, in a fixed order of eight: harvester, sword fight (`battle`), harvester swallowed by a worm (`feast`), camp, city demolished by a worm (`ruin`), sword fight, harvester, quiet city. The worm scenes start when the place comes into the picture and never start during a boss. The swordsmen (`Fighter` in `src/nomad.js`) repeat the duel in `DUEL`, two bands, nobody gets hurt for good: who falls gets up again. All of it is only picture; the rules don't know about it. Pictures: `node tests/shots.cjs d fight0,eat2,city3`.
