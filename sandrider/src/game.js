@@ -545,6 +545,12 @@ function schedule(){if(!AC)return;while(nextT<AC.currentTime+0.25){const s=step,
     if(bar%2===0&&(m===2||m===0))choir(t,root,tones,STEP*32+1,m===2?0.035:0.022);
     if((m===2&&bar%4===0)||(m===1&&bar%16===8)||(m===0&&bar%16===4))wail(t,74+(root===0?0:root))}
   nextT+=STEP;step++}}
+// ---- music for the opening film (8 s): the ground trembles, the worm breaks out at 2.2 s, its mouth opens from 5.2 s. Returns a function that fades it out.
+function introMusic(){if(!AC)return()=>{};const M0=musicBus,S0=sfxBus,H0=shaper,mg=AC.createGain(),sg=AC.createGain();mg.connect(M0);sg.connect(S0);musicBus=mg;sfxBus=sg;shaper=null;const t=AC.currentTime+.03;let left=[];
+  nz(t,3.4,.40,sg,'lowpass',70,300,2,2.0);osc('sawtooth',29,t,3.2,.12,sg,{lp:130,att:1.8});for(let i=0;i<8;i++)taiko(t+i*.27,.18+i*.055);for(let i=0;i<9;i++)pluck(t+i*.24,50+OST[i],.03+i*.004);
+  braam(t+2.25,0,.30,3.4);taiko(t+2.25,1);nz(t+2.2,2.6,.34,sg,'lowpass',1500,120,1,.10);choir(t+2.2,0,[0,3,7],4.2,.034);for(let i=0;i<7;i++)taiko(t+2.7+i*.353,i%2?.4:.65);
+  left.push(setTimeout(()=>sfx('roar'),5150));braam(t+5.2,-4,.30,2.6);taiko(t+5.2,1);braam(t+7.0,0,.26,3.4);taiko(t+7.0,1);choir(t+5.4,-4,[0,4,7],3.4,.03);
+  musicBus=M0;sfxBus=S0;shaper=H0;return()=>{left.forEach(clearTimeout);for(const g of[mg,sg])g.gain.setTargetAtTime(0,AC.currentTime+.2,.5);setTimeout(()=>{mg.disconnect();sg.disconnect()},4000)}}
 // ---- sound effects ----
 function sfx(k){if(!AC)return;const t=AC.currentTime,o=sfxBus;
   if(k==='jump'){nz(t,0.2,0.09,o,'bandpass',700,2200,1.5);osc('triangle',200,t,0.12,0.04,o,{to:320})}
@@ -662,4 +668,4 @@ $('overAgain').onclick=()=>startGame(G.gm);$('overTop').onclick=()=>openBoard();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play')setPause(true)});
 
 
-export {cv,ctx,H,GY,W,scale,dpr,M2PX,METER_MAX,RIDE_T,WATER_MAX,BIOME_M,clamp,rnd,lerp,TOUCH,fr,hsh,noise1,dune,BIOMES,rgb,mixC,PAL,palette,G,P,I,segs,ledges,ents,parts,resize,segAt,groundY,baseAt,wormR,BOSSES,bossCenter,wyrmPt,throwKnife,megaBomb,startBoss,startGame,update,jumpDown,jumpUp,slideDown,startDrum,pbox,hitBox,toTitle,boardMode,updateSoundBtn,scoresInit,setPause,hurt};
+export {audioInit,introMusic,setMusic,cv,ctx,H,GY,W,scale,dpr,M2PX,METER_MAX,RIDE_T,WATER_MAX,BIOME_M,clamp,rnd,lerp,TOUCH,fr,hsh,noise1,dune,BIOMES,rgb,mixC,PAL,palette,G,P,I,segs,ledges,ents,parts,resize,segAt,groundY,baseAt,wormR,BOSSES,bossCenter,wyrmPt,throwKnife,megaBomb,startBoss,startGame,update,jumpDown,jumpUp,slideDown,startDrum,pbox,hitBox,toTitle,boardMode,updateSoundBtn,scoresInit,setPause,hurt};

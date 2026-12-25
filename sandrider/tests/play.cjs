@@ -1,9 +1,9 @@
 // Plays the built game for real (no fixed clock): node tests/play.cjs [bot|touch|flat]   (all parts without a name)
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=process.env.DIR||__dirname+'/..';
-const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':f.endsWith('webp')?'image/webp':f.endsWith('mp4')?'video/mp4':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 let bad=0;const ok=(n,c,x='')=>{console.log(c?'ok  ':'FAIL',n,x);if(!c)bad++};
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
- const open=async(o,q='')=>{const p=await b.newPage(o),e=[];p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&!/ERR_|404/.test(m.text())&&e.push(m.text().slice(0,300)));await p.goto(`http://localhost:${srv.address().port}/${q}`);await p.waitForFunction(()=>window.__ready,null,{timeout:60000});return[p,e]};
+ const open=async(o,q='')=>{const p=await b.newPage(o),e=[];await p.addInitScript(()=>{try{localStorage.setItem('sandIntro','1')}catch(e){}});p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&!/ERR_|404/.test(m.text())&&e.push(m.text().slice(0,300)));await p.goto(`http://localhost:${srv.address().port}/${q}`);await p.waitForFunction(()=>window.__ready,null,{timeout:60000});return[p,e]};
  const part=n=>!process.argv[2]||process.argv[2]===n;
  const mode=p=>p.evaluate(()=>[__sand.G.mode,__sand.P.state,__sand.P.vy,!!__sand.view]);
  if(part('bot')){const[p,e]=await open({viewport:{width:640,height:360}});await p.click('text=/^\\s*Race\\s*$/i');await p.waitForFunction(()=>__sand.G.mode==='run'||__sand.G.mode==='play');await p.waitForTimeout(900);

@@ -1,6 +1,6 @@
 // Pictures of set scenes: node tests/shots.cjs <d|p|w> <scene,scene>  -> /tmp/sand_<size>_<scene>.jpg   (build first)
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=process.env.DIR||__dirname+'/..';
-const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+const srv=http.createServer((q,r)=>{const f=dir+(q.url.split('?')[0]==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':f.endsWith('webp')?'image/webp':f.endsWith('mp4')?'video/mp4':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 const S={
  title:()=>{T(3)},
  run:()=>{go('race');keep(4)},
@@ -26,7 +26,7 @@ const S={
  gunship:()=>{boss(0,4.2)},scarab:()=>{boss(1,3.6)},dizzy:()=>{boss(1,5.6)},wyrm:()=>{boss(2,3.0)},wyrm2:()=>{boss(2,4.4)},raider:()=>{boss(3,4)},golem:()=>{boss(4,4)},golem2:()=>{boss(4,9.4)},wraith:()=>{boss(5,2.4)},devils:()=>{boss(5,6)},
  bomb:()=>{boss(0,3);G().G.bombCharge=1;__sand.megaBomb();keep(1.12)}};
 (async()=>{const w=process.argv[2]||'d',b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const pg=await b.newPage(w==='d'?{viewport:{width:1280,height:720}}:w==='w'?{viewport:{width:1600,height:640}}:{viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+const pg=await b.newPage(w==='d'?{viewport:{width:1280,height:720},deviceScaleFactor:+(process.env.DSF||1)}:w==='w'?{viewport:{width:1600,height:640}}:{viewport:{width:844,height:390},isMobile:true,hasTouch:true});
 pg.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|ERR_FAILED|404/.test(m.text())&&console.log(m.text().slice(0,900)));pg.on('pageerror',e=>console.log('PAGE ERROR',e.stack.slice(0,600)));
 await pg.addInitScript(()=>{window.__manual=true;window.__fixed=true;let now=1000;let r=7;Math.random=()=>{r=r*16807%2147483647;return r/2147483647};window.G=()=>__sand;
  // let the picture follow while skipping the costly part: every step moves the game, only the last few are drawn

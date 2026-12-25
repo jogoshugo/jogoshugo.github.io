@@ -1,6 +1,6 @@
 // Candidate cover pictures without the score panel: node tests/cover.cjs [width height scale] -> /tmp/cover_<n>.jpg
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
-const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
+const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':f.endsWith('webp')?'image/webp':f.endsWith('mp4')?'video/mp4':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:+process.argv[2]||1});p.on('pageerror',e=>console.log(e.message));
 await p.addInitScript(()=>{window.__manual=true;window.__fixed=true;let r=7;Math.random=()=>{r=r*16807%2147483647;return r/2147483647}});await p.goto('http://localhost:'+srv.address().port+'/');await p.waitForFunction(()=>window.__ready,null,{timeout:60000});await p.addStyleTag({content:'body *:not(#wrap):not(#g){visibility:hidden!important}#wrap,#g{visibility:visible!important}'});
 const only=process.argv[3]&&process.argv[3].split(',').map(Number);

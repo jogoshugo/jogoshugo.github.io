@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#140d12">
 <title>Sandrider</title>
-<meta name="claude:search" content="A cinematic desert endless runner with a Race mode and a Battle mode with bosses, throwing knives and a mega bomb. A hooded desert nomad runs across golden dunes, salt flats, red canyons and the deep desert at night, jumping chasms, sliding under rock overhangs, dodging drones and sand eels, and gathering glowing orange spice. Forty spice lets you plant a drum stake in the sand to call a giant sand worm and ride it, steering it up and down, until it flings you through the air. Water canteens are your lives. Ominous orchestral-style soundtrack and a Top 10 table.">
+<meta name="claude:search" content="A cinematic desert endless runner with a Race mode and a Battle mode with bosses, throwing knives and a mega bomb. A hooded desert nomad runs across golden dunes, salt flats, red canyons and the deep desert at night, jumping chasms, sliding under rock overhangs, dodging drones and sand eels, and gathering glowing orange spice. Forty spice lets you plant a drum stake in the sand to call a giant sand worm and ride it, steering it up and down, until it flings you through the air. Water canteens are your lives. Opens with a short film of the worm rising. Ominous orchestral-style soundtrack and a Top 10 table.">
 <link rel="icon" href="../icons/favicon-32.png">
 <script src="../config.js"></script>
 <style>
@@ -14,7 +14,13 @@ body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#f3e3c3}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas{display:block}
 #g{position:absolute;pointer-events:none}#c{position:relative}
-#load{position:fixed;inset:0;background:#140d12;color:#f2c776;display:flex;align-items:center;justify-content:center;letter-spacing:.25em;text-transform:uppercase;font-size:14px;z-index:30}
+#load{position:fixed;inset:0;background:#140d12 url(art/cover.webp) center/cover;text-shadow:0 1px 6px #000,0 0 20px #000;color:#f2c776;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9vh;box-sizing:border-box;letter-spacing:.25em;text-transform:uppercase;font-size:14px;z-index:30}
+#intro{position:fixed;inset:0;z-index:12;background:#0c0808;cursor:pointer;transition:opacity .7s}#intro[hidden]{display:none}#intro.bye{opacity:0;pointer-events:none}
+#film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:url(art/intro.webp) center/cover}
+#introTap,#introName{position:absolute;left:0;right:0;text-align:center;pointer-events:none;color:#f6d9a0;text-shadow:0 2px 12px rgba(20,8,0,.9);text-transform:uppercase}
+#introTap{top:36%;font-size:clamp(15px,2.2vw,24px);font-weight:700;letter-spacing:.3em;animation:tap 1.8s infinite}#intro.on #introTap,#intro.go #introTap{display:none}@keyframes tap{50%{opacity:.45}}
+#introName{bottom:9%;font-size:clamp(34px,8vw,110px);font-weight:700;letter-spacing:.24em;text-indent:.24em;opacity:0;transform:scale(1.06);transition:opacity 1.2s,transform 2.6s ease-out}#intro.name #introName{opacity:1;transform:none}
+#introSkip{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:1}
 button.b{font:700 15px/1 "Trebuchet MS","Segoe UI",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#1b120c;background:linear-gradient(#f2c776,#d08a3c);
   border:0;border-radius:3px;padding:13px 22px;margin:6px;cursor:pointer;box-shadow:0 0 0 1px #000,0 4px 18px rgba(0,0,0,.5)}
 button.b.alt{background:rgba(20,12,10,.72);color:#f2c776;box-shadow:0 0 0 1px #c98d45 inset}
@@ -75,7 +81,8 @@ tr.me td{background:rgba(201,141,69,.35)}
 <div id="load">Raising the dunes…</div>
 <a id="arcadeLink" href="../">‹ All games</a>
 <div id="hud"><button class="b alt" id="btnMusic" title="Music (M)">Music</button><button class="b alt" id="btnSound" title="Sounds (N)">Sounds</button><button class="b alt" id="btnPause" title="Pause (P)">II</button></div>
-<div id="menu"><button class="b" id="btnRace" title="The classic run">Race</button><button class="b" id="btnBattle" title="Bosses every 1000 points">Battle</button><button class="b alt" id="btnHelp">How to play</button><button class="b alt" id="btnTop">Top 10</button></div>
+<div id="menu"><button class="b" id="btnRace" title="The classic run">Race</button><button class="b" id="btnBattle" title="Bosses every 1000 points">Battle</button><button class="b alt" id="btnHelp">How to play</button><button class="b alt" id="btnTop">Top 10</button><button class="b alt" id="btnIntro">Intro</button></div>
+<div id="intro" hidden><video id="film" muted playsinline preload="auto"></video><div id="introTap">Tap to begin</div><div id="introName">Sandrider</div><button class="b alt" id="introSkip">Skip</button></div>
 <div id="touch" hidden><button id="tSlide">SLIDE</button><button id="tLeft" class="tb">◀</button><button id="tRight" class="tb">▶</button><button id="tKnife" class="tb">KNIFE</button></div>
 <button id="tDrum">CALL THE WORM</button><button id="tBomb">MEGA BOMB</button>
 <div class="overlay" id="help"><div class="panel"><h2>How to play</h2>
