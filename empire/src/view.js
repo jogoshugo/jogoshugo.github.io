@@ -18,12 +18,14 @@ import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import * as S from './shaders.js';
+import {ART,loadArt,artStep} from './art.js';
 import {models} from './models.js';
 import BIN from '../textures/models.bin';
 import META from '../models.json';
 import {sfx,mute} from './sound.js';
 import W from '../world.json';
 import {NB} from './rules.js';
+import {filming} from './intro.js';
 
 const $=s=>document.querySelector(s),MOB=Math.min(innerWidth,innerHeight)<520||matchMedia('(pointer:coarse)').matches;
 export const ST={};for(const id of W.ids)ST[id]={o:-1,cap:0,w:0,f:0,port:0,wr:0,air:0,flak:0,fl:0,site:null,lv:0,u:{i:0,t:0,a:0,s:0}};
@@ -37,7 +39,9 @@ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.36;r
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,900);
 const load=(f,o={})=>new T.TextureLoader().loadAsync(FILES[f]).then(t=>{t.colorSpace=T.NoColorSpace;t.anisotropy=o.near?1:8;if(o.rep)t.wrapS=t.wrapT=T.RepeatWrapping;if(o.near){t.minFilter=t.magFilter=T.NearestFilter;t.generateMipmaps=false}return t});
 const msg=t=>{$('#load span').textContent=t};
-const uni={uTime:{value:0},uCam:{value:new T.Vector3()},uHaze:{value:80}};
+const uni={uTime:{value:0},uCam:{value:new T.Vector3()},uHaze:{value:80},uDusk:{value:0}};
+// the day goes by with the rounds: five of afternoon, five towards sunset and back
+let dusk=0;export const setRound=(n,now)=>{dusk=Math.pow(.5-.5*Math.cos((n-1)/10*2*Math.PI),1.4);if(now)uni.uDusk.value=dusk};
 const wx=x=>x/10-80,wz=y=>y/10-41;
 let hData,hW,hH,cData,coData;const ground=(x,z)=>{const u=(x+80)/160*hW-.5,v=(z+41)/82*hH-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;const q=(a,b)=>{a=Math.min(hW-1,Math.max(0,a));b=Math.min(hH-1,Math.max(0,b));const e=hData[b*hW+a];return 2.5*e*e};return (q(i,j)*(1-f)+q(i+1,j)*f)*(1-g)+(q(i,j+1)*(1-f)+q(i+1,j+1)*f)*g};
 // the height picture has only 256 steps and single-pixel peaks, which gave knife-edged mountains up close: blur the land, keep the sea flat
@@ -282,7 +286,7 @@ function shadowPass(){const on=T.MathUtils.clamp((44-V.d)/8,0,1);zU.value=T.Math
 
 // ---- camera
 const V={x:-2,z:3,d:62,gx:-2,gz:3,gd:46,intro:0,az:0,baz:0,shake:0,slow:0};
-const pitchOf=d=>{const t=Math.min(1,Math.max(0,(d-4)/55));return T.MathUtils.degToRad(13.5+42.5*Math.pow(t,.58))};
+const pitchOf=d=>{const t=Math.min(1,Math.max(0,(d-4)/55));return T.MathUtils.degToRad(10+46*Math.pow(t,.64))};
 function place(dt){const k=1-Math.exp(-dt*(V.intro>0?.95:V.slow?1.5:7));V.x+=(V.gx-V.x)*k;V.z+=(V.gz-V.z)*k;V.d+=(V.gd-V.d)*k;
   let p=pitchOf(V.d);if(V.intro>0){V.intro=Math.max(0,V.intro-dt/4.2);const e=V.intro*V.intro*(3-2*V.intro);p=p*(1-e)+.075*e;V.az=-.42*e}else V.az=V.baz;
   const gy=Math.max(0,ground(V.x,V.z)),h=Math.sin(p)*V.d,r=Math.cos(p)*V.d;cam.position.set(V.x-Math.sin(V.az)*r,gy+h,V.z+Math.cos(V.az)*r);
@@ -327,11 +331,11 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   // keep the ids that spilled into the sea out of the fog mask, so only land counts
   fogTex=new T.DataTexture(fogPx,FW,FH);fogTex.flipY=true;fogTex.minFilter=fogTex.magFilter=T.LinearFilter;
   ownTex=new T.DataTexture(new Uint8Array(64*4),64,1);owners();
-  const tex={tC,tS,tA,tCo,tB,tI,tD,tL,tN,tH:tHs,tPf};shRT=new T.WebGLRenderTarget(MOB?1536:2560,MOB?1536:2560,{depthTexture:new T.DepthTexture(MOB?1536:2560,MOB?1536:2560,T.UnsignedIntType)});const shU={tSh:{value:shRT.depthTexture},uShM:{value:new T.Matrix4()},uShOn:{value:1},uShPx:{value:1/2048}};uAll={...uni,...shU,tN:{value:tN},uTm:{value:0},...animTex()};const u={...uni,...tU,...shU,uZoom:zU,uCap,uCapC,uScar:{value:SCAR},tLf:{value:leaves()},tO:{value:ownTex},tF:{value:fogTex}};for(const k in tex)u[k]={value:tex[k]};
+  const tex={tC,tS,tA,tCo,tB,tI,tD,tL,tN,tH:tHs,tPf};shRT=new T.WebGLRenderTarget(MOB?1536:2560,MOB?1536:2560,{depthTexture:new T.DepthTexture(MOB?1536:2560,MOB?1536:2560,T.UnsignedIntType)});const shU={tSh:{value:shRT.depthTexture},uShM:{value:new T.Matrix4()},uShOn:{value:1},uShPx:{value:1/2048}};uAll={...uni,...ART,...shU,tN:{value:tN},uTm:{value:0},...animTex()};const u={...uni,...ART,...tU,...shU,uZoom:zU,uCap,uCapC,uScar:{value:SCAR},tLf:{value:leaves()},tO:{value:ownTex},tF:{value:fogTex}};for(const k in tex)u[k]={value:tex[k]};
   const sm=(v,fr,o={})=>new T.ShaderMaterial({uniforms:u,vertexShader:v,fragmentShader:fr,...o});
   const g=new T.PlaneGeometry(160,82,MOB?500:1000,MOB?256:512);g.rotateX(-Math.PI/2);const ter=new T.Mesh(g,sm(S.terrainV,S.terrainF));ter.frustumCulled=false;scene.add(ter);
   { // open sea around the map
-    const ps=[];const add=(x0,x1,z0,z1)=>{const q=new T.PlaneGeometry(x1-x0,z1-z0);q.rotateX(-Math.PI/2);q.translate((x0+x1)/2,0,(z0+z1)/2);const uv=q.attributes.uv,p=q.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/160+.5,.5-p.getZ(i)/82);const m=new T.Mesh(q,sm('varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',S.terrainF));m.frustumCulled=false;scene.add(m)};
+    const ps=[];const add=(x0,x1,z0,z1)=>{const q=new T.PlaneGeometry(x1-x0,z1-z0);q.rotateX(-Math.PI/2);q.translate((x0+x1)/2,0,(z0+z1)/2);const uv=q.attributes.uv,p=q.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/160+.5,.5-p.getZ(i)/82);const m=new T.Mesh(q,sm('varying vec2 vUv;varying vec3 vP,vG;void main(){vUv=uv;vP=position;vG=vec3(0.,1.,0.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',S.terrainF));m.frustumCulled=false;scene.add(m)};
     add(-500,500,-500,-41);add(-500,500,41,300);add(-500,-80,-41,41);add(80,500,-41,41)}
   const sky=new T.Mesh(new T.SphereGeometry(400,32,20),sm(S.skyV,S.skyF,{side:T.BackSide,depthWrite:false}));sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
   mat=sm(S.modelV,S.modelF,{side:T.DoubleSide});shadMat=new T.ShaderMaterial({vertexShader:S.shadV,fragmentShader:S.shadF,uniforms:{uA:{value:.62},uQ:qFade},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -354,9 +358,9 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   cv.addEventListener('wheel',e=>{e.preventDefault();if(OP)OP.free=1;V.slow=0;V.intro=Math.min(V.intro,.001);const z=Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.004);const p=pick(e.clientX,e.clientY);if(p&&z<1){V.gx+=(p.x-V.gx)*(1-z);V.gz+=(p.z-V.gz)*(1-z)}V.gd*=z;clampV()},{passive:false});
   addEventListener('keydown',e=>{if(e.target.closest?.('input,select,.over'))return;const s=V.gd*.08;({ArrowLeft:()=>V.gx-=s,ArrowRight:()=>V.gx+=s,ArrowUp:()=>V.gz-=s,ArrowDown:()=>V.gz+=s,'+':()=>V.gd*=.85,'=':()=>V.gd*=.85,'-':()=>V.gd*=1.18})[e.key]?.();clampV()});
   $('#skip').onclick=skip;$('#zi').onclick=()=>{V.gd*=.72;clampV()};$('#zo').onclick=()=>{V.gd*=1.38;clampV()};
-  let last=now(),slow=0,frames=0;const draw=(t,dt)=>{uni.uTime.value=t;place(dt);fogStep(dt);warStep(t,dt);drawUnits(t);fxStep(dt);for(const m of dyn)m.visible=V.d>9;fin.uniforms.t.value=t%7;renderer.info.reset();shadowPass();comp.render();placeLabels()};
-  const sim=(t,dt)=>{uni.uTime.value=t;place(dt);fogStep(dt);warStep(t,dt);fxStep(dt)};const loop=()=>{const t=now(),dt=Math.min(.1,t-last);last=t;draw(t,dt);if(++frames>30&&document.visibilityState==='visible'){slow=slow*.95+dt*.05;if(slow>.034&&pr>.7){pr*=.82;size();slow=.016;frames=0}}if(!window.__stop)requestAnimationFrame(loop)};
-  window.__e={sim,units:drawUnits,V,ST,SITE,draw,renderer,get OP(){return OP},FX,LAB,wet,setPr:x=>{pr=x;size()}};
-  draw(now(),.001);$('#load').classList.add('off');document.body.classList.add('ready');on.ready();last=now();if(!window.__stop)requestAnimationFrame(loop);window.__ready=true;
+  let last=now(),slow=0,frames=0;const draw=(t,dt)=>{uni.uTime.value=t;artStep(dt);uni.uDusk.value+=(dusk-uni.uDusk.value)*(1-Math.exp(-dt*.7));place(dt);fogStep(dt);warStep(t,dt);drawUnits(t);fxStep(dt);for(const m of dyn)m.visible=V.d>9;fin.uniforms.t.value=t%7;renderer.info.reset();shadowPass();comp.render();placeLabels()};
+  const sim=(t,dt)=>{uni.uTime.value=t;place(dt);fogStep(dt);warStep(t,dt);fxStep(dt)};const loop=()=>{const t=now(),dt=Math.min(.1,t-last);last=t;if(filming()){if(!window.__stop)requestAnimationFrame(loop);return}draw(t,dt);if(++frames>30&&document.visibilityState==='visible'){slow=slow*.95+dt*.05;if(slow>.034&&pr>.7){pr*=.82;size();slow=.016;frames=0}}if(!window.__stop)requestAnimationFrame(loop)};
+  window.__e={ART,sim,units:drawUnits,V,ST,SITE,draw,renderer,get OP(){return OP},FX,LAB,wet,setPr:x=>{pr=x;size()}};
+  draw(now(),.001);$('#load').classList.add('off');document.body.classList.add('ready');on.ready();last=now();if(!window.__stop)requestAnimationFrame(loop);window.__ready=true;loadArt(MOB);
   }catch(e){console.error(e);$('#load').innerHTML='<b>Empire</b><span>This device could not start the 3D view.<br>'+String(e.message||e).replace(/</g,'&lt;')+'</span>'}
 })();

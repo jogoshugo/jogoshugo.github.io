@@ -10,3 +10,4 @@ s=open('src/index.html').read().replace('/*FONTS*/',f);js=open('main.js','rb').r
 open('index.html','w').write(s.replace('src="main.js"','src="main.js?v=%s"'%hashlib.sha1(js).hexdigest()[:10]))
 open('../artifact-empire/index.html','w').write(s.replace('<script src="main.js">','<script>window.STANDALONE=1</script><script src="main.js">'));open('../artifact-empire/main.js','wb').write(js)
 P
+rm -rf ../artifact-empire/art;cp -r art intro.mp4 ../artifact-empire/
