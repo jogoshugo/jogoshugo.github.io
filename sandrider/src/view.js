@@ -218,8 +218,8 @@ function heroStep(t,dt){const m=heroM,ti=G.mode==='title',gone=P.gone||(P.state=
   if(ti)pose='idle';else if(dead)pose='dead';else if(ride){pose='ride';v=clamp((G.ride&&!G.ride.free?G.ride.vy:0)/600,-1,1)}else if(sl)pose='slide';else if(!P.ground)pose=P.gliding?'glide':P.vy<40?'up':'down';else if(G.arena){pose=Math.abs(P.x-(was.x??P.x))>.05?'run':'idle'}
   for(const e of ents)if(e.k==='knife'&&!thrown.has(e)){thrown.add(e);hero.thr=1}
   const x=ti?W*.20+ox:P.x,gy=ti?dune(x):P.y,sl_=ti||!P.ground||ride?0:clamp(((groundY(P.x+8)??P.y)-(groundY(P.x-8)??P.y))/16,-.5,.5);
-  let lean=pose==='run'||pose==='slide'?-sl_*(pose==='slide'?1:.35):0;if(ride&&G.ride){const a=G.ride.trail[3],b=G.ride.trail[9];if(a&&b)lean=clamp(Math.atan2(b.y-a.y,a.x-b.x),-.8,.8)*.6}
-  hero.step(Math.max(dt,.001),{pose,v,speed:G.arena?215:spd,face:P.face||1,lean,vx:ti?55:ride?G.speed*1.25*.75:G.arena?(P.x-(was.x??P.x))/Math.max(dt,.004):spd*.85,vy:ti?0:P.ground&&!ride?0:-(P.vy||0),ground:P.ground&&!ride,turn:ti?-.75:0});was.x=P.x;if(hero.foot&&pose==='run')for(let i=0;i<4;i++)puff(X(x)+rnd(-3,3),Y(gy)+1,rnd(-3,3),{vx:rnd(10,60),vy:rnd(8,46),vz:rnd(-16,16),s:rnd(1.2,2.4),gr:9,ml:rnd(.35,.6),a:.34,g:70});
+  let lean=pose==='run'||pose==='slide'?-sl_*(pose==='slide'?1:hero.locks?.12:.35):0;if(ride&&G.ride){const a=G.ride.trail[3],b=G.ride.trail[9];if(a&&b)lean=clamp(Math.atan2(b.y-a.y,a.x-b.x),-.8,.8)*.6}
+  hero.step(Math.max(dt,.001),{pose,v,speed:G.arena?215:spd,face:P.face||1,lean,vx:ti?55:ride?G.speed*1.25*.75:G.arena?(P.x-(was.x??P.x))/Math.max(dt,.004):spd*.85,vy:ti?0:P.ground&&!ride?0:-(P.vy||0),ground:P.ground&&!ride,slope:G.arena||P.onLedge?0:-sl_,hurt:P.inv>1.2&&!ride,turn:ti?-.75:0});was.x=P.x;if(hero.foot&&pose==='run')for(let i=0;i<4;i++)puff(X(x)+rnd(-3,3),Y(gy)+1,rnd(-3,3),{vx:rnd(10,60),vy:rnd(8,46),vz:rnd(-16,16),s:rnd(1.2,2.4),gr:9,ml:rnd(.35,.6),a:.34,g:70});
   m.m.visible=cloth.visible=true;m.m.matrix.makeTranslation(X(x),Y(gy),0).multiply(hero.root);cloth.matrix.makeTranslation(X(x),Y(gy),0);
   m.u.uFade.value=P.inv>0&&!ride&&!ti&&!dead&&Math.floor(P.inv*12)%2?.45:1;
   // reins to the worm

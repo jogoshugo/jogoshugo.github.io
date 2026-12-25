@@ -6,3 +6,12 @@
 - `intro.mp4` the silent 8 s opening film (Higgsfield), `src/intro.js` shows it (first visit, or the Intro button), its music is `introMusic()` in `src/game.js`.
 - `sh build.sh` writes `index.html` + `game.js`; `sh build-artifact.sh` the test copy in `../artifact-sandrider/`.
 - Tests (Playwright): `node tests/play.cjs [bot|touch|flat]`, film `node tests/intro.cjs [phone]`, one model from all sides `node tests/look.cjs <nomad|golem> [run|glide|slide|jump]`, pictures `node tests/shots.cjs <d|p|w> <scene,scene>`.
+
+## The runner's moves
+
+Sprint, idle, jump, fall, slide and knife throw are recorded moves from Quaternius' Universal Animation Library 1 and 2 (free Standard edition, CC0, thank you!), refitted to our 13-bone runner. Gliding, worm riding and kneeling are our own poses (`P0` in `src/nomad.js`).
+
+- `tools/moves-list.json` says which clips are used and which part of each; `node tools/make-moves.mjs <library1.glb> <library2.glb>` writes `src/moves.bin` and `src/moves.json`. The glb files are not in the repo (from the packs on opengameart.org / quaternius.com).
+- On top (`Nomad.step`): the run is played at ground speed while a foot is down, so feet don't slide; every new move flows out of the last pose; springs bend the knees on landing and make the chest nod; the legs follow the slope of the dune. Only looks: jump height, speed and collisions live in `src/game.js` and don't know about any of this.
+- `?oldrun` in the address brings back the runner as he moved before.
+- `node tests/moves.cjs run jump slide ...` draws the moves as strips of frames and measures how much a planted foot slips.

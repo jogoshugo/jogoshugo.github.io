@@ -1,5 +1,7 @@
 // The runner: poses worked out from what the game says (running, jumping, gliding, sliding, riding), blended together, plus a torn cape that moves like cloth.
 import * as T from 'three';
+import MB from './moves.bin';
+import MJ from './moves.json';
 const S=Math.sin,C=Math.cos,PI=Math.PI,K=22.5,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 const PAR=[-1,0,1,0,3,4,0,6,7,1,9,1,11],PIV=[[0,.95,0],[0,1.05,0],[0,1.50,.02],[.088,.92,0],[.10,.51,.03],[.11,.12,-.01],[-.088,.92,0],[-.10,.51,.03],[-.11,.12,-.01],[.185,1.435,0],[.235,1.17,-.03],[-.185,1.435,0],[-.235,1.17,-.03]].map(p=>p.map(v=>v*K));
 const FEET=[[5,[.11,.02,-.05]],[5,[.125,.02,.18]],[8,[-.11,.02,-.05]],[8,[-.125,.02,.18]],[0,[0,.84,-.10]],[4,[.10,.47,.05]],[7,[-.10,.47,.05]],[1,[0,1.2,-.22]],[10,[.245,.88,.05]],[12,[-.245,.88,.05]]].map(([b,p])=>[b,new T.Vector3(...p).multiplyScalar(K)]);
@@ -22,15 +24,74 @@ const P0={
  slide(q,t){const w=.03*S(t*30);q[0]=[-1.12+w,.12,0];q[1]=[.38,-.1,0];q[2]=[.62,0,0];q[3]=[-.36,0,.10];q[4]=[.12,0,0];q[5]=[-.15,0,0];q[6]=[-1.05,0,-.15];q[7]=[1.75,0,0];q[8]=[-.2,0,0];q[9]=[.95,0,.65];q[10]=[-.35,0,0];q[11]=[-1.0,0,-.3];q[12]=[-.9,0,0]},
  ride(q,t,a,v){const b=S(t*5)*.05;q[0]=[-.10+b-v*.2,-.62,0];q[1]=[.22-b*2+v*.25,.30,0];q[2]=[-.10,.32,0];q[3]=[-.62+b,.2,.42];q[4]=[.85-b,0,0];q[5]=[-.25,0,-.38];q[6]=[-.10+b,-.2,-.42];q[7]=[.80-b,0,0];q[8]=[-.62,0,.38];q[9]=[-1.35+b,0,-.05];q[10]=[-.32,0,0];q[11]=[-1.25-b,0,.05];q[12]=[-.42,0,0]},
  dead(q,t){const w=.10*S(t*6);q[0]=[.10,0,0];q[1]=[.42+w,0,0];q[2]=[.40,0,0];q[3]=[-.35,0,.12];q[4]=[1.95,0,0];q[5]=[.9,0,0];q[6]=[-.25,0,-.12];q[7]=[1.85,0,0];q[8]=[.9,0,0];q[9]=[-.6,0,.2];q[10]=[-.5,0,0];q[11]=[-.5,0,-.2];q[12]=[-.6,0,0]}};
+// ---------- recorded moves (sprint, jump, slide, throw...) with our own physics on top ----------
+// moves.bin holds, per frame, a turn for each of the 13 bones and the drift of the hips (made by tools/make-moves.mjs).
+const MD=new Int16Array(MB.buffer.slice(MB.byteOffset,MB.byteOffset+MB.length)),OLD=typeof location!=='undefined'&&/[?&]oldrun/.test(location.search);
+const _q=new T.Quaternion(),_q2=new T.Quaternion(),_h=new T.Vector3(),_kn=new T.Vector3(),_an=new T.Vector3(),_tg=new T.Vector3(),_ax=new T.Vector3(),_d=new T.Vector3(),X1=new T.Vector3(1,0,0),ID=new T.Quaternion();
+const sample=(name,t,Q,h)=>{const c=MJ[name];let f=c.loop?(t/c.d-Math.floor(t/c.d))*(c.n-1):clamp(t/c.d,0,1)*(c.n-1);const i=Math.min(c.n-2,Math.floor(f)),u=f-i,a=c.o+i*56,b=a+56;
+  for(let j=0;j<13;j++){const k=a+j*4,l=b+j*4;Q[j].set(MD[k],MD[k+1],MD[k+2],MD[k+3]).normalize();_q.set(MD[l],MD[l+1],MD[l+2],MD[l+3]).normalize();Q[j].slerp(_q,u)}
+  for(let j=0;j<3;j++)h.setComponent(j,lerp(MD[a+52+j],MD[b+52+j],u)/8192*K)};
+const quats=n=>Array.from({length:n},()=>new T.Quaternion());
+// In the sprint each foot is down for this part of the cycle and travels 6 m per cycle backwards meanwhile, so the cycle is played at ground speed / 6 while a foot is down.
+const DOWN=[.04,.22],PACE=6*K,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+// how long the body takes to flow from its last pose into a new move
+const FLOW={run:.22,jump:.13,fall:.28,slide:.20,slideOut:.12,glide:.30,ride:.30,idle:.30,dead:.30};
 const W=10,HH=13,CL=W*HH;
 export class Nomad{
   constructor(){this.q=Z();this.g=Z();this.M=Array.from({length:13},()=>new T.Matrix4());this.root=new T.Matrix4();this.pose='idle';this.thr=0;this.yaw=0;this.t=0;this.set=0;this.ph=0;this.rb=0;this.foot=0;
+    this.L=quats(13);this.R=quats(13);this.off=quats(13);this.tq=quats(13);this.pos=Array.from({length:13},()=>new T.Vector3());this.hip=new T.Vector3();this.hp=new T.Vector3();this.ho=new T.Vector3();this.th=new T.Vector3();this.locks=!OLD;this.mt=0;this.flow=1;this.dip=0;this.dv=0;this.pit=0;this.pv=0;this.sv=0;this.air=0;this.fallV=0;this.ts=9;this.tw=0;this.hurt=0;this.slope=0;
     // cape: W points across, HH down
     this.p=new Float32Array(CL*3);this.o=new Float32Array(this.p.length);const n=CL,col=new Float32Array(n*3),uv=new Float32Array(n*2),ix=[];
     for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;const e=(i===0||i===W-1||j===HH-1)?1.25:1;col.set([.53*e,.345*e,.22*e],k*3);uv.set([i/(W-1),j/(HH-1)],k*2);if(i<W-1&&j<HH-1)ix.push(k,k+W,k+1,k+1,k+W,k+W+1)}
     const g=this.geo=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage));g.setAttribute('aC',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(ix);this.ix=ix;this.fresh=true}
   // s: {pose,anim,v (rise/fall or strain -1..1),face,lean,vx,vy (speed through the air, y up),time}; feet end up at the origin of `root`
-  step(dt,s,x,y){this.t+=dt;const g=this.g;for(const r of g)r[0]=r[1]=r[2]=0;this.foot=0;let f=.2;if(s.pose==='run'){if(this.was!=='run'){if(this.was!=='idle')this.ph=this.ph%1<.5?0:.5;this.rb=0}
+  // One frame of the runner: pick the move, flow into it, let springs take the shocks, then bend the legs so the feet meet the sand.
+  step(dt,s,x,y){if(OLD)return this.stepOld(dt,s);this.t+=dt;this.foot=0;const L=this.L,h=this.hip,f=s.face<0?-1:1;
+    let mv={run:'run',up:'jump',down:'fall',slide:'slide',glide:'glide',ride:'ride',idle:'idle',dead:'dead'}[s.pose];if(mv==='run'&&(this.mv==='slide'||this.mv==='slideOut'&&this.mt*1.7<MJ.slideOut.d))mv='slideOut';const inAir=mv==='jump'||mv==='fall'||mv==='glide',was=this.mv;
+    if(mv!==was){this.mv=mv;this.mt=0;this.flow=0;this.span=FLOW[mv];
+      if(mv==='run'&&was!=='idle')this.ph=this.pos[5].z>this.pos[8].z?DOWN[0]:DOWN[0]+.5;
+      if(this.air>.05&&!inAir&&mv!=='ride'){this.dv+=clamp(this.fallV*.0095,.8,5);this.pv+=clamp(this.fallV*.006,.5,4);this.foot=1}
+      if(mv==='jump'&&was&&was!=='jump'){this.dv-=1.2;this.pv-=1.5}}
+    this.mt+=dt;this.air=inAir?this.air+dt:0;if(inAir)this.fallV=Math.max(0,-(s.vy||0));
+    if(mv==='run'){const sp=Math.max(60,s.speed||235),hz=clamp(1.95+(sp-235)*.0028,1.25,2.6),u=(this.ph*2-Math.floor(this.ph*2))/2,w=smooth(DOWN[0]-.05,DOWN[0]-.005,u)*(1-smooth(DOWN[1],DOWN[1]+.07,u));
+      const st=sp/PACE,part=.225*2,free=clamp((1-part)/Math.max(.08,1/hz-part/st),1.1,3.4),o=this.ph;this.ph+=dt*lerp(free,st,w);if(Math.floor((o-DOWN[0])*2)!==Math.floor((this.ph-DOWN[0])*2)){this.foot=1;this.dv+=.16}
+      sample('sprint',this.ph*MJ.sprint.d,L,h)}
+    else if(mv==='jump')sample('jump',this.mt*1.25,L,h);
+    else if(mv==='fall'){sample('fall',Math.min(.03,this.mt*.1),L,h);const w=S(this.t*11)*.10*Math.min(1,this.mt*3);L[9].multiply(_q.setFromAxisAngle(X1,w));L[11].multiply(_q.setFromAxisAngle(X1,-w));L[3].multiply(_q.setFromAxisAngle(X1,w*.7));L[6].multiply(_q.setFromAxisAngle(X1,-w*.7))}
+    else if(mv==='slide'){const t=this.mt*1.7;if(t<MJ.slideIn.d)sample('slideIn',t,L,h);else sample('slide',t-MJ.slideIn.d,L,h)}
+    else if(mv==='slideOut')sample('slideOut',this.mt*1.7,L,h);
+    else if(mv==='idle')sample('idle',this.t,L,h);
+    else{const g=this.g;for(const r of g)r[0]=r[1]=r[2]=0;P0[mv](g,this.t,0,s.v||0);for(let i=0;i<13;i++)L[i].setFromEuler(_e.set(g[i][0],g[i][1],g[i][2],'YXZ'));h.set(0,0,0)}
+    // knife: arms and chest follow the recorded throw, legs keep running
+    if(this.thr){this.thr=0;this.ts=.05;this.tw=1;if(this.flow>=1||mv===was){this.flow=0;this.span=.10}}this.ts+=dt*1.25;const D=MJ.throw.d;this.tw=this.ts<D?Math.min(1,this.tw+dt*16):Math.max(0,this.tw-dt*5);
+    if(this.tw>0){sample('throw',Math.min(this.ts,D),this.tq,this.th);const w=this.tw*this.tw*(3-2*this.tw);for(const b of[9,10,11,12])L[b].slerp(this.tq[b],b<11?w*.6:w);L[1].slerp(this.tq[1],w*.55)}
+    // flow: remember how far the last pose is from the new move and let that difference fade
+    if(this.flow===0){if(was||this.fed)for(let i=0;i<13;i++)this.off[i].copy(this.R[i]).multiply(_q.copy(L[i]).invert());else for(const o of this.off)o.identity();this.ho.copy(was?this.hp:h).sub(h)}
+    this.flow=Math.min(1,this.flow+dt/this.span);{const e=this.flow,w=1-e*e*e*(e*(e*6-15)+10);if(w>0)for(let i=0;i<13;i++)L[i].premultiply(_q.copy(ID).slerp(this.off[i],w));h.addScaledVector(this.ho,w)}this.fed=true;
+    for(let i=0;i<13;i++)this.R[i].copy(L[i]);this.hp.copy(h);
+    // springs: the knees take the landing (dip, metres), the chest nods after it and leans against speed changes (pit)
+    if(s.hurt&&!this.hurt){this.pv+=5.5;this.dv+=1.6}this.hurt=s.hurt;
+    const vx=(s.vx||0)*f;if(this.was===undefined)this.sv=vx;this.was=f;this.sv+=(vx-this.sv)*(1-Math.exp(-dt*5));const push=clamp((vx-this.sv)*.0016,-.30,.30);
+    for(let i=0,k=dt/3;i<3;i++){this.dv+=(-this.dip*150-this.dv*15)*k;this.dip+=this.dv*k;this.pv+=((push-this.pit)*120-this.pv*13)*k;this.pit+=this.pv*k}
+    this.dip=clamp(this.dip,-.06,.30);const dip=inAir||mv==='ride'?0:mv==='slide'?this.dip*.15:this.dip;
+    if(mv!=='ride'){L[1].premultiply(_q.setFromAxisAngle(X1,this.pit*.75+dip*.7));L[2].premultiply(_q.setFromAxisAngle(X1,-this.pit*.45-dip*.6));const a=dip*1.6;L[9].premultiply(_q.setFromAxisAngle(_ax.set(0,0,1),a));L[11].premultiply(_q.setFromAxisAngle(_ax,-a))}
+    // put the bones together
+    const R=this.tq,P=this.pos,join=b=>{const p=PAR[b],c=PIV[b];if(p<0){R[b].copy(L[b]);P[b].set(c[0]+h.x,c[1]+h.y,c[2]+h.z)}else{const q=PIV[p];R[b].multiplyQuaternions(R[p],L[b]);P[b].set(c[0]-q[0],c[1]-q[1],c[2]-q[2]).applyQuaternion(R[p]).add(P[p])}};for(let b=0;b<13;b++)join(b);
+    // legs: feet stay where the move puts them (following the slope of the dune) while the hips sink
+    this.slope+=((mv==='run'||mv==='idle'?s.slope||0:0)-this.slope)*(1-Math.exp(-dt*12));const drop=dip*K;
+    if(Math.abs(drop)>.02||Math.abs(this.slope)>.01){const low=drop+Math.abs(this.slope)*3;for(let b=0;b<13;b++)P[b].y-=low;for(const b of[3,6]){_tg.copy(P[b+2]);_tg.y+=low+this.slope*_tg.z;this.reach(b,_tg);R[b+2].premultiply(_q.setFromAxisAngle(X1,-Math.atan(this.slope)*.8))}}
+    const M=this.M;for(let b=0;b<13;b++){const c=PIV[b];M[b].makeRotationFromQuaternion(R[b]).setPosition(P[b]);M[b].multiply(_b.makeTranslation(-c[0],-c[1],-c[2]))}
+    let lo=99;for(const[b,p]of FEET){_v.copy(p).applyMatrix4(M[b]);const y=_v.y-(b?this.slope*_v.z:0);if(y<lo)lo=y}
+    // running: the recorded rise and fall of the hips counts, but toned down so he skims the sand, and never lets a foot under it; other moves: the lowest point rests on it
+    const goal=mv==='run'?(lo>0?lo*.45:lo):inAir?Math.max(lo-2,-3):lo;this.set+=(goal-this.set)*(1-Math.exp(-dt*(mv==='run'?30:25)));if(!inAir)this.set=Math.min(this.set,lo);
+    const ty=f<0?-PI/2:PI/2;this.yaw+=(ty-this.yaw)*(1-Math.exp(-dt*14));this.root.makeRotationFromEuler(_e.set(0,this.yaw+(s.turn||0),s.lean||0,'ZYX'));_a.makeTranslation(0,-this.set,0);this.root.multiply(_a);
+    this.cloth(dt,s)}
+  // two-bone reach: bend the knee and turn the thigh so that the ankle lands on `to`
+  reach(b,to){const R=this.tq,P=this.pos,a=P[b],k=P[b+1],n=P[b+2],l1=a.distanceTo(k),l2=k.distanceTo(n);_h.subVectors(k,a);_kn.subVectors(n,k);_ax.crossVectors(_h,_kn);if(_ax.lengthSq()<1e-3||_ax.dot(_d.copy(X1).applyQuaternion(R[b]))<0)_ax.copy(X1).applyQuaternion(R[b]);_ax.normalize();
+    const want=clamp(a.distanceTo(to),l1*.45,(l1+l2)*.998),is=_h.angleTo(_kn),need=PI-Math.acos(clamp((l1*l1+l2*l2-want*want)/(2*l1*l2),-1,1));_q2.setFromAxisAngle(_ax,need-is);R[b+1].premultiply(_q2);_kn.applyQuaternion(_q2);
+    _an.copy(_h).add(_kn).normalize();_d.subVectors(to,a).normalize();_q2.setFromUnitVectors(_an,_d);R[b].premultiply(_q2);R[b+1].premultiply(_q2);k.copy(a).add(_h.applyQuaternion(_q2));n.copy(k).add(_kn.applyQuaternion(_q2))}
+  // the runner as he was before the recorded moves (open the game with ?oldrun)
+  stepOld(dt,s){this.t+=dt;const g=this.g;for(const r of g)r[0]=r[1]=r[2]=0;this.foot=0;let f=.2;if(s.pose==='run'){if(this.was!=='run'){if(this.was!=='idle')this.ph=this.ph%1<.5?0:.5;this.rb=0}
     const sp=Math.max(60,s.speed||235),hz=clamp(1.95+(sp-235)*.0028,1.25,2.6);f=clamp(STEP*K*hz/sp,.14,.42);const o=this.ph;this.ph+=dt*hz;if(Math.floor(o*2)!==Math.floor(this.ph*2))this.foot=1;this.rb=Math.min(1,this.rb+dt*5)}this.was=s.pose;
     P0[s.pose](g,this.t,this.ph,s.pose==='run'?f:s.v||0);const k=1-Math.exp(-dt*(s.pose==='run'?20+this.rb*this.rb*400:s.pose==='slide'?20:13));
     for(let i=0;i<13;i++)for(let j=0;j<3;j++)this.q[i][j]+=(g[i][j]-this.q[i][j])*k;
