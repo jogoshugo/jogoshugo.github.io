@@ -6,9 +6,12 @@ const dot=(...c)=>{const t=new T.DataTexture(new Uint8Array(c),1,1);t.needsUpdat
 const none=new T.DataArrayTexture(new Uint8Array(SURF.length*4).fill(128),1,1,SURF.length);none.needsUpdate=true;
 // shared by every material that wants them; uArt and uSky fade in once the pictures are there
 export const ART={tG:{value:none},uArt:{value:0},tK0:{value:dot(0,0,0,255)},tK1:{value:dot(0,0,0,255)},uSky:{value:0}};
-const img=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('picture '+n));i.src='art/'+n+'.webp'});
+const img=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('picture '+n));i.src=PIC[n]});
+let PIC={};
+// the pictures come inside a script: some hosts show the game in a locked frame, where a picture file counts as foreign and may not become a texture
+const fetchPics=()=>new Promise((ok,no)=>{const e=document.createElement('script');e.src='art/pictures.js';e.onload=()=>{PIC=window.EMPIRE_PICTURES;ok()};e.onerror=()=>no(new Error('art/pictures.js'));document.head.append(e)});
 const rest=()=>new Promise(r=>setTimeout(r,16));let goal=[0,0];
-export async function loadArt(small){const quiet=p=>p.catch(e=>console.warn(e.message));
+export async function loadArt(small){const quiet=p=>p.catch(e=>console.warn(e.message));try{await fetchPics()}catch(e){console.warn(e.message);window.__art=true;return}
   const sky=async()=>{const p=await Promise.all([img('sky0'),img('sky1')]);p.forEach((q,i)=>{const t=new T.Texture(q);t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.flipY=false;t.needsUpdate=true;ART[i?'tK1':'tK0'].value=t});goal[1]=1};
   // one texture with seven layers: R brightness (128 = average), GB slope of the surface, A warmth
   const surfaces=async()=>{const n=small?512:1024,N=n*n,D=new Uint8Array(N*4*SURF.length),c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{willReadFrequently:true}),pics=await Promise.all(SURF.map(img));

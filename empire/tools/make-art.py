@@ -1,9 +1,9 @@
-# Turns the pictures made with Higgsfield into the files the game loads (art/*.webp, art/*.jpg).
+# Turns the pictures made with Higgsfield into the files the game loads (art/*.webp; surfaces and skies in art/src, which build.sh packs into art/pictures.js).
 # python3 tools/make-art.py <folder with the original pictures> [surfaces sky faces scenes]     needs numpy, scipy, pillow. Originals: empire-higgsfield/originals in the project files.
 import sys,os,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-SRC=sys.argv[1];ONLY=sys.argv[2:];ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=ROOT+'/art/';os.makedirs(OUT,exist_ok=True)
+SRC=sys.argv[1];ONLY=sys.argv[2:];ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=ROOT+'/art/';os.makedirs(OUT+'src',exist_ok=True)
 want=lambda k:not ONLY or k in ONLY
 load=lambda n:np.asarray(Image.open(f'{SRC}/{n}.png').convert('RGB'),np.float32)/255
 pic=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8))
@@ -16,9 +16,9 @@ def seamless(a,m):
     return a
 if want('surfaces'):
     for n,s,m in(('grass',150,320),('rock',200,320),('sand',200,320),('snow',200,320),('roof',260,102),('wall',240,260),('armour',240,60)):
-        pic(seamless(flat(load(n),s),m)).resize((1024,1024),Image.LANCZOS).save(OUT+n+'.webp',quality=78,method=6)
+        pic(seamless(flat(load(n),s),m)).resize((1024,1024),Image.LANCZOS).save(OUT+'src/'+n+'.webp',quality=78,method=6)
 if want('sky'):
-    for i in(0,1):pic(load(f'sky{i}')).resize((2048,872),Image.LANCZOS).save(OUT+f'sky{i}.webp',quality=84,method=6)
+    for i in(0,1):pic(load(f'sky{i}')).resize((2048,872),Image.LANCZOS).save(OUT+f'src/sky{i}.webp',quality=84,method=6)
 # who sits where: sheet, column, row, then the square to cut out (centre x, centre y, half side, in thousandths of one portrait)
 WHO=dict(general=(0,0,0,470,420,420),guardian=(0,1,0,440,380,380),banker=(0,0,1,470,380,380),spy=(0,1,1,400,400,390),
   petra=(1,0,0,480,430,400),brann=(1,1,0,480,440,430),sakai=(1,0,1,490,430,430),ivo=(1,1,1,480,430,430),
@@ -31,4 +31,4 @@ if want('faces'):
         b=a[y0:y0+w,x0:x0+w];pic(np.clip(b,0,1)**.82).resize((384,384),Image.LANCZOS).save(OUT+k+'.webp',quality=82,method=6)
 if want('scenes'):
     for n in('victory','defeat'):pic(load(n)).resize((1360,768),Image.LANCZOS).save(OUT+n+'.webp',quality=80,method=6)
-    c=pic(load('cover'));c.resize((1600,904),Image.LANCZOS).save(OUT+'intro.webp',quality=82,method=6)
+    c=pic(load('sea'));c.resize((1600,904),Image.LANCZOS).save(OUT+'intro.webp',quality=82,method=6)

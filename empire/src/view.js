@@ -59,7 +59,7 @@ function fogUpdate(first){
   for(let i=0;i<s.length;i++)fogGoal[i]=Math.min(1,Math.max(0,(s[i]-.12)*1.75));if(first)fogNow.set(fogGoal);fogLive=true;if(first==='now'){for(let i=0;i<fogNow.length;i++)fogPx[i*4]=fogNow[i]*255;fogTex.needsUpdate=true}}
 let fogLive=false;
 function fogStep(dt){if(!fogLive)return;let m=0;const k=1-Math.exp(-dt*1.6);for(let i=0;i<fogNow.length;i++){const d=fogGoal[i]-fogNow[i];if(d>m)m=d;fogNow[i]+=d*k;fogPx[i*4]=fogNow[i]*255}fogTex.needsUpdate=true;if(m<.004)fogLive=false}
-function owners(){const d=ownTex.image.data;d.fill(0);W.ids.forEach((id,i)=>{const o=ST[id].o;if(o>=0){const c=lin(POW[o].c);d.set([c.r*255,c.g*255,c.b*255,255],(i+1)*4)}});ownTex.needsUpdate=true}
+function owners(){const d=ownTex.image.data;d.fill(0);W.ids.forEach((id,i)=>{const o=ST[id].o;if(o>=0){const c=lin(POW[o].c);d.set([c.r,c.g,c.b,1],(i+1)*4)}const q=SITE[id];if(q)d.set([q.x,q.z,q.k,ST[id].cap?.88:o>=0?.66:.46],(65+i)*4)});ownTex.needsUpdate=true}
 
 // ---- models, drawn as instances
 let mat,shadMat,shadLite,uAll,qFade={value:1};const shScene=new T.Scene(),shCam=new T.OrthographicCamera(-1,1,1,-1,.1,120),sets={};let GEO;const dyn=[];
@@ -98,8 +98,10 @@ function buildStatic(){
     // streets: a slightly turned grid, tall in the middle, thinning out toward the edge
     const st=rad*2/Math.ceil(Math.sqrt(n)*1.13),ca=Math.cos(tw),sa=Math.sin(tw);
     for(let gx=-rad;gx<=rad;gx+=st)for(let gz=-rad;gz<=rad;gz+=st){const q=Math.hypot(gx,gz)/rad;if(q>1||R()<q*q*.45)continue;const jx=gx+(R()-.5)*st*.16,jz=gz+(R()-.5)*st*.16,x=p.x+jx*ca-jz*sa,z=p.z+jx*sa+jz*ca,mid=1-q;
-      const tall=s.cap&&mid>.42&&R()<.55,h=(tall?.17+(mid-.4)*(.15+R()*.62):.05+R()*.07+mid*.10*R())*k,bw=st*(.52+R()*.26),bd=st*(.52+R()*.26);const g=.8+R()*.55,hu=R();const bc=new T.Color(g*(1+hu*.16),g,g*(1.08-hu*.30));
-      const type=tall&&R()<.6?'block2':(h<.11*k&&R()<.65)?'block1':'block0';sets[type].add(x,ground(x,z)-.015,z,-tw+(R()<.5?0:Math.PI/2),bw,h,bd,bc)}
+      const tall=s.cap&&mid>.42&&R()<.55,h=(tall?.17+(mid-.4)*(.15+R()*.62):.05+R()*.07+mid*.10*R())*k,bw=st*(.52+R()*.26),bd=st*(.52+R()*.26);const g=.8+R()*.55,hu=R();const pa=[[1.12,1.06,.96],[1.12,1.06,.96],[1.20,.98,.66],[1.18,.80,.62],[1.22,1.10,.78],[.92,.96,1.02]][Math.floor(hu*5.99)],bc=new T.Color(g*pa[0],g*pa[1],g*pa[2]);
+      const type=tall&&R()<.6?'block2':(h<.125*k&&R()<.85)?'block1':'block0';sets[type].add(x,ground(x,z)-.015,z,-tw+(R()<.5?0:Math.PI/2),bw,h,bd,bc)}
+    // farms and suburbs outside the town
+    if(!s.w)for(let i=0;i<(s.cap?16:s.o>=0?11:7);i++){const a=R()*6.2832,d=rad*(1.12+R()*R()*1.9),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d,w=st*(.42+R()*.2),g=.9+R()*.4;if(inland(x,z)&&p.lot.every(l=>Math.hypot(l.x-x,l.z-z)>.34*k)&&(!p.har||Math.hypot(p.har.x-x,p.har.z-z)>.5*k))sets.block1.add(x,ground(x,z)-.015,z,a,w,(.045+R()*.03)*k,w*1.25,new T.Color(g*1.15,g*1.02,g*.82))}
     if(s.w)sets.wall.add(p.x,p.y-.05,p.z,-.35,rad*.128,.038+.017*s.w*k,rad*.128,c);
     const[l0,l1]=p.lot;if(s.site==='oil')for(const[a,b]of[[-.28,.12],[.30,.22],[.02,-.36]]){const x=l0.x+a*k,z=l0.z+b*k;sets.derrick.add(x,ground(x,z)-.01,z,.4+a,.042*k,.042*k,.042*k,c)}
     if(s.site==='mine'){const{x,z}=l0;sets.mine.add(x,ground(x,z)-.01,z,.6,.050*k,.050*k,.050*k,c)}
@@ -286,7 +288,7 @@ function shadowPass(){const on=T.MathUtils.clamp((44-V.d)/8,0,1);zU.value=T.Math
 
 // ---- camera
 const V={x:-2,z:3,d:62,gx:-2,gz:3,gd:46,intro:0,az:0,baz:0,shake:0,slow:0};
-const pitchOf=d=>{const t=Math.min(1,Math.max(0,(d-4)/55));return T.MathUtils.degToRad(10+46*Math.pow(t,.64))};
+const pitchOf=d=>{const t=Math.min(1,Math.max(0,(d-4)/55));return T.MathUtils.degToRad(innerWidth<innerHeight?9+47*Math.pow(t,.75):10+46*Math.pow(t,.64))};
 function place(dt){const k=1-Math.exp(-dt*(V.intro>0?.95:V.slow?1.5:7));V.x+=(V.gx-V.x)*k;V.z+=(V.gz-V.z)*k;V.d+=(V.gd-V.d)*k;
   let p=pitchOf(V.d);if(V.intro>0){V.intro=Math.max(0,V.intro-dt/4.2);const e=V.intro*V.intro*(3-2*V.intro);p=p*(1-e)+.075*e;V.az=-.42*e}else V.az=V.baz;
   const gy=Math.max(0,ground(V.x,V.z)),h=Math.sin(p)*V.d,r=Math.cos(p)*V.d;cam.position.set(V.x-Math.sin(V.az)*r,gy+h,V.z+Math.cos(V.az)*r);
@@ -330,7 +332,7 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   const f=pix(tI),half=(w,h)=>{const o=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)o[y*w+x]=f.data[(Math.floor((y+.5)*f.height/h)*f.width+Math.floor((x+.5)*f.width/w))*4];return o};idSmall=half(FW,FH);idFull=half(1600,820);
   // keep the ids that spilled into the sea out of the fog mask, so only land counts
   fogTex=new T.DataTexture(fogPx,FW,FH);fogTex.flipY=true;fogTex.minFilter=fogTex.magFilter=T.LinearFilter;
-  ownTex=new T.DataTexture(new Uint8Array(64*4),64,1);owners();
+  ownTex=new T.DataTexture(new Float32Array(128*4),64,2,T.RGBAFormat,T.FloatType);owners();
   const tex={tC,tS,tA,tCo,tB,tI,tD,tL,tN,tH:tHs,tPf};shRT=new T.WebGLRenderTarget(MOB?1536:2560,MOB?1536:2560,{depthTexture:new T.DepthTexture(MOB?1536:2560,MOB?1536:2560,T.UnsignedIntType)});const shU={tSh:{value:shRT.depthTexture},uShM:{value:new T.Matrix4()},uShOn:{value:1},uShPx:{value:1/2048}};uAll={...uni,...ART,...shU,tN:{value:tN},uTm:{value:0},...animTex()};const u={...uni,...ART,...tU,...shU,uZoom:zU,uCap,uCapC,uScar:{value:SCAR},tLf:{value:leaves()},tO:{value:ownTex},tF:{value:fogTex}};for(const k in tex)u[k]={value:tex[k]};
   const sm=(v,fr,o={})=>new T.ShaderMaterial({uniforms:u,vertexShader:v,fragmentShader:fr,...o});
   const g=new T.PlaneGeometry(160,82,MOB?500:1000,MOB?256:512);g.rotateX(-Math.PI/2);const ter=new T.Mesh(g,sm(S.terrainV,S.terrainF));ter.frustumCulled=false;scene.add(ter);
@@ -341,10 +343,10 @@ const Final={uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying 
   mat=sm(S.modelV,S.modelF,{side:T.DoubleSide});shadMat=new T.ShaderMaterial({vertexShader:S.shadV,fragmentShader:S.shadF,uniforms:{uA:{value:.62},uQ:qFade},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   shadLite=shadMat.clone();shadLite.uniforms={uA:{value:.34},uQ:{value:1}};GEO=models();const mk=(k,n,s)=>sets[k]=new Batch(GEO[k],n,s);
   const mu=(k,n,s)=>sets[k]=new Batch(null,n,s,k);
-  mu('block0',2200,{w:1,h:.9});mu('block1',1400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('port',40,{w:9,h:6});mu('airfield',40,{w:9,h:4});mu('flak',110,{w:4,h:2});for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
+  mu('block0',2200,{w:1,h:.9});mu('block1',3400,{w:1,h:.8});mu('block2',300,{w:.9,h:.9});mu('wall',40);mu('mine',14,{w:8,h:9});mu('dish',12,{w:8,h:7});mu('derrick',60,{w:1.6,h:14});mu('plant',40,{w:9,h:5});mu('port',40,{w:9,h:6});mu('airfield',40,{w:9,h:4});mu('flak',110,{w:4,h:2});for(const k of UNITS)mu(k,k.startsWith('man')?700:90,k.startsWith('tank')?{w:3.6,h:2.3}:k.startsWith('gun')?{w:2.4,h:2.4}:{w:.6,h:1.6});
   mk('tree',30000,{w:.6,h:.8,a:1});mk('palm',30000,{w:.6,h:.7,a:1});
   msg(L('Raising the clouds','A levantar as nuvens'));sites();lots();trees();labels();on.world();
-  const layers=MOB?7:14;for(let i=0;i<layers;i++){const k=i/(layers-1),q=new T.PlaneGeometry(420,300);q.rotateX(-Math.PI/2);const m=new T.Mesh(q,sm(S.cloudV,S.cloudF,{transparent:true,depthWrite:false,side:T.DoubleSide}));m.material.uniforms={...u,uK:{value:k},uOp:{value:MOB?1:.8}};m.position.y=2.1+k*1.5;m.renderOrder=5+i;m.frustumCulled=false;scene.add(m);dyn.push(m)}
+  const layers=MOB?7:14;for(let i=0;i<layers;i++){const k=i/(layers-1),q=new T.PlaneGeometry(420,300);q.rotateX(-Math.PI/2);const m=new T.Mesh(q,sm(S.cloudV,S.cloudF,{transparent:true,depthWrite:false,side:T.DoubleSide}));m.material.uniforms={...u,uK:{value:k},uJ:{value:1/(layers-1)},uOp:{value:MOB?1:.8}};m.position.y=2.1+k*1.5;m.renderOrder=5+i;m.frustumCulled=false;scene.add(m);dyn.push(m)}
   buildFx(u,sm);
   let pr=Math.min(devicePixelRatio||1,MOB?1.5:1.75);const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:MOB?2:4});const comp=new EffectComposer(renderer,rt);comp.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new T.Vector2(256,256),.30,.6,1.0);comp.addPass(bloom);comp.addPass(new OutputPass());const fin=new ShaderPass(Final);comp.addPass(fin);
   const size=()=>{const w=innerWidth,h=innerHeight;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);comp.setPixelRatio(pr);comp.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?46:34;cam.updateProjectionMatrix()};size();addEventListener('resize',size);

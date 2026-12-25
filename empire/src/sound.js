@@ -19,7 +19,7 @@ export function sfx(k,d=10){if(off||!C||C.state!=='running')return;const n=C.cur
   else if(k==='lose'){[220,196,147].forEach((f,i)=>tone(f,f*.98,.8,.10,'sawtooth',i*.2))}
   else if(k==='go'){burst(160,90,1.4,.35*v)}
   else if(k==='win'){[196,261.6,329.6,392].forEach((f,i)=>{tone(f,f,.9,.13,'sawtooth',i*.13);tone(f*1.004,f*1.004,.9,.10,'triangle',i*.13)})}}
-// music for the opening film, in time with it: a low swell over the fleet, the plane roars past at 2 s, drums along the road, full brass when the sun breaks over the city at 5.8 s
+// music for the opening film, in time with it: a low swell over the fleet, the plane comes in with the new shot at 4 s, drums along the road, full brass when the sun breaks over the city at 5.8 s
 export function introMusic(){try{init()}catch{}if(off||!C)return()=>{};C.resume?.();const T=C.currentTime+.04,M=C.createGain(),wet=C.createConvolver(),wg=C.createGain();M.gain.value=.9;M.connect(out);const ir=C.createBuffer(2,C.sampleRate*2.6,C.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.6)}wet.buffer=ir;wg.gain.value=.34;M.connect(wet).connect(wg).connect(out);
   const hz=m=>440*Math.pow(2,(m-69)/12);
   // several slightly detuned saws through a filter that opens: strings (slow) or brass (fast, bright)
@@ -28,8 +28,8 @@ export function introMusic(){try{init()}catch{}if(off||!C)return()=>{};C.resume?
   const air=(at,len,v,a,b,type='lowpass',up=.01)=>{const t=T+at,s=C.createBufferSource(),f=C.createBiquadFilter(),g=C.createGain();s.buffer=noise;s.loop=true;f.type=type;f.frequency.setValueAtTime(a,t);f.frequency.exponentialRampToValueAtTime(b,t+len);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+up);g.gain.exponentialRampToValueAtTime(.0008,t+len);s.connect(f).connect(g).connect(M);s.start(t);s.stop(t+len+.02)};
   chord([26,38],0,6.2,.085,110,420,1.6);chord([50,57,62],.3,3.0,.018,300,1500,1.5);air(0,3.2,.16,140,500,'lowpass',1.9);
   // the plane: two engines, higher while it comes and lower once it is past
-  for(const d of[0,3]){const o=C.createOscillator(),g=C.createGain(),f=C.createBiquadFilter(),t=T+1.0;f.type='lowpass';f.frequency.value=900;o.type='sawtooth';o.frequency.setValueAtTime(96+d,t);o.frequency.linearRampToValueAtTime(100+d,t+1.0);o.frequency.exponentialRampToValueAtTime(74+d,t+1.9);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.17,t+1.05);g.gain.exponentialRampToValueAtTime(.001,t+3.4);o.connect(f).connect(g).connect(M);o.start(t);o.stop(t+3.5)}
-  air(1.3,1.7,.22,700,240,'lowpass',.75);
+  for(const d of[0,3]){const o=C.createOscillator(),g=C.createGain(),f=C.createBiquadFilter(),t=T+2.9;f.type='lowpass';f.frequency.value=900;o.type='sawtooth';o.frequency.setValueAtTime(96+d,t);o.frequency.linearRampToValueAtTime(100+d,t+1.0);o.frequency.exponentialRampToValueAtTime(74+d,t+1.9);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+1.05);g.gain.exponentialRampToValueAtTime(.001,t+3.4);o.connect(f).connect(g).connect(M);o.start(t);o.stop(t+3.5)}
+  air(3.2,1.7,.18,700,240,'lowpass',.75);
   chord([46,53,58,62],2.9,1.6,.020,350,1700,.5);chord([48,55,60,64],4.35,1.6,.023,400,2100,.4);
   for(let i=0;i<15;i++)hit(2.9+i*.1935,i%4===0?.55:i%2?.16:.28,i%4?92:74);air(4.6,1.2,.20,1200,6000,'highpass',1.1);
   hit(5.8,.95,64);chord([38,50,57,62,66,69],5.8,3.4,.030,700,3400,.07);chord([74,78],5.95,2.9,.012,900,3800,.5);hit(6.75,.5,64);hit(7.15,.5,64);hit(7.55,.8,64);

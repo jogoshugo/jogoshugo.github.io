@@ -5,10 +5,11 @@ const $=id=>document.getElementById(id),KEY='empireIntro';let stop=null,open=fal
 const seen=()=>{try{return localStorage.getItem(KEY)==='1'}catch{return false}};
 function close(){if(!open)return;open=false;try{localStorage.setItem(KEY,'1')}catch{}const b=$('intro'),v=$('film');b.classList.add('bye');if(stop)stop();stop=null;setTimeout(()=>{if(open)return;v.pause();b.hidden=true;b.className=''},700)}
 function play(){const b=$('intro'),v=$('film');if(!open||b.classList.contains('on'))return;b.classList.add('on');v.currentTime=0;
-  v.onplaying=()=>{if(!stop&&open)stop=introMusic()};v.ontimeupdate=()=>{if(open&&v.currentTime>5.8)b.classList.add('name')};v.onended=()=>setTimeout(close,900);v.onerror=close;const p=v.play();if(p)p.catch(close);
+  v.onplaying=()=>{if(!stop&&open)stop=introMusic()};v.ontimeupdate=()=>{if(open&&v.currentTime>.02)b.classList.add('run');if(open&&v.currentTime>5.8)b.classList.add('name')};v.onended=()=>setTimeout(close,900);v.onerror=close;const p=v.play();if(p)p.catch(close);
   // a film that can't start (slow connection, unknown format) must never keep anyone from playing
   setTimeout(()=>{if(open&&v.currentTime===0)close()},8000)}
-function show(tap){open=true;const b=$('intro'),v=$('film');$('introTap').textContent=L('Tap to begin','Toca para começar');$('introSkip').textContent=L('Skip','Saltar');b.className=tap?'':'go';b.hidden=false;if(!v.getAttribute('src'))v.src='intro.mp4';if(!tap)play()}
+function show(tap){open=true;const b=$('intro'),v=$('film');$('introTap').textContent=L('Tap to begin','Toca para começar');$('introSkip').textContent=L('Skip','Saltar');b.className=tap?'':'go';b.hidden=false;// the player itself stays hidden until it runs: Android draws a grey play button on a waiting one
+  if(!v.getAttribute('src')){v.preload='auto';v.src='intro.mp4'}if(!tap)play()}
 // while the film covers everything the world behind it needn't be drawn
 export const filming=()=>open&&$('intro').classList.contains('on');
 export const replay=()=>{if(!open)show(false)};
