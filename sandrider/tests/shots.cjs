@@ -7,6 +7,7 @@ const S={
  s0:()=>{go('race');keep(1.2)},s1:()=>at(2100),s2:()=>at(6000),s3:()=>at(9800,2450),s4:()=>at(7100,1700),s5:()=>at(13400,900),s6:()=>at(12000,2450),fly:()=>at(3800),
  coins:()=>{go('race');keep(1);clearAll();const p=G().P.x;for(let i=0;i<7;i++)G().ents.push({k:'spice',x:p+40+i*38,y:250-20*Math.sin(i*.5),ph:i*.9});keep(.05)},
  jump:()=>{go('race');keep(2.2);__sand.jumpDown();keep(.24)},
+ glide2:()=>{go('race');keep(1.5);__sand.jumpDown();keep(1.0)},
  glide:()=>{go('race');keep(1.5);__sand.jumpDown();keep(.85)},
  slide:()=>{go('race');keep(1.2);clearAll();__sand.slideDown();keep(.18)},
  gap:()=>{go('race');keep(1);clearAll();const x=G().P.x+230;G().segs.push({t:'gap',x0:x,x1:x+120});keep(.2)},

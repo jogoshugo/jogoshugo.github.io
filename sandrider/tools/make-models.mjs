@@ -224,14 +224,22 @@ function runner(){ // metres, faces +z, same bones as before
   for(const s of[-1,1]){const m=q=>typeof q==='number'?656-q:q.map(([y,x])=>[y,656-x]),q=(b,y0,y1,L,R,...t)=>s<0?part(b,y0,y1,L,R,...t):part(b,y0,y1,m(R),m(L),...t),o=s>0?0:3,a=s>0?0:2;
     q(3+o,440,618,[[440,234],[618,232]],[[440,326],[618,322]],[[440,682],[618,686]],[[440,803],[560,785],[618,776]]);q(4+o,585,795,228,322,680,[[585,776],[720,764],[795,764]]);q(5+o,772,866,205,322,676,815,.015,2.4);
     const sh=[s*.178,1.425,0],e=[s*.235,1.17,-.03],h=[s*.245,.93,.05],W=(...x)=>x.forEach(v=>p.push({...v,b:v.B}));const c=[1,1,1];
-    W({B:9+a,...ell(sh,[.075,.082,.085],c,'pic',.04)},{B:9+a,...cap(sh,e,.070,.056,c,'pic',.03)},{B:10+a,...cap(e,h,.056,.040,c,'pic',.02)},{B:10+a,...ell([h[0],h[1]-.035,h[2]+.012],[.032,.066,.046],c,'pic',.015)},{B:10+a,...cap([h[0]-s*.015,h[1]-.02,h[2]+.035],[h[0]-s*.02,h[1]-.075,h[2]+.06],.015,.012,c,'pic',.01)})}
-  let g=simp(net(p,[-.34,-.02,-.24],[.34,1.86,.26],.0105,(x,y,z)=>.0025*Math.sin(y*46+Math.sin(x*21)*1.6+z*17)),11000,.004);
+    W({B:9+a,...ell(sh,[.075,.082,.085],c,'pic',.04)},{B:9+a,...cap(sh,e,.064,.052,c,'pic',.03)},{B:10+a,...cap(e,h,.052,.038,c,'pic',.02)},{B:10+a,...ell([h[0],h[1]-.035,h[2]+.012],[.032,.066,.046],c,'pic',.015)},{B:10+a,...cap([h[0]-s*.015,h[1]-.02,h[2]+.035],[h[0]-s*.02,h[1]-.075,h[2]+.06],.015,.012,c,'pic',.01)})}
+  const wr=(x,y,z)=>.0025*Math.sin(y*46+Math.sin(x*21)*1.6+z*17),limb=(q,n)=>simp(net(q,[-.34,-.02,-.24],[.34,1.86,.26],.0105,wr),n,.004);
+  // the arms are meshes of their own: beside the body they touch it, and one skin for all would stretch between hand and hip
+  let g=mergeGeometries([limb(p.filter(q=>q.b<9),8600),limb(p.filter(q=>q.b===9||q.b===10),1500),limb(p.filter(q=>q.b>10),1500)]);
   const poly=(pts,t)=>{let i=0;while(i<pts.length-2&&t>pts[i+1][0])i++;const a=pts[i],b=pts[i+1],k=(t-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k,b[1]-a[1],b[2]-a[2]]};
   const AX=[[1.50,.178,0],[1.425,.178,0],[1.17,.235,-.03],[.93,.245,.05],[.84,.248,.075]].reverse(),SI=[[1.50,718,165],[1.425,718,195],[1.17,703,310],[.93,716,425],[.84,738,488]].reverse(),FR=[[1.50,238,165],[1.425,226,190],[1.17,122,275],[.93,42,350],[.84,8,384]].reverse();
   g=wrap(g,(m,b)=>{const arm=b>8,side=Math.abs(m.x)*(arm?1.5:1.25)>Math.abs(m.z),f=m.z>0,s=b===9||b===10?1:-1;if(arm)return(x,y,z)=>{const c=poly(AX,y);if(side){const q=poly(SI,y);return I.uv('side',SX(q[0]+(z-c[1])/K*.92),YY(q[1]))}const q=poly(FR,y),l=Math.hypot(q[2],q[3]),d=(x*s-c[0])/K*.8;const X=q[0]-(-q[3])/l*d*-1,Q=q[1]+(q[2])/l*d;const xx=s<0===true?X:656-X;return I.uv(f?'front':'back',FX(f?xx:656-xx),YY(Q))};
     if(side)return(x,y,z)=>{let X=CZ+z/K,q=py(y);if(b<2){const t=Math.min(1,Math.max(0,(z+.15)/.27));X=SX(756+t*64);if(b===0)X=SX(764+t*42)}else if(b===3||b===6)q=Math.max(q,YY(506)+(q-YY(440))*.35);if(b===2)X=Math.min(X,SX(812));return I.uv('side',X,q)};
     return(x,y,z)=>I.uv(f?'front':'back',CX+(f?x:-x)/K,py(y))});
-  return g}
+  {const P=g.attributes.position,W=g.attributes.an;for(let i=0;i<P.count;i++)if(W.getX(i)===2)P.setXYZ(i,P.getX(i)*.90,1.50+(P.getY(i)-1.50)*.92,.005+(P.getZ(i)-.005)*.92)}
+  // the end of the cape, wound around neck and shoulders in thick folds
+  const c=[.28,.119,.048],fold=(x,y,z)=>.0065*Math.sin(y*85+Math.atan2(z,x)*2+z*16),wrapped=net([
+    {b:1,c,m:'cloth',k:.03,f(x,y,z){const v=y+z*.30+Math.abs(x)*.12,t=(1.555-v)/.17,r=.100+.092*Math.max(0,t)**1.2,a=Math.abs(Math.hypot(x*.82,(z+.012)*(z>0?.88:1))-r),b=Math.max(v-1.53,1.435-v,0);return (Math.hypot(a,b)-.030)*.85}},
+    {b:1,...cap([.12,1.50,.03],[-.10,1.45,.125],.040,.042,c,'cloth',.03)},{b:1,...cap([-.10,1.45,.125],[-.18,1.47,-.03],.042,.045,c,'cloth',.03)},{b:1,...cap([.12,1.50,.03],[.10,1.50,-.10],.040,.05,c,'cloth',.03)},{b:1,...cap([.10,1.50,-.10],[-.18,1.47,-.03],.05,.05,c,'cloth',.03)}],[-.30,1.30,-.28],[.30,1.66,.26],.0095,fold);
+  const w=simp(wrapped,3600,.004);w.setAttribute('uv',new T.BufferAttribute(new Float32Array(w.attributes.position.count*2),2));
+  return mergeGeometries([g,w])}
 function harvester(){ // side view with a thickness for every point; 160 long, moves towards +x
   const[W,H]=LAY.harvester,t=fs.readFileSync(new URL('harvester-shape.bin',import.meta.url)),s=160/W,V=[],Uv=[],I=[];
   const sheet=(sel,zc,zmax)=>{const id=new Int32Array(W*H).fill(-1);for(const f of[1,-1]){id.fill(-1);const v=(i,j)=>{const k=j*W+i;if(id[k]<0){id[k]=V.length/3;V.push((i-W/2)*s,(H-j)*s-.3,zc+f*Math.min(zmax,sel(i,j)?t[k]/255*31:0));Uv.push((i+.5)/W,(j+.5)/H)}return id[k]};

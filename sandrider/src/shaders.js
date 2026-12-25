@@ -144,7 +144,7 @@ void main(){float M=floor(vM+.5);vec3 w=pow(abs(vNo),vec3(4.));w/=w.x+w.y+w.z;ve
     float g=smoothstep(.30,.62,t.r-t.b)*smoothstep(.62,.9,t.r);em=pow(t,vec3(2.2))*g*(1.1+3.4*uHeat);al*=1.-.7*g;bk=2.6;
 #endif
 #ifdef GOGGLES
-    al=pow(t,vec3(1.45))*.78*uRk*vC;bk=.35;ao=mix(1.,ao,.75);em=vec3(.10,.75,1.)*smoothstep(.22,.42,t.b-t.r)*1.1;
+    al=pow(t,vec3(1.55))*.74*uRk*vC;{float k=smoothstep(.03,.16,t.r-t.b);al*=mix(vec3(.80,.78,.80),vec3(1.12,.80,.50),k);}bk=.35;ao=mix(1.,ao,.75);em=vec3(.10,.75,1.)*smoothstep(.22,.42,t.b-t.r)*1.1;
 #endif
 #ifdef LAMPS
     float g=smoothstep(.28,.45,t.r-t.b)*smoothstep(.72,.92,t.r);em=vec3(1.,.55,.20)*g*(.9+3.2*uNight);bk=2.;
@@ -186,8 +186,8 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec2 q=vec2(vO.x*.35,at
   else{al=uSkin*(.55+.8*b.g)*mix(1.,.3+.7*hd.x*hd.x,uArt);al=mix(al,vec3(.26,.075,.05)*(.5+b.r),in_*.85);al=mix(al,uSand*.85,smoothstep(.3,.9,N.y)*.45*(1.-in_));ro=mix(.75,.4,in_);N=normalize(N+(c.rgb-.5)*.5);}
   float sh=dot(N,uSun)>0.?shadow(vP+normalize(vN)*1.2,.0014):0.;vec3 L=lit(al,N,ro,0.,ao,vP,sh);L+=al*uGlow*.25*in_;L=mix(L,vec3(2.6,2.3,1.9),uFlash);gl_FragColor=vec4(haze(L,vP),1.);}`;
 export const clothV=`attribute vec3 aC;varying vec3 vN,vP,vC;varying vec2 vU;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;vC=aC;vU=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
-export const clothF=COMMON+SHAD+`uniform float uFade;varying vec3 vN,vP,vC;varying vec2 vU;void main(){vec4 b=texture2D(tN,vU*.7),c=texture2D(tN,vU*vec2(2.6,3.3));if(uFade<.995&&fract(dot(floor(gl_FragCoord.xy),vec2(.7548,.5698)))>uFade)discard;if(vU.y>.93&&c.r*.9>(1.-vU.y)*9.+.28)discard;
-  vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 al=vC*vC*(.65+.7*b.r+.25*(c.g-.5));al=mix(al,uSand*.7,vU.y*vU.y*.35*b.g);float sh=shadow(vP+N*.8,.0010);float bl=max(dot(-N,uSun),0.);vec3 L=lit(al,N,.9,0.,.9,vP,sh)+al*uSunC*bl*.38*shadow(vP-N*.8,.001);gl_FragColor=vec4(haze(L,vP),1.);}`;
+export const clothF=COMMON+SHAD+`uniform float uFade;varying vec3 vN,vP,vC;varying vec2 vU;void main(){vec4 b=texture2D(tN,vU*.7),c=texture2D(tN,vU*vec2(2.6,3.3));if(uFade<.995&&fract(dot(floor(gl_FragCoord.xy),vec2(.7548,.5698)))>uFade)discard;{float e=texture2D(tN,vec2(vU.x*.55,.3)).r*.62+texture2D(tN,vec2(vU.x*1.9,.7+vU.y*.08)).g*.38,q=vU.y+.34*(e-.38);if(q>.93||(vU.y>.62&&c.r>1.12-.36*smoothstep(.6,1.,vU.y)))discard;float s=min(vU.x,1.-vU.x);if(s<.035*vU.y*smoothstep(.35,.7,b.g))discard;}
+  vec3 N=normalize(vN);{vec3 T=normalize(dFdx(vP)*dFdy(vU.y)-dFdy(vP)*dFdx(vU.y)+1e-5);float f=vU.x*34.+3.*sin(vU.y*4.+vU.x*7.)+3.*b.r;N=normalize(N+T*sign(dFdx(vU.x)*dFdy(vU.y)-dFdy(vU.x)*dFdx(vU.y))*cos(f)*.42*(1.-.45*vU.y));}if(!gl_FrontFacing)N=-N;vec3 al=vC*vC*(.65+.7*b.r+.25*(c.g-.5));al=mix(al,uSand*.7,vU.y*vU.y*.35*b.g);float sh=shadow(vP+N*.8,.0010);float bl=max(dot(-N,uSun),0.);vec3 L=lit(al,N,.9,0.,.9,vP,sh)+al*uSunC*bl*.38*shadow(vP-N*.8,.001);gl_FragColor=vec4(haze(L,vP),1.);}`;
 export const skyV=`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`;
 export const skyF=COMMON+`uniform float uCl,uRidge,uKm,uSky;uniform vec2 uKg;uniform sampler2D tK0,tK1;varying vec3 vD;
 vec3 pic(vec3 t){t=t*t*(.3+.7*t);return t/(1.06-.78*max(t.r,max(t.g,t.b)));}
