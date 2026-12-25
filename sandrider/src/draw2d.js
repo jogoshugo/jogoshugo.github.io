@@ -213,7 +213,7 @@ function drawWorm(pts,rh,p,mouth,pale){const n=pts.length;const skin=pale===2?[2
   ctx.fillStyle='rgba(255,140,40,.35)';ctx.beginPath();ctx.ellipse(rh*0.42,0,rh*0.14,rh*0.4,0,0,7);ctx.fill();ctx.restore()}
 function drawHero(p){const x=P.x,y=P.y;if(P.inv>0&&P.state!=='ride'&&Math.floor(P.inv*12)%2)ctx.globalAlpha=0.45;
   ctx.save();ctx.translate(x,y);ctx.scale(1.2*(P.face<0?-1:1),1.2);const a=P.anim;
-  const cloak='#4f3a2c',cloakHi='#6e5340',skin='#c89a72',scarf='#2f6fc4',boots='#2a1d15';
+  const cloak='#4f3a2c',cloakHi='#6e5340',skin='#c89a72',scarf='#8a5a30',boots='#2a1d15';
   const slide=P.slide>0&&P.ground&&P.state==='run',ride=P.state==='ride',air=!P.ground&&!ride;
   if(slide){ctx.rotate(-0.9);ctx.translate(-4,2)}
   // legs
