@@ -82,7 +82,7 @@ class Worm{constructor(hi){this.P=arr(48,v4);const u=this.u={uP:{value:this.P},u
   set(pts,open,ring){this.b.visible=true;const n=pts.length;let len=0;for(let i=0;i<48;i++){const f=i/47*(n-1),j=Math.min(n-2,f|0),t=f-j,a=pts[j],b=pts[j+1],o=this.P[i];o.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t);if(i)len+=Math.hypot(o.x-this.P[i-1].x,o.y-this.P[i-1].y,o.z-this.P[i-1].z)}
     for(let i=40;i<48;i++)this.P[i].w*=Math.sqrt((47.2-i)/7.2);const r=this.P[0].w;this.u.uRing.value=Math.max(.05,Math.round(len/(r*.44))/47);const a=this.P[0],b=this.P[2];_v.set(a.x-b.x,a.y-b.y,a.z-b.z).normalize();const h=this.h;h.m.visible=true;_q.setFromUnitVectors(_w.set(1,0,0),_v).multiply(FLIP);h.m.matrix.compose(_p.set(a.x,a.y,a.z),_q,_s.setScalar(r*1.0));h.B[0].identity();
     for(let j=0;j<3;j++){const u=j*2*PI/3+PI/2;_m.makeRotationAxis(_w.set(0,-Math.sin(u),Math.cos(u)),open*.95);const B=h.B[1+j];const y=Math.cos(u)*.95,z=Math.sin(u)*.95;B.makeTranslation(0,y,z).multiply(_m).multiply(_m2.makeTranslation(0,-y,-z))}}}
-const _m2=new T.Matrix4(),FLIP=new T.Quaternion(1,0,0,0);const worms=[new Worm(1),new Worm(1),new Worm(1)],farW=new Worm(1),eels=arr(5,()=>new Worm(0));let wn=0,en=0;for(const e of eels)e.h.m.userData.small=1;
+const _m2=new T.Matrix4(),FLIP=new T.Quaternion(1,0,0,0);const worms=[new Worm(1),new Worm(1),new Worm(1)],farW=new Worm(1),eels=arr(5,()=>new Worm(0));let wn=0,en=0;for(const e of eels)e.h.m.userData.small=1;farW.b.userData.far=farW.h.m.userData.far=1;
 // ---- smoke, dust, sparks and glows
 const FX=1100,fxg=new T.InstancedBufferGeometry();{const q=new T.PlaneGeometry(2,2);fxg.setAttribute('position',q.attributes.position);fxg.setAttribute('uv',q.attributes.uv);fxg.setIndex(q.index)}
 const fa=['pa','pb','pc'].map(k=>{const a=new T.InstancedBufferAttribute(new Float32Array(FX*4),4).setUsage(T.DynamicDrawUsage);fxg.setAttribute(k,a);return a}),fd=new T.InstancedBufferAttribute(new Float32Array(FX*3),3).setUsage(T.DynamicDrawUsage);fxg.setAttribute('pd',fd);
@@ -128,7 +128,7 @@ export function project(x,y){_v.set(x-ox,GY-y,0).applyMatrix4(vp);return[(_v.x*.
 let ox=0;const shCam=new T.OrthographicCamera(-1,1,1,-1,1,3000);
 function shadows(){const w=W*.5*C.zoom,sx=w*.88+150,sy=235*C.zoom;shCam.left=-sx;shCam.right=sx;shCam.top=sy;shCam.bottom=-sy;shCam.updateProjectionMatrix();const c=_v.set(W*C.cx,62+C.y*.5,10);shCam.position.copy(c).addScaledVector(U.uSun.value,1400);shCam.lookAt(c);shCam.updateMatrixWorld();
   U.uShM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(shCam.projectionMatrix).multiply(shCam.matrixWorldInverse);
-  const keep=[];for(const o of scene.children){keep.push(o.visible);const d=o.userData.d;if(!d)o.visible=false;else{o.userData.m=o.material;o.material=d}}
+  const keep=[];for(const o of scene.children){keep.push(o.visible);const d=o.userData.d;if(d){o.userData.m=o.material;o.material=d}if(!d||bigBusy&&o.userData.far)o.visible=false}
   R.setRenderTarget(shRT);R.clear();R.render(scene,shCam);scene.children.forEach((o,i)=>{o.visible=keep[i];if(o.userData.d)o.material=o.userData.m})}
 // ---- the scene, frame by frame
 const seenB=new WeakSet(),seenF=new WeakMap(),was={ground:true,ride:false,slide:0};let lt=0,bossOut=null,thrown=new WeakSet();
@@ -160,25 +160,77 @@ function flyer(x,y,z,ry,s,t,beat=1,pitch=0){M.flyer.add(x,y,z,0,ry,pitch,s);cons
 function smoke(x,y,z,s,k,vx){if(puffs.length<PF*.75)puff(x,y,z,{vx:vx??rnd(-30,4),vy:rnd(24,60)*k,vz:rnd(-14,14),s,gr:s*.75,ml:rnd(2.2,3.8),a:.42,g:-8,dr:.35,c:L.night>.5?[.10,.10,.12]:[L.hor[0]*.55+.05,L.hor[1]*.5+.04,L.hor[2]*.48+.04]})}
 // ---- things that happen on the horizon while you run past (only to look at; nothing here touches the game)
 const acts=new Map(),across=(x,z)=>{const k=C.D*C.zoom;return(x-W/2-(k-z)*Math.tan(C.yaw))/(W*(k-z)/k/2)}; // -1 left edge of the picture, 1 right edge
-let bigBusy=0;const every=(dt,n)=>Math.random()<dt*n;
+let bigBusy=0,focus=[0,0,0,1];const every=(dt,n)=>Math.random()<dt*n;
 const act=(c,x,z,at)=>{let a=acts.get(c);if(!a){if(G.mode==='title'||G.arena||G.boss||across(x,z)>at)return-1;acts.set(c,a={t:0,f:{}});if(acts.size>8)acts.delete(acts.keys().next().value)}return a};
 const cloud=(x,y,z,s,o={})=>puff(x+rnd(-1,1)*s,y+rnd(0,.4)*s,z+rnd(-.3,.7)*s,{vx:rnd(-.7,.7)*s,vy:rnd(.2,1.3)*s,vz:rnd(-.3,.6)*s,s:s*rnd(.28,.5),gr:s*.3,ml:rnd(1.5,3),a:.62,g:s*.4,dr:1,...o});
-// a worm under the harvester opens its mouth, closes it over the machine and sinks back
-function feast(c,x,z,s,t,dt,ry){const a=act(c,x,z,.62),g=hgt(x,z)-7,Rw=s*49;if(a===-1){M.harvester.add(x,g+1.2*Math.sin(t*1.7),z,0,ry,0,s);if(every(dt,7))smoke(x-57*s*Math.cos(ry),g+63*s,z,s*3.4,1);return}
-  a.t+=dt;const q=a.t;const head=lerp(-Rw*1.6,Rw*.42,sm(.7,2.3,q))-Rw*3.0*sm(2.9,4.9,q)**1.3,open=1.25*(1-sm(1.7,2.7,q))+.05+.05*Math.sin(q*9);
-  if(q<4.9){bigBusy=2;const pts=[];for(let i=0;i<40;i++){const d=i*Rw*.11,w=Math.sin(q*1.5-i*.12)*Rw*.05;pts.push([x+w-i*i*.12*s*.1,g+head-d,z+w*.4,Rw*(1-.10*Math.exp(-i*.35))])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,open,1)}
-  const up=Math.max(0,head+Rw*.10),sh=q<1.5?sm(0,1,q)*2.2*s*.4:0;if(q<3.9){const dn=q>1.3?sm(1.3,2.9,q):0;M.harvester.add(x+rnd(-sh,sh),g+(q>2.7?head-Rw*.15:Math.min(up*.55,Rw*.40))-dn*s*4,z,.10*dn,ry,-.42*dn,s*(1-.22*dn))}
-  if(q<5.4)for(let i=0;i<(MOB?1:2);i++)if(every(dt,q<.7?22:42)){const an=rnd(0,2*PI),e=Rw*rnd(.95,1.25);cloud(x+Math.cos(an)*e,g+2,z+Math.sin(an)*e*.6,Rw*(q<.7?.22:.42),{vy:rnd(.3,1.4)*Rw*(q<.7?.25:.5)})}
-  if(q>1.6&&q<2.9&&every(dt,26)){spr(x+rnd(-1,1)*Rw*.6,g+head+rnd(0,.5)*Rw,z+Rw*.5,Rw*.16,3.4,1.5,.4,.9,1);puff(x+rnd(-1,1)*Rw*.7,g+head+rnd(0,.4)*Rw,z+Rw*.4,{vx:rnd(-1,1)*Rw,vy:rnd(.2,1)*Rw,s:s*.9,gr:0,ml:rnd(.5,1.1),a:1,k:1,c:[3.2,1.3,.32],g:Rw*1.6,dr:.5})}
-  if(q>2.2&&q<4.4&&every(dt,8))smoke(x+rnd(-.4,.4)*Rw,g+Math.max(0,head)+Rw*.3,z,s*5,1.6);
-  if(q>4.6&&every(dt,q<9?3:0))cloud(x+rnd(-1,1)*Rw,g,z,Rw*.25,{vy:rnd(10,60)})}
-// a worm leaps through a city: every tower it hits leans over and sinks in its own dust
-function ruin(c,x,z,s,t,dt){const a=act(c,x,z,.86),q=a===-1?-9:(a.t+=dt),sp=108*s,g0=hgt(x,z),h=c*3.1,u=(q-.7)/1.55,Rw=s*27;
-  for(let i=0;i<3;i++){const tx=x+(1-i)*sp,tz=z+(i%2)*40,p=clamp((u-i)/1.25,0,1),e=p*p*(3-2*p);if(p<1)M['town'+(i&1)].add(tx+(p>0?rnd(-3,3):0),Math.min(hgt(tx,tz),g0+40)-18-e*s*100,tz,.12*e,.12*(i-1)+hsh(h+i)*.12,(i===1?-1:1)*-.42*e,s,s*(1.15+.25*hsh(h+i*6.1)),s);
-    if(p>0&&p<1){for(let n=0;n<(MOB?1:2);n++)if(every(dt,46))cloud(tx+rnd(-1,1)*s*42,g0+rnd(0,1-p)*s*45,tz+s*25,s*24);if(every(dt,16))puff(tx+rnd(-30,30)*s,g0+rnd(20,70)*s*(1-p),tz+s*20,{vx:rnd(-60,60)*s*.6,vy:rnd(10,60)*s*.6,s:s*1.1,gr:0,ml:rnd(.7,1.5),a:1,k:1,c:[2.8,1.1,.3],g:s*70,dr:.4})}
-    if(p>=1&&q<16){if(every(dt,1.6))smoke(tx,g0+4*s,tz,s*4,1.2,-16);spr(tx,g0+5*s,tz+s*20,s*(16+3*Math.sin(t*9+i)),1.7,.6,.14,.5,1)}
-    if(p>0)for(let n=0;n<5;n++)M['rock'+(n&3)].add(tx+(hsh(n+i*7)-.5)*s*85,g0-6+s*3*p,tz+s*(12+16*hsh(n*3+i)),n,n*2,i,s*.5*p)}
-  if(u>-.3&&u<3.6){bigBusy=2;const pts=[];for(let i=0;i<48;i++){const w=u-i*.026,m=w<0?w:w<2?Math.abs(Math.sin(w*PI)):2-w,k=w>0&&w<2?m*1.28-.28:-.28+Math.min(0,m)*1.2;pts.push([x+sp-w*sp,g0+k*s*100,z+s*(16+10*Math.sin(w*2)),wormR(i,48,Rw)])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,.95,1)}}
+// A worm opens its mouth under the harvester. The machine is longer than the mouth is wide, so the sand gives way under its tail first: it tips up, slides down the throat, and only then the jaws close.
+function feast(c,x,z,s,t,dt,ry){const a=act(c,x,z,.66),g=hgt(x,z)-7,Rw=s*66;if(a===-1){M.harvester.add(x,g+1.2*Math.sin(t*1.7),z,0,ry,0,s);if(every(dt,7))smoke(x-57*s*Math.cos(ry),g+63*s,z,s*3.4,1);return}
+  a.t+=dt;focus=[x,g+Rw*.8,z,Rw*2.0];const q=a.t,cr=Math.cos(ry),sr=Math.sin(ry);
+  // height of the rim of the mouth over the sand; the jaws lie flat until the machine stands on end inside the ring
+  const rim=lerp(-Rw*.62,Rw*.34,sm(1.75,2.9,q))-Rw*2.7*sm(3.45,5.5,q),open=lerp(1.42,-.15,sm(2.15,3.3,q))+(q>3.2?.03*Math.sin(q*11):0);
+  const tilt=.07*sm(.5,.8,q)-.05*sm(.8,1.05,q)+1.34*sm(.95,2.0,q)**1.4,fall=s*(9*sm(.7,1.1,q)+(q>1.75?70*Math.min(1.35,q-1.75)**2:0)),shake=q<2?s*.5*sm(0,.8,q):0;
+  // middle of the machine (model: 160 long, 62 high, standing on its origin)
+  const my=g+31*s-fall+s*20*Math.sin(tilt),mx=-31*s*Math.sin(tilt),ox_=x+rnd(-shake,shake)-mx*cr,oy=my-31*s*Math.cos(tilt),oz=z+mx*sr;
+  if(q<3.4){M.harvester.add(ox_,oy,oz,0,ry,tilt,s);if(q>1.3)M.harvester.skip=1} // its flat shadow only fits while it stands on the sand
+  if(q>1.2&&rim>-Rw*2.1&&q<5.5){bigBusy=2;const pts=[];for(let i=0;i<40;i++){const d=i*Rw*.09;pts.push([x+Math.sin(q*1.3)*i*Rw*.002,g+rim-d,z-i*Rw*.004,Rw])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,open,1)}
+  // sand: first a boiling ring, then it pours in where the tail goes down, then the jaws throw it up
+  if(q<5.6)for(let i=0;i<(MOB?1:2);i++)if(every(dt,q<.9?20:q<3.4?34:44)){const an=rnd(0,2*PI),e=Rw*rnd(1,1.3),k=q<.9?.16:q<3.5?.27:.36;cloud(x+Math.cos(an)*e,g+2,z+Math.sin(an)*e*.55,Rw*k,{vy:rnd(.25,1.1)*Rw*(q<.9?.2:.36),a:.5})}
+  if(q>.9&&q<2.4&&every(dt,40))cloud(x-cr*s*rnd(20,85),g,z+sr*s*50+s*rnd(10,34),Rw*.24,{vy:rnd(.2,.8)*Rw*.5});
+  if(q>.9&&q<3.1&&every(dt,24)){const u=rnd(-60,75)*s,px=ox_+u*Math.cos(tilt)*cr,py=oy+u*Math.sin(tilt)+s*20;if(py>g)puff(px,py,oz+s*26,{vx:rnd(-.5,.5)*Rw,vy:rnd(.1,.8)*Rw,s:s*.8,gr:0,ml:rnd(.4,1),a:1,k:1,c:[3.2,1.3,.32],g:Rw*1.6,dr:.5})}
+  if(q>1&&q<3.2&&every(dt,10))smoke(ox_+60*s*Math.cos(tilt)*cr,oy+60*s*Math.sin(tilt)+20*s,oz,s*5,1.4);
+  if(q>5.4&&q<10&&every(dt,3))cloud(x+rnd(-1,1)*Rw,g,z,Rw*.2,{vy:rnd(10,60)})}
+// ---- a city that can fall: its houses are taken apart once, so that each can be hit, topple and break on its own
+const blocks={};function houses(k){if(blocks[k])return blocks[k];const G_=model(k),pm=G_.getAttribute('pm'),nm=G_.getAttribute('nm'),ca=G_.getAttribute('ca'),an=G_.getAttribute('an'),ix=G_.index.array,S_=META[k].s/32767,par=[],find=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},key=new Map(),id=[];
+  for(let i=0;i<pm.count;i++){const q=pm.getX(i)+','+pm.getY(i)+','+pm.getZ(i);if(!key.has(q)){key.set(q,par.length);par.push(par.length)}id.push(key.get(q))}
+  for(let i=0;i<ix.length;i+=3){par[find(id[ix[i]])]=find(id[ix[i+1]]);par[find(id[ix[i]])]=find(id[ix[i+2]])}
+  const P_=new Map();for(let i=0;i<pm.count;i++){const r=find(id[i]);let p=P_.get(r);if(!p)P_.set(r,p={lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9],r});const v=[pm.getX(i)*S_,pm.getY(i)*S_,pm.getZ(i)*S_];for(let j=0;j<3;j++){p.lo[j]=Math.min(p.lo[j],v[j]);p.hi[j]=Math.max(p.hi[j],v[j])}}
+  const all=[...P_.values()],wide=p=>p.hi[0]-p.lo[0],wall=all.filter(p=>wide(p)>100),main=all.filter(p=>wide(p)<100&&wide(p)>7&&p.lo[1]<2&&p.hi[1]>8&&p.lo[2]<29).map(p=>({...p,tri:[]})),own=new Map();
+  // windows, roofs, domes and chimneys go with the house they stand on
+  for(const h of main)own.set(h.r,h);
+  for(const p of all.sort((a,b)=>a.lo[1]-b.lo[1])){if(own.has(p.r)||wall.includes(p))continue;const m=[0,1,2].map(j=>(p.lo[j]+p.hi[j])/2);if(p.lo[2]>29&&p.lo[1]<1&&wide(p)<14){own.set(p.r,-1);continue}
+    // first look for what it stands on (a dome on a chimney goes with the chimney), then for the nearest house
+    let b=null,bd=3;for(const u of all)if(u!==p&&own.has(u.r)&&own.get(u.r)!==-1&&m[0]>u.lo[0]-.5&&m[0]<u.hi[0]+.5&&m[2]>u.lo[2]-.5&&m[2]<u.hi[2]+.5){const d=Math.abs(p.lo[1]-u.hi[1]);if(d<bd){bd=d;b=own.get(u.r)}}
+    if(!b){bd=1e9;for(const h of main){const d=Math.hypot(Math.max(0,h.lo[0]-m[0],m[0]-h.hi[0]),Math.max(0,h.lo[2]-m[2],m[2]-h.hi[2]))*3+Math.max(0,p.lo[1]-h.hi[1]);if(d<bd){bd=d;b=h}}}own.set(p.r,b)}
+  let any=0;for(let i=0;i<ix.length;i+=3){const b=own.get(find(id[ix[i]]));if(b&&b!==-1)b.tri.push(ix[i],ix[i+1],ix[i+2]);else if(wall.some(w=>w.r===find(id[ix[i]])))any=ix[i]}
+  const out=main.filter(h=>h.tri.length).map(h=>{const g=new T.BufferGeometry();for(const n of['pm','nm','ca','an'])g.setAttribute(n,G_.getAttribute(n));g.setIndex(h.tri);const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const i of h.tri)[pm.getX(i),pm.getY(i),pm.getZ(i)].forEach((v,j)=>{lo[j]=Math.min(lo[j],v*S_);hi[j]=Math.max(hi[j],v*S_)});return{g,lo,hi:[hi[0],Math.min(hi[1],h.hi[1]+4),hi[2]]}});
+  // the town wall, in eight pieces
+  for(let n=0;n<8;n++){const x0=-67+n*16.75,b=new T.BoxGeometry(16.4,9+(n%3),4),p=b.attributes.position,q=b.attributes.normal,N=p.count,A=new Int16Array(N*4),B=new Int8Array(N*4),C_=new Uint8Array(N*4),D=new Uint8Array(N*4);for(let i=0;i<N;i++){A.set([(p.getX(i)+x0+8.4)/S_,(p.getY(i)+(9+n%3)/2)/S_,(p.getZ(i)+33)/S_,pm.getW(any)],i*4);B.set([q.getX(i)*127,q.getY(i)*127,q.getZ(i)*127,nm.array[any*4+3]],i*4);for(let j=0;j<4;j++){C_[i*4+j]=ca.array[any*4+j];D[i*4+j]=an.array[any*4+j]}}
+    const g=new T.BufferGeometry();g.setAttribute('pm',new T.BufferAttribute(A,4));g.setAttribute('nm',new T.BufferAttribute(B,4,true));g.setAttribute('ca',new T.BufferAttribute(C_,4,true));g.setAttribute('an',new T.BufferAttribute(D,4));g.setIndex(b.index);out.push({g,lo:[x0+.2,0,31],hi:[x0+16.6,9+n%3,35]})}
+  return blocks[k]=out}
+// the way of the worm, in town units: up outside the walls, over and down into the houses, up again in the middle, over and down for good
+const WAY=(()=>{const p=[],go=(x,y)=>p.push([x,y]);for(let y=-330;y<0;y+=6)go(214,y);for(let a=0;a<=PI;a+=.06)go(146+68*Math.cos(a),92*Math.sin(a));for(let y=-4;y>-46;y-=6)go(78,y);for(let a=0;a<=PI;a+=.12)go(44+34*Math.cos(a),-46-34*Math.sin(a));for(let y=-46;y<0;y+=6)go(10,y);for(let a=0;a<=PI;a+=.06)go(-58+68*Math.cos(a),92*Math.sin(a));for(let y=-4;y>-520;y-=6)go(-126,y);let l=0;return p.map((q,i)=>{if(i)l+=Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]);return[...q,l]})})();
+const way=d=>{let a=0,b=WAY.length-1;d=clamp(d,0,WAY[b][2]);while(b-a>1){const m=(a+b)>>1;if(WAY[m][2]<=d)a=m;else b=m}const A=WAY[a],B=WAY[b],u=(d-A[2])/(B[2]-A[2]||1);return[lerp(A[0],B[0],u),lerp(A[1],B[1],u)]};
+const RW=25,SP=6.6,cityM=new Map();let cityMat=null;
+function ruin(c,x,z,s,t,dt){const a=act(c,x,z,.80),on=a!==-1,g0=hgt(x,z)-4;let S_=cityM.get(c);
+  if(!S_){for(const[k,o]of cityM){for(const h of o.h)scene.remove(h.m);cityM.delete(k)}cityMat??=mat(S.modelV,S.modelF,mu('town0',{}));S_={h:[],d:300,k:0};
+    for(let i=0;i<3;i++){const u=1-i,k='town'+(i&1),sy=1.12+.2*hsh(c+i*6.1);for(const b of houses(k)){const m=add(b.g,cityMat,1);m.matrixAutoUpdate=false;const cx=(b.lo[0]+b.hi[0])/2,cz=(b.lo[2]+b.hi[2])/2,h=b.hi[1]*sy;S_.h.push({m,sy,c0:[cx,b.hi[1]/2,cz],p:V(cx+u*122,h/2,cz+(i%2)*6),v:V(),q:new T.Quaternion(),w:V(),e:[(b.hi[0]-b.lo[0])/2,h/2,(b.hi[2]-b.lo[2])/2],st:0,wait:0,ax:V(),an:0,av:0,r:hsh(c*3+S_.h.length*1.7)})}}cityM.set(c,S_)}
+  S_.seen=2;focus=[x,g0+s*50,z,s*130];if(on)a.t+=dt;const q=on?a.t:0,wx=u=>x+u*s;
+  // the worm moves at an even pace; steps are kept short so that it never jumps through a house
+  if(on&&q>.5&&q<14){const n=Math.max(1,Math.ceil(dt/.017)),h=dt/n;for(let i=0;i<n;i++){S_.d+=142*h;fallCity(S_,h,x,g0,z,s)}
+    const D=S_.d,L_=47*SP;if(D-L_<WAY[WAY.length-1][2]-150){bigBusy=2;const pts=[];for(let i=0;i<48;i++){const w=way(D-i*SP);pts.push([wx(w[0]),g0+w[1]*s,z+s*3,wormR(i,48,RW*s)])}farW.u.uSkin.value.set(...L.rock.map((v,i)=>v*.45+L.sand[i]*.30));farW.u.uFlash.value=0;farW.set(pts,way(D)[1]>8?.95:.35,1);
+      // sand flies wherever the body goes through the ground
+      for(let i=1;i<48;i++){const A=way(D-i*SP),B=way(D-(i-1)*SP);if((A[1]>0)!==(B[1]>0)&&every(dt,MOB?14:26))cloud(wx(A[0])+rnd(-1,1)*RW*s,g0,z+s*rnd(5,30),RW*s*(i<8?.8:.45),{a:.55})}}}
+  if(on&&q<.95&&q>.2&&every(dt,26))cloud(wx(214)+rnd(-1,1)*RW*s,g0,z+s*rnd(-5,25),RW*s*.4);
+  let i=0;for(const o of S_.h){const m=o.m;m.visible=true;_m.makeTranslation(-o.c0[0],-o.c0[1],-o.c0[2]);m.matrix.compose(_p.set(wx(o.p.x),g0+o.p.y*s,z+o.p.z*s),o.q,_s.setScalar(s));m.matrix.multiply(_m2.makeScale(1,o.sy,1)).multiply(_m);if(o.st===3&&(i++%5===0)&&q<18&&every(dt,.8))smoke(wx(o.p.x),g0+4*s,z+o.p.z*s,s*3,1.1,-14)}
+  if(!on&&every(dt,1.5))smoke(x+rnd(-90,90)*s,g0+45*s,z,18,1.2,-20)}
+// st 0 stands, 1 topples over its foot, 2 flies, 3 lies in the sand
+function fallCity(S_,h,x,g0,z,s){const D=S_.d,pts=[];for(let i=0;i<34;i++){const w=way(D-i*SP);if(w[1]>-RW*1.1)pts.push(w)}const hd=way(D),h2=way(D-3),vx=(hd[0]-h2[0])*47,vy=(hd[1]-h2[1])*47;
+  // the ground shakes when the head goes through it: weak houses near by lean over a little later
+  const cross=S_.y!==undefined&&(S_.y>0)!==(hd[1]>0);S_.y=hd[1];
+  const dust=(o,k)=>cloud(x+o.p.x*s+rnd(-1,1)*o.e[0]*s,g0,z+(o.p.z+o.e[2])*s,s*19*k,{a:.55,ml:rnd(2,4),vy:rnd(5,18)*s});
+  for(const o of S_.h){if(cross&&o.st===0&&!o.wait){const d=Math.abs(o.p.x-hd[0]);if(d<52&&o.r<.82||o.r<.15)o.wait=.12+d*.009+o.r*.5}
+    // touch: the nearest point of the house to the worm's body
+    if(o.st<3||o.p.y>-o.e[1])for(const w of pts){const ex=o.st===0||o.st===1?o.e[0]:Math.min(o.e[0],o.e[1]),ey=o.st===0?o.e[1]:Math.min(o.e[0],o.e[1]),dx=clamp(w[0],o.p.x-ex,o.p.x+ex)-w[0],dy=clamp(w[1],o.p.y-ey,o.p.y+ey)-w[1],dz=clamp(.5,o.p.z-o.e[2],o.p.z+o.e[2])-.5,l=Math.hypot(dx,dy,dz);if(l>=RW)continue;
+      const nx=l>1?dx/l:Math.sign(o.p.x-w[0])||1,ny=l>1?dy/l:.3,nz=l>1?dz/l:0,push=RW-l;if(o.st!==2){o.st=2;o.v.set(vx*.35+nx*30,Math.min(42,Math.max(0,vy)*.26+16*o.r),nz*26+(o.r-.5)*20);o.w.set((o.r<.5?-1:1)*(.8+1.6*o.r),(o.r-.5)*1.5,-Math.sign(vx*.35+nx*30||1)*(1.3+1.8*o.r));for(let n=0;n<(MOB?2:4);n++)dust(o,1)}
+      o.p.x+=nx*push*.6;o.p.y+=ny*push*.6;o.p.z+=nz*push*.6;if(vy<-20&&w[1]<30&&Math.abs(w[0]-o.p.x)<RW)o.under=1;o.v.x+=nx*push*4*h*60*.2;o.v.z+=nz*push*4*h*60*.2}
+    if(o.wait>0&&o.st===0){o.wait-=h;if(o.wait<=0){o.st=1;const side=Math.sign(o.p.x-hd[0])||1;o.dx=o.r>.6?0:side;o.dz=o.r>.6?1:0;o.an=.02;o.av=.12;o.b=o.p.clone();o.wait=-1}}
+    if(o.st===1){const H=o.e[1],W_=o.dx?o.e[0]:o.e[2];o.av+=Math.sin(o.an)*42/H*h*1.6+.25*h;o.an+=o.av*h;const c_=Math.cos(o.an),n_=Math.sin(o.an),k=o.dx||1;/* round the lower edge on the falling side */const lx=-W_*c_+H*n_,ly=W_*n_+H*c_;const off=W_+lx;if(o.dx){o.p.x=o.b.x+k*off;o.q.setFromAxisAngle(_w.set(0,0,1),-k*o.an)}else{o.p.z=o.b.z+off;o.q.setFromAxisAngle(_w.set(1,0,0),o.an)}o.p.y=ly-o.an*o.an*1.1;if(every(h,9))dust(o,.7);if(o.an>1.5){o.st=3;o.sink=o.e[0]*.7;for(let n=0;n<(MOB?2:5);n++)dust(o,1.1)}}
+    if(o.st===2){o.v.y-=80*h;o.p.addScaledVector(o.v,h);const wl=o.w.length();if(wl>1e-3)o.q.premultiply(_q.setFromAxisAngle(_w.copy(o.w).divideScalar(wl),wl*h));
+      // how far the turned block reaches down
+      const E=o.e,Q=o.q,low=Math.abs(2*(Q.x*Q.y+Q.w*Q.z))*E[0]+Math.abs(1-2*(Q.x*Q.x+Q.z*Q.z))*E[1]+Math.abs(2*(Q.y*Q.z-Q.w*Q.x))*E[2];
+      if(!o.under&&o.p.y<low*.72){o.p.y=low*.72;if(o.v.y<-30)for(let n=0;n<(MOB?1:3);n++)dust(o,1);o.v.y=o.v.y<-40?-o.v.y*.12:0;o.v.x*=Math.exp(-h*7);o.v.z*=Math.exp(-h*7);o.w.multiplyScalar(Math.exp(-h*8));if(o.v.lengthSq()<9&&o.w.lengthSq()<.02){o.st=3;o.sink=low*.35}}
+      if(o.under&&o.p.y<-low-6){o.st=3;o.sink=0}}
+    if(o.st===3&&o.sink>0){const k=Math.min(o.sink,h*2);o.sink-=k;o.p.y-=k}}}
 // two bands with swords on the near dunes
 const FN_=MOB?6:10,band=[],rear=[];const troop=()=>{if(!band.length)for(let i=0;i<FN_;i++){const f=new Fighter(),m=new One('nomad',{skin:i%2?'nomad':'runner',rk:1.55});m.u.uB.value=f.M;m.m.userData.d.uniforms.uB.value=f.M;band.push({f,m})}if(!rear.length)for(let i=0;i<(MOB?4:8);i++){const m=new One('nomad',{skin:i%2?'nomad':'runner',rk:1.55,noCast:1});m.u.uB.value=band[(i+2)%FN_].f.M;rear.push(m)}return band};let fightOn=false;
 function battle(c,x,t,dt){const near=across(x,-400);if(near<-2.2||near>2.6)return;
@@ -190,12 +242,12 @@ function battle(c,x,t,dt){const near=across(x,-400);if(near<-2.2||near>2.6)retur
       if(f.clash&&s===0)for(let n=0;n<7;n++)puff(px,hgt(px,pz)+31,pz+6,{vx:rnd(-90,90),vy:rnd(-20,110),vz:rnd(-40,40),s:rnd(.8,1.5),gr:0,ml:rnd(.2,.45),a:1,k:1,c:[3.6,2.2,.8],g:260});if(every(dt,2.5))puff(fx,y+2,fz,{vx:rnd(-20,20),vy:rnd(6,26),s:3,gr:12,ml:.9,a:.4})}}
   // a second row farther back repeats the same duels
   for(let i=0;i<rear.length;i++){const p=i>>1,o=i%2?-1:1,q=hsh(c*5.1+p*3.3),ax=(q-.5)*1.6,px=x-250+p*(MOB?330:165)+q*60,pz=-590-q*110-(p%2)*60,cx=Math.cos(ax)*21*o,cz=Math.sin(ax)*21*o;stand(rear[i],px+cx,pz+cz,Math.atan2(-cx,-cz));sword(rear[i],rear[i].u.uB.value)}}
-function sights(t,dt){bigBusy=Math.max(0,bigBusy-1);if(G.mode==='title'||G.dist<30)acts.clear();fightOn=false;scenery(t,dt);if(!fightOn){for(const b of band)b.m.hide();for(const m of rear)m.hide()}}
+function sights(t,dt){bigBusy=Math.max(0,bigBusy-1);if(G.mode==='title'||G.dist<30)acts.clear();fightOn=false;scenery(t,dt);for(const[k,o]of cityM)if(--o.seen<1){for(const q of o.h)scene.remove(q.m);cityM.delete(k)}if(!fightOn){for(const b of band)b.m.hide();for(const m of rear)m.hide()}}
 function scenery(t,dt){harvX=1e9;const tg=G.mode==='title'?1:0;tiZ=tiZ===null?tg:tiZ+(tg-tiZ)*(1-Math.exp(-dt*1.5));const k=C.D*C.zoom,z0=-1000,mid=ox+W/2+(k+1000)*Math.tan(C.yaw),half=2400,a=Math.floor((mid-half-2600)/SIGHT),b=Math.ceil((mid+half+1200)/SIGHT);
   for(let c=Math.max(0,a);c<=b;c++){const h=hsh(c*4.7+2.1),h2=hsh(c*8.3+5.5),kind=[0,4,5,1,6,4,0,2][c%8],wx=c*SIGHT+(c?h*500:760);
     if(!seen.has(c))seen.set(c,t);const age=t-seen.get(c);if(seen.size>12)for(const q of seen.keys())if(q<a-1||q>b+1)seen.delete(q);
     if(kind===4){battle(c,X(wx+500),t,dt);continue}
-    if(kind===5){const z=-1750-h2*200,s=6.6,x=X(wx+900);if(x<-2600||x>4400)continue;harvX=x;feast(c,x,z,s,t,dt,.24-.5*h);const a=acts.get(c),q=a?a.t:0;for(let i=0;i<9;i++){const o=i%2?1:-1,r0=hsh(c+i*3.3),px=x+(o*(150+r0*260))+o*Math.max(0,q-.2-r0*.4)*150,pz=z+430+r0*90;M.folk.add(px,hgt(px,pz)+(q>.2?Math.abs(Math.sin(t*13+i))*3:0),pz,0,q>.2?o*PI/2:i,q>.2?.18*o:0,1.25)}continue}
+    if(kind===5){const z=-1750-h2*200,s=6.6,x=X(wx+900);if(x<-2600||x>4400)continue;harvX=x;feast(c,x,z,s,t,dt,.24-.5*h);const a=acts.get(c),q=a?a.t:0;for(let i=0;i<9;i++){const o=i%2?1:-1,r0=hsh(c+i*3.3),px=x+(o*(860+r0*230))+o*Math.max(0,q-.2-r0*.4)*150,pz=z+260+r0*150;M.folk.add(px,hgt(px,pz)+(q>.2?Math.abs(Math.sin(t*13+i))*3:0),pz,0,q>.2?o*PI/2:i,q>.2?.18*o:0,1.25)}continue}
     if(kind===6){const x=X(wx+1100);if(x<-3400||x>5600)continue;ruin(c,x,-2150,5.4,t,dt);continue}
     if(kind===0){ // the harvester at work, flyers around it, men on the sand
       const z=-1180-h2*420-tiZ*1000,s=5.9,x=X(wx+age*9+tiZ*330),g=hgt(x,z)-7,ry=.24-.5*h,cs=Math.cos(ry),sn=Math.sin(ry);if(x<-1500||x>3000)continue;harvX=x;const at=(lx,ly,lz)=>[x+(lx*cs+lz*sn)*s,g+ly*s,z+(-lx*sn+lz*cs)*s];
@@ -306,10 +358,10 @@ export function sim3d(now){const t=now/1000,dt=lt?clamp(t-lt,.0005,.05):.016;lt=
   mounds();terrain();sights(T0,run);entities(T0);wormsAll(T0,run);heroStep(T0,run);bossStep(T0,run);effects(T0,run);
   for(let i=wn;i<worms.length;i++)worms[i].hide();for(let i=en;i<eels.length;i++)eels[i].hide();if((!G.farWorm||G.arena)&&!bigBusy)farW.hide();
   lights.sort((a,b)=>(Math.abs(a[0]-W/2)-a[3])-(Math.abs(b[0]-W/2)-b[3]));for(let i=0;i<S.NL;i++){const l=lights[i];if(l){U.uLP.value[i].set(l[0],l[1],l[2],l[3]);U.uLC.value[i].set(l[4],l[5],l[6])}else U.uLP.value[i].w=0}
-  for(const k in M)if(M[k].f)M[k].f.count=M[k].m.count;fxg.instanceCount=fn;for(const a of[...fa,fd]){a.clearUpdateRanges();a.addUpdateRange(0,fn*a.itemSize);a.needsUpdate=true}
+  for(const k in M)if(M[k].f){M[k].f.count=Math.max(0,M[k].m.count-(M[k].skip||0));M[k].skip=0}fxg.instanceCount=fn;for(const a of[...fa,fd]){a.clearUpdateRanges();a.addUpdateRange(0,fn*a.itemSize);a.needsUpdate=true}
 }
 function render(){R.info.reset();shadows();R.setRenderTarget(hd);R.clear();R.render(scene,cam);
   const F=mF.uniforms;F.tA.value=hd.texture;if(BL){mB.uniforms.tA.value=hd.texture;mB.uniforms.uPx.value.set(1/pw,1/ph);pass(mB,b1);const bl=(a,b,n)=>{for(let i=0;i<n;i++){mG.uniforms.tA.value=a.texture;mG.uniforms.uPx.value.set((1+i)/a.width,0);pass(mG,b);mG.uniforms.tA.value=b.texture;mG.uniforms.uPx.value.set(0,(1+i)/a.height);pass(mG,a)}};
     _v.copy(U.uSun.value).multiplyScalar(5000).add(cam.position).applyMatrix4(vp);mR.uniforms.uS2.value.set(_v.x*.5+.5,_v.y*.5+.5);const vis=Math.max(0,1-Math.max(0,Math.abs(_v.x)-1)*1.6)*Math.max(0,1-Math.max(0,Math.abs(_v.y)-1)*1.6);F.uRay.value=.20*vis*(1-L.night*.6);bl(b1,b2,1);mG.uniforms.tA.value=b1.texture;mG.uniforms.uPx.value.set(0,0);pass(mG,b3);bl(b3,b4,2);mR.uniforms.tA.value=b3.texture;pass(mR,ry);F.tB1.value=b1.texture;F.tB2.value=b3.texture;F.tR.value=ry.texture}
   F.uExp.value=L.exp;F.uFl.value=G.flash*.6;F.uHit.value=G.hitFlash;F.uDust.value.set(L.hor[0]*.55+L.sand[0]*.35,L.hor[1]*.55+L.sand[1]*.35,L.hor[2]*.55+L.sand[2]*.35);pass(mF,null)}
-export const dbg={heroM,R,scene,render,cam,U,C,hero,L,boss,worms,acts,get PR(){return PR}};
+export const dbg={heroM,R,scene,render,cam,U,C,hero,L,boss,worms,acts,across,farW,M,get focus(){return focus},get PR(){return PR}};

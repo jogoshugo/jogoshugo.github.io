@@ -27,7 +27,7 @@ const S={
  // the scenes on the horizon: run to the place, then wait some seconds
  fight0:()=>sight(1,1.5),
  fight1:()=>sight(1,3.2),
- eat0:()=>sight(2,0.3),
+
  eat1:()=>sight(2,1.4),
  eat2:()=>sight(2,2.1),
  eat3:()=>sight(2,2.8),
