@@ -1,0 +1,22 @@
+# Puppet Chess
+
+Edit `chess/src/`, then `sh chess/build.sh` (makes `chess/index.html`) and `sh chess/build-artifact.sh` (makes the test page in `artifact-chess/`).
+
+- `10` rules and computer player, `20_art` shared materials, `25_puppet` the puppets (faces, joints, string physics), `30_stage` board, theatre and light, `40_anim` moves, camera, effects, `45_props`, `46`/`47` the 90 capture shows and the checkmate, `60_main` the game.
+- `puppets.js`: the six puppets (shapes, paint for both sides, carving detail). Made by the tools below, never edited by hand. The pictures are inside the script because the test page's frame can't load picture files.
+- A puppet is a chain: root > lag (string physics) > sway > body, neck > head > hat, eyes, brows, mouth; arm > swing > hand. Capture shows move only root, sway, head and arms; the string physics is added on top.
+- Both armies face each other (`homeYaw` in `60_main`).
+
+## Making the puppets (`chess/tools`)
+
+The designs are front/side/back pictures made with Higgsfield. Run in one work folder with the pictures in `orig/<name>.png`:
+
+1. `seg.py`, `views.py`: cut out and align the three views.
+2. `V=FSB python3 depth.py v1l 1036 <names>`: depth of each view. Needs Depth Anything V1 Large as ONNX in `dl/v1l.onnx` (not in the repo, 1.3 GB, Apache licence).
+3. `fuse.py <name> 460`: joins the views into one shape, cuts it into body, head, hat and arms, and paints it.
+4. `bake.py <name> blend`: Blender (`pip install bpy`) bakes the fine carving and soft shadows, and saves `<name>.blend`.
+5. `export.py pawn knight bishop rook queen king`: colours the dark side and writes `puppets.js`; copy it to `chess/`.
+
+## Tests
+
+Serve the repo on port 8765. `node chess/tests/perft.mjs` checks the rules. The `t_*.js` page scripts run with `lib.js` in front: `cat chess/tests/lib.js chess/tests/t_game.js > /tmp/t.js; node chess/tests/shot.cjs /tmp/t.js 1280 720`. `node chess/tests/sandbox.cjs` checks the test page in a frame without an origin.

@@ -18,7 +18,7 @@ async function fateSlideOff(V,dir,o={}){setExpr(V,'shock');const p0=V.root.posit
   V.root.visible=false}
 async function fateRollAway(V,dir,o={}){const p0=V.root.position.clone(),p1=p0.clone().addScaledVector(dir,o.dist||6);const ax=V3(dir.z,0,-dir.x);V.cut=true;setExpr(V,'dizzy');
   await tilt(V,0,Math.PI/2,0.25,ease.bounce);V.sway.position.y=0.2;sfx.rumble(1.2);await tw(o.d||1.3,e=>{V.root.position.lerpVectors(p0,p1,e);V.sway.rotation.set(0,0,0);V.sway.rotateOnWorldAxis(ax,-e*18);V.sway.rotateZ(Math.PI/2)},ease.in);V.root.visible=false}
-async function fateSleep(V){setExpr(V,'dizzy');for(let i=0;i<3;i++){fxText('Z',headPos(V,0.3+i*0.25).add(V3(0.15*i,0,0)),{size:0.4+i*0.15,color:'#b8d8ff',life:1.2});sfx.creak();await wait(0.3)}
+async function fateSleep(V){setExpr(V,'sleep');for(let i=0;i<3;i++){fxText('Z',headPos(V,0.3+i*0.25).add(V3(0.15*i,0,0)),{size:0.4+i*0.15,color:'#b8d8ff',life:1.2});sfx.creak();await wait(0.3)}
   await tilt(V,-1.5,0.1,0.5,ease.bounce);sfx.thud();await wait(0.5);await fateShrinkAway(V)}
 async function fateRunOff(V,dir,o={}){setExpr(V,'shock');if(o.word)fxText(o.word,headPos(V,0.35),{size:0.7,color:'#fff'});const away=V.root.position.clone().addScaledVector(dir,6);await faceTo(V,away,0.1);sfx.squeak();
   for(let i=0;i<12;i++)await hop(V,V.root.position.clone().lerp(away,0.16),0.08,0.12);V.root.visible=false}
@@ -128,18 +128,18 @@ addFin('2x4','Top-Heavy',async(A,V,{dir})=>{const p0=A.root.position.clone(),top
 addFin('2x5','Horse Laugh',async(A,V)=>{fxText('HA-HA-HA-HEE!',headPos(A,0.4),{size:0.8,color:'#fff'});sfx.neigh();sfx.rumble(1.2);
   await tw(1.2,e=>{A.sway.rotation.x=Math.sin(e*30)*0.2;CAM.shake=0.3;V.sway.position.x=Math.sin(e*50)*0.03},ease.lin);await fateTrapdoor(V,{hang:0.4})});
 addFin('2x5','Double Kick',async(A,V,{dir})=>{await turn(A,A.root.rotation.y+Math.PI,0.3);await tilt(A,0.6,0,0.12);sfx.kick();fxText('KICK!',headPos(V,0.2),{size:0.7});
-  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown||m.geometry===GEO.qSpike);cr.forEach(m=>m.visible=false);fxBits(headPos(V,0.1),{n:8,mat:(V.white?MAT.w:MAT.b).trim,speed:1.5,up:3});
+  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown);cr.forEach(m=>m.visible=false);fxBits(headPos(V,0.1),{n:8,mat:(V.white?MAT.w:MAT.b).trim,speed:1.5,up:3});
   await tilt(A,0,0,0.25,ease.bounce);setExpr(V,'shock');fxText('my crown!',headPos(V,0.4),{size:0.5,color:'#fff'});await wait(0.4);await tilt(A,0.6,0,0.12);sfx.kick();fxText('KICK!!',headPos(V,0.2));CAM.shake=0.5;
   tilt(A,0,0,0.3,ease.bounce);await fateFlyOff(V,dir,{speed:6,up:6,d:1.3})});
 // ================= BISHOP =================
 addFin('3x1','Holy Smoke',async(A,V)=>{const c=holdP(A,P2.censer(),Math.PI);for(let i=0;i<4;i++){await armTo(A,'R',-1.2+(i%2?0.6:-0.6),undefined,0.2);fxPuff(c.localToWorld(V3(0,0.32,0)),{n:4,size:0.5,speed:0.8})}
   fxPuff(V.root.position.clone().setY(0.3),{n:24,size:0.8,speed:0.8,life:1.6});sfx.poof();fxText('cough cough!',headPos(V,0.4),{size:0.6,color:'#fff'});await wait(0.6);V.root.visible=false;await wait(0.9);fxText('…gone!',V.root.position.clone().setY(0.6),{size:0.6,color:'#fff'});await wait(0.4)});
 addFin('3x1','Crook Swing',async(A,V,{dir})=>{const cr=holdP(A,PROPS.crook(A.white?MAT.w:MAT.b),Math.PI);await armTo(A,'R',-1.6,undefined,0.2);fxText('HOOKED!',headPos(V,0.3),{size:0.7});sfx.boing();setExpr(V,'shock');
-  const c=A.root.position.clone();await tw(1.2,e=>{const a=e*e*TAU*2.5+Math.atan2(V.root.position.x-c.x,V.root.position.z-c.z)*0;const r=0.7;V.root.position.set(c.x+Math.sin(A.root.rotation.y+e*e*TAU*2.5)*r,0.3+e*0.8,c.z+Math.cos(A.root.rotation.y+e*e*TAU*2.5)*r);A.root.rotation.y+=0.12*e;V.sway.rotation.x=-1.2},ease.lin);
+  const c=A.root.position.clone();await tw(1.2,e=>{const a=e*e*TAU*2.5+Math.atan2(V.root.position.x-c.x,V.root.position.z-c.z)*0;const r=0.85;V.root.position.set(c.x+Math.sin(A.root.rotation.y+e*e*TAU*2.5)*r,0.3+e*0.8,c.z+Math.cos(A.root.rotation.y+e*e*TAU*2.5)*r);A.root.rotation.y+=0.12*e;V.sway.rotation.x=-1.2},ease.lin);
   sfx.whoosh(0.5);await fateFlyOff(V,V.root.position.clone().sub(c).setY(0).normalize(),{speed:8,up:4,d:1})},0.7);
 addFin('3x2','The Long Sermon',async(A,V)=>{const b=holdP(A,P2.book(),-Math.PI/2);await armTo(A,'R',-1.4,-0.3,0.3);await armTo(A,'L',-1.4,0.3,0.3);
   for(const t of ['Blah blah…','…and furthermore…','…in conclusion…']){fxText(t,headPos(A,0.4),{size:0.5,color:'#fff',life:0.8});sfx.creak();await wait(0.5)}
-  if(V.pupils)V.pupils.forEach(p=>p.scale.setScalar(0.4));await fateSleep(V)});
+  await fateSleep(V)});
 addFin('3x2','Cork Pop',async(A,V,{dir})=>{const m=A.head.children.find(x=>x.geometry===GEO.bMitre);fxText('shake shake',headPos(A,0.5),{size:0.5,color:'#fff'});await shake(A,0.05,0.8,50);
   const cork=prop(M_(new THREE.CylinderGeometry(0.05,0.04,0.08,10),MAT.sack));const s=headPos(A,0.4);cork.position.copy(s);sfx.pop();sfx.boom();fxSpark(s,{n:20,color:0xffffff,speed:2});fxText('POP!',s.clone().add(V3(0,0.3,0)),{size:0.8});
   await throwThing(cork,s,headPos(V,-0.1),0.25,0.3,15);cork.visible=false;sfx.bonk();fxText('BOINK!',headPos(V,0.3));await fateFlyOff(V,dir,{speed:5,up:6,d:1.3})});
@@ -207,7 +207,7 @@ addFin('5x2','Rocking Horse',async(A,V,{dir})=>{await wandZap(A,headPos(V,-0.2),
 addFin('5x2','Unicorn Glitter',async(A,V)=>{await wandZap(A,headPos(V,-0.2),0xff9ad8);const h=prop(P2.horn(),V.head);V.props.push(h);h.position.set(0,0.55,0.1);h.rotation.x=0.5;sfx.magic();
   fxText('SPARKLE!',headPos(V,0.5),{size:0.8,color:'#ff9ad8'});for(let i=0;i<5;i++){fxSpark(headPos(V,0),{n:6,color:[0xff4060,0xffd23a,0x40c8ff,0x60e080,0xb070ff][i],speed:1.5});await wait(0.1)}
   setExpr(V,'happy');const p0=V.root.position.clone();await tw(1.4,e=>{V.root.position.y=e*e*6;V.sway.rotation.x=-0.5*e;fxSpark(V.root.position.clone(),{n:1,color:[0xff4060,0xffd23a,0x40c8ff][Math.floor(e*30)%3],size:0.3,speed:0.2,life:1})},ease.in);V.root.visible=false},1.3);
-addFin('5x3','Magic Mirror',async(A,V,{dir})=>{const m=holdP(A,P2.mirror(),Math.PI);await armTo(A,'R',-1.6,undefined,0.3);fxText('Mirror, mirror…',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.4);
+addFin('5x3','Magic Mirror',async(A,V,{dir})=>{const m=holdP(A,P2.mirror(),Math.PI*0.5);await armTo(A,'R',-1.6,undefined,0.3);fxText('Mirror, mirror…',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.4);
   setExpr(V,'shock');fxText('AAAH!',headPos(V,0.4),{size:1});sfx.slide(true);await tw(0.3,e=>V.root.position.y=Math.sin(e*Math.PI)*0.6,ease.lin);await fateRunOff(V,dir,{word:'not my good side!'})});
 addFin('5x3','Ice Queen',async(A,V)=>{await wandZap(A,headPos(V,-0.2),0x9fe8ff);await fateFreeze(V)});
 addFin('5x4','Light as a Feather',async(A,V,{dir})=>{await wandZap(A,headPos(V,-0.1),0xffffff);fxText('floaty!',headPos(V,0.4),{size:0.6,color:'#fff'});const p0=V.root.position.clone();
@@ -230,8 +230,8 @@ addFin('6x1','Arise, Sir Pawn',async(A,V)=>{holdP(A,PROPS.scepter(A.white?MAT.w:
   for(const z of [-1.3,1.3]){await armTo(A,'R',-1.4,z,0.3);sfx.tap();await wait(0.15)}fxText('…SIR PAWN!',headPos(A,0.4),{size:0.6});sfx.fanfare(0.6);setExpr(V,'happy');
   fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});await scaleTo(V,1.3,1.3,0.4,ease.elastic);fxText('so proud!',headPos(V,0.5),{size:0.5,color:'#fff'});await fateRafters(V,{expr:'happy'})});
 addFin('6x1','Royal Sneeze',async(A,V)=>{fxText('ah… AH…',headPos(A,0.4),{size:0.6,color:'#fff'});await tilt(A,-0.3,0,0.4);sfx.sneeze();await tilt(A,0.3,0,0.1);fxText('CHOO!',headPos(A,0.2),{size:0.8,color:'#9fe8ff'});
-  const parts=A.head.children.filter(m=>[GEO.kCrown,GEO.kVelv,GEO.kCrossV,GEO.kCrossH].includes(m.geometry));const cg=prop(new THREE.Group());const hw=A.head.getWorldPosition(V3());cg.position.copy(hw);
-  for(const m of parts){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position);cg.add(c);m.visible=false}
+  const parts=A.head.children.filter(m=>m.geometry===GEO.kCrown);const cg=prop(new THREE.Group());const hw=parts[0].getWorldPosition(V3());cg.position.copy(hw);
+  for(const m of parts){const c=new THREE.Mesh(m.geometry,m.material);c.rotation.y=A.root.rotation.y;cg.add(c);m.visible=false}
   const t=V.root.position.clone().setY(0);tilt(A,0,0,0.3);await tw(0.5,e=>{cg.position.lerpVectors(hw,t,e);cg.position.y=lerp(hw.y,-0.1,e)+Math.sin(e*Math.PI)*0.8;cg.scale.setScalar(1+e*3)},ease.lin);
   sfx.clang();V.root.visible=false;fxText('CLONK!',t.clone().setY(0.9));await wait(0.5);await tw(0.5,e=>{cg.position.lerpVectors(t,hw,e);cg.position.y=lerp(-0.1,hw.y,e)+Math.sin(e*Math.PI)*0.8;cg.scale.setScalar(4-e*3)},ease.lin);
   cg.visible=false;parts.forEach(m=>m.visible=true);fxText('…pawn?',t.clone().setY(0.5),{size:0.5,color:'#fff'});await wait(0.3)});
@@ -262,5 +262,5 @@ addFin('6x5','Royal Waltz',async(A,V,{dir})=>{fxText('May I have this dance?',he
   await tw(1.2,e=>{V.root.position.copy(p0).addScaledVector(out,e*6);V.root.rotation.y=y0+e*TAU*5},ease.in);V.root.visible=false;await hop(A,A.root.position.clone(),0.2,0.1)},0.9);
 addFin('6x5','BOO!',async(A,V)=>{const cape=hold(A,PROPS.cape(),'R',1.4);await armTo(A,'R',-1.7,-0.2,0.3);fxText('hmm?',headPos(V,0.3),{size:0.5,color:'#fff'});await wait(0.5);
   await armTo(A,'R',-2.9,-0.6,0.1);fxText('BOO!',headPos(A,0.4),{size:1.1,color:'#ff6040'});sfx.boing();setExpr(V,'shock');await fateRafters(V,{d:0.7});
-  await wait(0.4);const cr=prop(new THREE.Group());for(const m of V.head.children.filter(x=>x.geometry===GEO.qCrown||x.geometry===GEO.qSpike)){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position);cr.add(c)}
+  await wait(0.4);const cr=prop(new THREE.Group());for(const m of V.head.children.filter(x=>x.geometry===GEO.qCrown)){const c=new THREE.Mesh(m.geometry,m.material);cr.add(c)}
   const vp=V.root.position.clone().setY(0);cr.position.copy(vp).setY(5);sfx.whistle(0.5);await tw(0.6,e=>cr.position.y=5-4.9*e,ease.bounce);sfx.clatter();fxText('…',vp.clone().setY(0.6),{size:0.5,color:'#fff'});await wait(0.4)});

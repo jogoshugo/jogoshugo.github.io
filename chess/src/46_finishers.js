@@ -17,7 +17,8 @@ async function fateCrumble(V,o={}){const M=V.white?MAT.w:MAT.b;sfx.crash();fxBit
 async function fateCollapse(V){V.cut=true;sfx.clatter();setExpr(V,'dizzy');await all(armTo(V,'R',0.2,-0.05,0.25,ease.bounce),armTo(V,'L',0.2,0.05,0.25,ease.bounce),tilt(V,0.5,0.25,0.4,ease.bounce),scaleTo(V,1.15,0.45,0.4,ease.bounce));
   await wait(0.6);fxPuff(V.root.position.clone().add(V3(0,0.2,0)),{n:8});await tw(0.35,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
 async function fateShrinkAway(V,d=0.4){fxPuff(V.root.position.clone().add(V3(0,0.15,0)),{n:8});await tw(d,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
-async function swing(P,side='R',d=0.32){await armTo(P,side,-2.7,undefined,d*0.55,ease.out);await armTo(P,side,-1.05,undefined,d*0.45,ease.in)}
+async function swing(P,side='R',d=0.32){const k=side==='R'?1:-1,y=P.root.rotation.y;await all(armTo(P,side,-2.8,undefined,d*0.6,ease.out),tw(d*0.6,e=>{P.root.rotation.y=y-k*0.35*e;P.sway.rotation.x=-0.16*e},ease.out));
+  await all(armTo(P,side,-0.95,undefined,d*0.4,ease.in),tw(d*0.4,e=>{P.root.rotation.y=y-k*0.35+k*0.55*e;P.sway.rotation.x=-0.16+0.38*e},ease.in));tw(0.22,e=>{P.root.rotation.y=y+k*0.2*(1-e);P.sway.rotation.x=0.22*(1-e)},ease.out)}
 
 const FIN={};
 // ---------------- PAWN ----------------
@@ -40,7 +41,7 @@ FIN['1x3']={name:'Banana Peel',async run(A,V,{dir}){
   const p0=V.root.position.clone();await tw(0.6,e=>{V.root.position.y=p0.y+Math.sin(e*Math.PI)*0.8;V.sway.rotation.x=-e*Math.PI*1.5},ease.lin);
   sfx.thud();CAM.shake=0.5;fxPuff(V.root.position.clone(),{n:10});V.sway.rotation.x=-Math.PI/2;V.sway.position.y=0.08;setExpr(V,'dizzy');fxStars(V,1.2);await wait(0.8);await fateShrinkAway(V)}};
 FIN['1x4']={name:'The Trapdoor Lever',async run(A,V){
-  const lv=prop(PROPS.lever());lv.position.copy(ahead(A,0.18).add(V3(-0.2,0,0)));lv.rotation.y=A.root.rotation.y;await wait(0.15);
+  const lv=prop(PROPS.lever());lv.position.copy(ahead(A,0.36));lv.rotation.y=A.root.rotation.y;await wait(0.15);
   await armTo(A,'R',-1.6,undefined,0.2);sfx.creak();await tw(0.3,e=>lv.userData.stick.rotation.x=lerp(-0.6,0.6,e),ease.back);fxText('CLUNK!',ahead(A,0.2,0.7),{size:0.7});
   await fateTrapdoor(V,{hang:0.7})}};
 FIN['1x5']={name:'Pie in the Face',async run(A,V){
@@ -57,8 +58,8 @@ FIN['2x1']={name:'Horse Kick',async run(A,V,{dir}){
   await tilt(A,0.6,0,0.12,ease.out);A.tail.rotation.x=-0.8;sfx.kick();fxText('KICK!',between(A,V,0.6).setY(0.6));CAM.shake=0.4;
   tilt(A,0,0,0.3,ease.bounce);await fateFlyOff(V,dir,{speed:5,up:7,d:1.5,spin:V3(14,0,8)})}};
 FIN['2x2']={name:'The Joust',async run(A,V,{dir}){
-  const MA=A.white?MAT.w:MAT.b,MV=V.white?MAT.w:MAT.b;const la=hold(A,PROPS.lance(MA),'R',-Math.PI/2),lv=hold(V,PROPS.lance(MV),'R',-Math.PI/2);
-  for(const l of [la,lv]){l.rotation.x=-Math.PI/2;l.position.y=0}
+  const MA=A.white?MAT.w:MAT.b,MV=V.white?MAT.w:MAT.b;const la=hold(A,PROPS.lance(MA),'R',Math.PI/2),lv=hold(V,PROPS.lance(MV),'R',Math.PI/2);
+  for(const l of [la,lv])l.position.y=0;
   await all(armTo(A,'R',-0.4,undefined,0.3),armTo(V,'R',-0.4,undefined,0.3));
   const back=A.root.position.clone().addScaledVector(dir,-0.6),vb=V.root.position.clone().addScaledVector(dir,0.4);await all(hop(A,back,0.35,0.15),hop(V,vb,0.35,0.15));
   sfx.trumpetCall();await wait(0.5);sfx.gallop();const meet=between(A,V,0.62);
@@ -132,10 +133,10 @@ FIN['4x1']={name:'Cannonball!',async run(A,V,{dir}){
   const c=await rookCannon(A);await wait(0.2);fxText('FIRE!',headPos(A,0.5),{size:0.6});const b=await fireBall(A,c,headPos(V,-0.2));
   fxText('KA-POW!',headPos(V,0.3));b.visible=false;await fateFlyOff(V,dir,{speed:7,up:4,d:1.2,spin:V3(-14,0,4)})}};
 FIN['4x2']={name:'Steamroller',async run(A,V,{dir}){
-  fxText('TIMBER!',headPos(A,0.3),{size:0.7});sfx.creak();await tilt(A,Math.PI/2,0,0.45,ease.bounce);sfx.thud();CAM.shake=0.4;
+  fxText('TIMBER!',headPos(A,0.3),{size:0.7});sfx.creak();await tilt(A,Math.PI/2,0,0.4,ease.in);sfx.thud();sfx.squash();CAM.shake=0.4;scaleTo(V,1.6,0.05,0.08);fxText('FLAT!',headPos(V,0.4));
   // roll forward over the knight (rolling the tipped tower about its own axis)
-  const p0=A.root.position.clone(),p1=V.root.position.clone().addScaledVector(dir,0.6);sfx.rumble(1.1);let squashed=false;
-  await tw(1.1,e=>{A.root.position.lerpVectors(p0,p1,e);A.sway.rotation.y=e*8;A.sway.position.y=0.22;if(!squashed&&e>0.45){squashed=true;sfx.squash();scaleTo(V,1.6,0.05,0.08);fxText('FLAT!',headPos(V,0.6))}},ease.io);
+  const p0=A.root.position.clone(),p1=V.root.position.clone().addScaledVector(dir,0.6);sfx.rumble(1.1);
+  await tw(1.1,e=>{A.root.position.lerpVectors(p0,p1,e);A.sway.rotation.y=e*8;A.sway.position.y=0.22},ease.io);
   A.sway.rotation.y=0;await tilt(A,0,0,0.35,ease.back);A.sway.position.y=0;await hop(A,p0,0.4,0.2);await fateFlat(V,{already:true,hold:0.3})}};
 FIN['4x3']={name:'Spring Punch',async run(A,V,{dir}){
   const g=prop(PROPS.glove(),A.sway);A.props.push(g);g.position.set(0,A.h*0.6,0.2);g.userData.gl.position.z=0;g.userData.spring.scale.y=0.01;g.userData.spring.position.z=0;
@@ -167,7 +168,7 @@ FIN['5x1']={name:'Rubber Duck',async run(A,V,{dir}){
   await tw(1.4,e=>{duck.position.lerpVectors(p0,away,e);duck.rotation.z=Math.sin(e*40)*0.25},ease.in);duck.visible=false}};
 FIN['5x2']={name:'Carrot on a Stick',async run(A,V,{dir}){
   const w=hold(A,PROPS.wand(),'R',Math.PI);const car=PROPS.carrot();w.add(car);car.position.set(0,0.36,0);car.rotation.x=0;
-  await armTo(A,'R',-1.7,undefined,0.3);setExpr(V,'happy');if(V.pupils)V.pupils.forEach(p=>p.scale.setScalar(1.4));fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});sfx.neigh();
+  await armTo(A,'R',-1.7,undefined,0.3);setExpr(V,'happy');fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});sfx.neigh();
   const sw=A.root.rotation.y;await tw(0.8,e=>{A.root.rotation.y=sw+Math.sin(e*TAU*1.5)*0.4;V.root.rotation.y=yawTo(V,A.root.position)+Math.sin(e*TAU*1.5)*0.4},ease.lin);
   // the carrot is thrown far away and the horse gallops after it
   const s=car.getWorldPosition(V3());w.remove(car);prop(car);const far=V.root.position.clone().addScaledVector(dir,7).setY(0);sfx.whoosh(0.6);fxText('FETCH!',headPos(A,0.4),{size:0.7});
@@ -231,7 +232,8 @@ const FIN_GAP={'2x2':1.4,'4x1':1.6,'4x3':1.3,'4x4':1.6,'5x1':1.4,'5x2':1.1,'5x3'
 
 // ---------- checkmate: the strings are cut and the curtain falls ----------
 async function checkmateShow(K){
-  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:3.4,lookY:1,yaw:0.2,elev:0.5});await wait(0.9);
+  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:2.9,lookY:1.2,yaw:0.2,elev:0.38});await wait(0.3);await turn(K,Math.atan2(CAM.pos.x-kp.x,CAM.pos.z-kp.z),0.5);await wait(0.1); // it turns to the audience for its big moment
+ 
   setExpr(K,'shock');await tw(0.3,e=>K.head.rotation.x=-0.5*e);
   const sc=prop(PROPS.scissors(2));const top=headPos(K,1.6);sc.position.copy(top).add(V3(0,4,0));sc.rotation.set(0,0,0);
   // build the scissors facing the camera
@@ -239,8 +241,8 @@ async function checkmateShow(K){
   for(let i=0;i<3;i++){sfx.snip();const b=sc.userData.blades;await tw(0.12,e=>{b[0].rotation.z=-0.35*(1-e);b[1].rotation.z=0.35*(1-e)});await tw(0.12,e=>{b[0].rotation.z=-0.35*e;b[1].rotation.z=0.35*e})}
   fxText('SNIP!',headPos(K,0.9),{size:1});K.cut=true;tw(0.5,e=>sc.position.y=top.y+e*5,ease.in);setExpr(K,'sad');await tw(0.3,e=>K.head.rotation.x=-0.5+0.9*e);await wait(0.3);
   // the crown falls off and rolls away
-  const cr=K.head.children.filter(m=>[GEO.kCrown,GEO.kVelv,GEO.kCrossV,GEO.kCrossH].includes(m.geometry));const cg=prop(new THREE.Group());K.head.getWorldPosition(cg.position);cg.position.y+=0.1;
-  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position).y-=0.12;c.rotation.copy(m.rotation);cg.add(c);m.visible=false}
+  const cr=K.head.children.filter(m=>m.geometry===GEO.kCrown);const cg=prop(new THREE.Group());cr[0].getWorldPosition(cg.position);cg.rotation.y=K.root.rotation.y;
+  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);cg.add(c);m.visible=false}
   const c0=cg.position.clone(),c1=c0.clone().add(V3(0.8,0,0.6*CAM.side)).setY(0.05);sfx.clatter();
   tw(1.2,e=>{cg.position.lerpVectors(c0,c1,e);cg.position.y=lerp(c0.y,0.06,ease.bounce(e));cg.rotation.z=e*1.57;cg.rotation.y=e*6},ease.lin);
   await fateCollapseKeep(K);await wait(0.8)}

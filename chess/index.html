@@ -141,6 +141,7 @@ body.finisher #finName{opacity:1}
  <button id="eNew" class="btn main">Play again</button><button id="eLook" class="btn">Look at the board</button><button id="eMenu" class="btn">Main menu</button>
 </div></div></div>
 
+<script defer src="puppets.js"></script>
 <script type="module">
 import * as THREE from 'three';
 {
@@ -362,33 +363,8 @@ function genGrain(w,h,light,dark,seed,ring=6){ // plain wood grain canvas
   g.putImageData(im,0,0);return c}
 function hexc(c){return [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]}
 
-// ---------- faces (transparent decals; expression = happy | shock | dizzy | angry | sad) ----------
-function faceTex(expr,w,h,cu){
-  const c=mkCanvas(w,h),g=c.getContext('2d');const cx=cu*w,s=h/256,ey=h*0.43,my=h*0.6,dx=30*s;
-  g.lineCap='round';g.lineJoin='round';
-  // cheeks
-  for(const sx of [-1,1]){const gr=g.createRadialGradient(cx+sx*44*s,h*0.56,1,cx+sx*44*s,h*0.56,18*s);gr.addColorStop(0,'rgba(230,80,90,0.55)');gr.addColorStop(1,'rgba(230,80,90,0)');g.fillStyle=gr;g.fillRect(cx+sx*44*s-20*s,h*0.56-20*s,40*s,40*s)}
-  const eye=(x,big,py)=>{g.fillStyle='#fffaf0';g.strokeStyle='#1a0d08';g.lineWidth=3*s;g.beginPath();g.ellipse(x,ey,(big?15:12)*s,(big?19:15)*s,0,0,TAU);g.fill();g.stroke();
-    g.fillStyle='#1a0d08';g.beginPath();g.ellipse(x,ey+(py||2)*s,(big?5:7.5)*s,(big?6:9)*s,0,0,TAU);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x+2.5*s,ey-2*s,2.6*s,0,TAU);g.fill()};
-  g.strokeStyle='#2a140a';g.lineWidth=5*s;
-  if(expr==='dizzy'){for(const sx of [-1,1]){g.beginPath();for(let a=0;a<14;a+=0.3){const r=a*1.1*s;g.lineTo(cx+sx*dx+Math.cos(a)*r,ey+Math.sin(a)*r)}g.stroke()}
-    g.beginPath();for(let i=0;i<=8;i++){g.lineTo(cx-22*s+i*5.5*s,my+(i%2?5:-5)*s)}g.stroke()}
-  else{
-    eye(cx-dx,expr==='shock');eye(cx+dx,expr==='shock');
-    // brows
-    g.lineWidth=5*s;g.strokeStyle='#2a140a';
-    for(const sx of [-1,1]){g.beginPath();if(expr==='angry'){g.moveTo(cx+sx*(dx+16*s),ey-24*s);g.lineTo(cx+sx*(dx-12*s),ey-16*s)}else if(expr==='shock'){g.arc(cx+sx*dx,ey-14*s,16*s,-Math.PI*0.85,-Math.PI*0.15)}else if(expr==='sad'){g.moveTo(cx+sx*(dx+14*s),ey-14*s);g.lineTo(cx+sx*(dx-12*s),ey-24*s)}else{g.arc(cx+sx*dx,ey-10*s,16*s,-Math.PI*0.8,-Math.PI*0.2)}g.stroke()}
-    // mouth
-    if(expr==='shock'){g.fillStyle='#3a0a0a';g.beginPath();g.ellipse(cx,my+6*s,9*s,12*s,0,0,TAU);g.fill()}
-    else if(expr==='angry'){g.fillStyle='#fffaf0';g.strokeStyle='#2a140a';g.lineWidth=3*s;g.beginPath();g.moveTo(cx-20*s,my);g.quadraticCurveTo(cx,my+14*s,cx+20*s,my);g.closePath();g.fill();g.stroke();g.beginPath();for(let i=-2;i<=2;i++){g.moveTo(cx+i*7*s,my+2*s);g.lineTo(cx+i*7*s,my+8*s)}g.stroke()}
-    else if(expr==='sad'){g.beginPath();g.arc(cx,my+16*s,14*s,-Math.PI*0.8,-Math.PI*0.2);g.stroke()}
-    else{g.fillStyle='#7a1010';g.beginPath();g.moveTo(cx-20*s,my-2*s);g.quadraticCurveTo(cx,my+22*s,cx+20*s,my-2*s);g.quadraticCurveTo(cx,my+6*s,cx-20*s,my-2*s);g.fill();g.lineWidth=3.5*s;g.stroke()}
-  }
-  return ctex(c)}
-const EXPRS=['happy','shock','dizzy','angry','sad'];
-
 // ---------- shared materials ----------
-let MAT,FACES,GEO={};
+let MAT,GEO={};
 function buildMaterials(){
   const grain=ctex(genGrain(256,256,'#ffffff','#cfc3b0',7,5),true,true);
   const std=(o)=>new THREE.MeshStandardMaterial(o);
@@ -412,108 +388,120 @@ function buildMaterials(){
     magic:new THREE.MeshBasicMaterial({color:0xb8f0ff,transparent:true,opacity:0.7,blending:THREE.AdditiveBlending,depthWrite:false}),
     hole:new THREE.MeshBasicMaterial({color:0x000000}),
   };
-  FACES={sph:{},cyl:{}};
-  for(const e of EXPRS){FACES.sph[e]=faceMat(faceTex(e,512,256,0.25));FACES.cyl[e]=faceMat(faceTex(e,1024,256,0.5))}
 }
-function faceMat(t){return new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:0.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})}
-
-// ---------- marionette pieces ----------
+// ===================== PUPPETS: CARVED MODELS, MOVING FACES, STRING PHYSICS =====================
+// Shapes and paint come from puppets.js (made by chess/tools). Every puppet is a chain of joints:
+//   root (place on the board) > lag (swings on the strings) > sway (what the acts pose) > body, neck > head > hat, arms > hands
+// The acts only touch root, sway, head and arms; lag, neck and the inner arm joints belong to the physics below.
 const PT={P:1,N:2,B:3,R:4,Q:5,K:6};
 const PNAME=['','Pawn','Knight','Bishop','Rook','Queen','King'];
+const PKEY=['','pawn','knight','bishop','rook','queen','king'];
+const PUP={};
 function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function G(key,fn){return GEO[key]||(GEO[key]=fn())}
-function makeArm(P,s,y,x,len,M){ // s: -1 = piece's right (local -x)
-  const pv=new THREE.Group();pv.position.set(s*x,y,0);P.sway.add(pv);
-  mesh(G('shoulder',()=>new THREE.SphereGeometry(0.04,12,8)),M.accent,pv);
-  mesh(G('arm'+len,()=>new THREE.CapsuleGeometry(0.026,len,4,8)),M.accent,pv,0,-len/2-0.02,0);
-  const hand=new THREE.Group();hand.position.set(0,-len-0.06,0);pv.add(hand);
-  mesh(G('hand',()=>new THREE.SphereGeometry(0.042,12,8)),M.skin,hand);
-  pv.rotation.z=s*0.18;return {pv,hand};
+
+// ---------- loading ----------
+const bytes=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer};
+function puppetGeo(p){const g=new THREE.BufferGeometry(),q=new Uint16Array(bytes(p.p)),v=new Float32Array(q.length);for(let i=0;i<q.length;i++)v[i]=q[i]/65535*p.sc+p.lo[i%3];
+  g.setAttribute('position',new THREE.BufferAttribute(v,3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(bytes(p.n)),4,true));
+  g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(bytes(p.uv)),2,true));g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(p.i)),1));g.computeBoundingSphere();return g}
+async function picture(src,srgb){const im=new Image();im.src=src;await im.decode();const t=new THREE.Texture(im);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t}
+async function loadPuppets(){await Promise.all(PKEY.slice(1).map(async k=>{const d=window.PUPPETS[k];const [w,b,rm,nm]=await Promise.all([picture(d.w,true),picture(d.b,true),picture(d.rm),picture(d.nm)]);
+    const mat=map=>new THREE.MeshStandardMaterial({map,roughnessMap:rm,metalnessMap:rm,normalMap:nm,normalMapType:THREE.ObjectSpaceNormalMap,roughness:1,metalness:1});
+    const geo={};for(const n in d.parts)geo[n]=puppetGeo(d.parts[n]);
+    PUP[k]={d,geo,w:mat(w),b:mat(b),mouth:d.mouth&&mouthGeo(d.mouth)}}));
+  GEO.bMitre=PUP.bishop.geo.hat;GEO.qCrown=PUP.queen.geo.hat;GEO.kCrown=PUP.king.geo.hat;window.PUPPETS=null;buildFaces()}
+function mouthGeo(m){const g=new THREE.PlaneGeometry(m.w*2,m.h*2,12,7),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,m.z[i]);g.computeVertexNormals();return g}
+
+// ---------- faces: glass eyes that turn, lids, brows, painted mouths ----------
+const EXPRS=['happy','shock','dizzy','angry','sad','sleep'];
+//            lid   eye size  brow height  brow tilt
+const EXPR={happy:[0.12,1,0.05,0.08],shock:[-0.25,1.22,0.75,0.25],dizzy:[0.5,1.05,0.1,0.35],angry:[0.42,1,-0.42,-0.55],sad:[0.5,1,0.25,0.6],sleep:[1.5,1,-0.1,0.15]};
+const FACE={mouth:{},eye:{}};
+function buildFaces(){
+  for(const e of EXPRS)FACE.mouth[e]=new THREE.MeshStandardMaterial({map:mouthTex(e),transparent:true,roughness:0.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  for(const [k,c1,c2] of [['w','#1c6f78','#0b2f38'],['b','#8a4a1c','#2c1206']]){const c=mkCanvas(512,256),g=c.getContext('2d');g.fillStyle='#fbf4e4';g.fillRect(0,0,512,256);const x=128,y=128;
+    const gr=g.createRadialGradient(x,y,6,x,y,40);gr.addColorStop(0,c1);gr.addColorStop(0.8,c1);gr.addColorStop(1,c2);g.fillStyle=gr;g.beginPath();g.arc(x,y,40,0,TAU);g.fill();
+    g.strokeStyle='rgba(255,230,180,0.25)';g.lineWidth=1.5;for(let i=0;i<28;i++){const a=i/28*TAU;g.beginPath();g.moveTo(x+Math.cos(a)*22,y+Math.sin(a)*22);g.lineTo(x+Math.cos(a)*36,y+Math.sin(a)*36);g.stroke()}
+    g.fillStyle='#0a0504';g.beginPath();g.arc(x,y,21,0,TAU);g.fill();g.fillStyle='#ffffff';g.beginPath();g.arc(x+13,y-14,7.5,0,TAU);g.fill();g.beginPath();g.arc(x-12,y+12,3.5,0,TAU);g.fill();
+    FACE.eye[k]=new THREE.MeshStandardMaterial({map:ctex(c),roughness:0.12})}
+  const std=c=>new THREE.MeshStandardMaterial({color:c,roughness:0.5});
+  FACE.tail={w:std(0x1d4a44),b:std(0x6e1420)};FACE.lid={w:std(0xd09a68),b:std(0xd09a68),wn:std(0xd9c5a2),bn:std(0x3a2a28)};FACE.brow={w:{king:std(0xe8dcc4),queen:std(0x5a2418),bishop:std(0x4a2a1a),rook:std(0x6a4426),pawn:std(0x5a3418)},b:{king:std(0x4a4244),queen:std(0x1c1010),bishop:std(0x1c1210),rook:std(0x24140e),pawn:std(0x24140e)}};
 }
-function makeHead(P,M,y,r,expr0='happy'){
-  const head=new THREE.Group();head.position.y=y;P.sway.add(head);
-  mesh(G('head'+r,()=>new THREE.SphereGeometry(r,32,20)),M.skin,head);
-  const f=new THREE.Mesh(G('face'+r,()=>new THREE.SphereGeometry(r*1.012,32,20)),FACES.sph[expr0]);head.add(f);P.faces.push({m:f,set:FACES.sph});
-  // nose
-  mesh(G('nose',()=>new THREE.SphereGeometry(0.022,10,8)),M.skin,head,0,-r*0.08,r*0.98);
-  return head}
-function makePiece(type,white){
-  const M=white?MAT.w:MAT.b;
-  const P={type,white,root:new THREE.Group(),sway:new THREE.Group(),faces:[],anchors:[],cut:false,busy:false,phase:Math.random()*TAU,sq:-1,props:[]};
-  P.root.add(P.sway);P.root.userData.piece=P;
-  const base=(r,h=0.1)=>{mesh(G('base'+r,()=>lathe([[0,0],[r,0],[r+0.01,0.035],[r-0.02,0.065],[r-0.07,0.085],[r-0.08,h]],40)),M.body2,P.sway);mesh(G('band'+r,()=>new THREE.TorusGeometry(r-0.015,0.012,6,40).rotateX(Math.PI/2)),M.trim,P.sway,0,0.045,0)};
-  let head,armY,armX,armLen=0.13,h;
-  if(type===PT.P){
-    base(0.26);mesh(G('pBody',()=>lathe([[0.18,0.1],[0.16,0.18],[0.12,0.3],[0.1,0.36],[0.15,0.38],[0.15,0.405],[0.08,0.42],[0,0.43]])),M.body,P.sway);
-    head=makeHead(P,M,0.53,0.115);
-    mesh(G('pHat',()=>new THREE.SphereGeometry(0.122,24,12,0,TAU,0,Math.PI*0.42)),M.accent,head,0,0.012,-0.01).rotation.x=-0.25;
-    mesh(G('pPom',()=>new THREE.SphereGeometry(0.035,10,8)),M.trim,head,0,0.13,-0.03);
-    armY=0.36;armX=0.13;h=0.68;
-  }else if(type===PT.R){
-    base(0.3);mesh(G('rBody',()=>lathe([[0.22,0.1],[0.2,0.2],[0.19,0.6],[0.235,0.64],[0.235,0.7],[0,0.7]])),M.body,P.sway);
-    mesh(G('rBand',()=>new THREE.CylinderGeometry(0.197,0.2,0.05,32)),M.accent,P.sway,0,0.24,0);
-    for(let i=0;i<5;i++){const a=i/5*TAU;const m=mesh(G('rMerl',()=>new THREE.BoxGeometry(0.1,0.09,0.07)),M.body,P.sway,Math.sin(a)*0.2,0.74,Math.cos(a)*0.2);m.rotation.y=a}
-    head=new THREE.Group();P.sway.add(head);head.position.y=0.47;
-    const f=new THREE.Mesh(G('rFace',()=>new THREE.CylinderGeometry(0.193,0.194,0.3,40,1,true,-Math.PI,TAU)),FACES.cyl.happy);head.add(f);P.faces.push({m:f,set:FACES.cyl});
-    mesh(G('nose',()=>new THREE.SphereGeometry(0.022,10,8)),M.body,head,0,-0.01,0.2);
-    armY=0.5;armX=0.2;h=0.8;
-  }else if(type===PT.N){
-    base(0.28);mesh(G('nBody',()=>lathe([[0.2,0.1],[0.16,0.18],[0.15,0.3],[0.18,0.33],[0,0.34]])),M.body,P.sway);
-    head=new THREE.Group();head.position.set(0,0.34,0);P.sway.add(head);
-    const neck=mesh(G('nNeck',()=>new THREE.CapsuleGeometry(0.1,0.28,6,14)),M.body,head,0,0.17,-0.02);neck.rotation.x=0.25;
-    const skull=mesh(G('nSkull',()=>new THREE.CapsuleGeometry(0.095,0.2,6,14)),M.body,head,0,0.4,0.08);skull.rotation.x=Math.PI/2-0.35;
-    mesh(G('nSnout',()=>new THREE.SphereGeometry(0.085,16,12)),M.skin,head,0,0.33,0.24).scale.set(1,0.85,1.05);
-    for(const sx of [-1,1]){mesh(G('nNost',()=>new THREE.SphereGeometry(0.014,8,6)),MAT.black,head,sx*0.035,0.35,0.32);
-      const ear=mesh(G('nEar',()=>new THREE.ConeGeometry(0.035,0.1,10)),M.body,head,sx*0.05,0.56,0.0);ear.rotation.z=-sx*0.25;
-      const eye=mesh(G('nEye',()=>new THREE.SphereGeometry(0.04,14,10)),MAT.ivory,head,sx*0.075,0.46,0.13);
-      const pup=mesh(G('nPup',()=>new THREE.SphereGeometry(0.022,10,8)),MAT.black,eye,sx*0.012,0.002,0.026);P.pupils=(P.pupils||[]).concat(pup);P.eyes=(P.eyes||[]).concat(eye)}
-    for(let i=0;i<6;i++){const t=i/5;mesh(G('nMane',()=>new THREE.SphereGeometry(0.04,10,8)),M.accent,head,0,0.53-t*0.36,-0.06-t*0.07+(t>0.5?(t-0.5)*0.1:0)).scale.set(0.7,1,1.2)}
-    mesh(G('nBridle',()=>new THREE.TorusGeometry(0.088,0.012,6,24)),M.trim,head,0,0.36,0.2).rotation.x=0.35;
-    const tail=new THREE.Group();tail.position.set(0,0.22,-0.17);P.sway.add(tail);mesh(G('nTail',()=>new THREE.ConeGeometry(0.05,0.2,10)),M.accent,tail,0,-0.07,-0.05).rotation.x=-2.4;P.tail=tail;
-    armY=0.3;armX=0.16;armLen=0.1;h=0.95;
-  }else if(type===PT.B){
-    base(0.27);mesh(G('bBody',()=>lathe([[0.19,0.1],[0.16,0.2],[0.12,0.45],[0.1,0.55],[0.14,0.58],[0.14,0.61],[0.07,0.63],[0,0.635]])),M.body,P.sway);
-    mesh(G('bSash',()=>new THREE.TorusGeometry(0.135,0.022,8,30).rotateX(Math.PI/2)),M.accent,P.sway,0,0.3,0);
-    head=makeHead(P,M,0.73,0.11);
-    const mitre=mesh(G('bMitre',()=>lathe([[0.0,0],[0.1,0],[0.112,0.06],[0.1,0.14],[0.065,0.22],[0.02,0.27],[0,0.28]])),M.accent,head,0,0.06,-0.005);
-    mesh(G('bSlit',()=>new THREE.BoxGeometry(0.025,0.13,0.24)),MAT.dark,head,0,0.25,0).rotation.x=0.35;
-    mesh(G('bBall',()=>new THREE.SphereGeometry(0.03,10,8)),M.trim,head,0,0.355,0);
-    mesh(G('bBand',()=>new THREE.TorusGeometry(0.103,0.012,6,24).rotateX(Math.PI/2)),M.trim,head,0,0.075,0);
-    armY=0.52;armX=0.12;h=1.05;
-  }else if(type===PT.Q){
-    base(0.3);mesh(G('qBody',()=>lathe([[0.23,0.1],[0.22,0.2],[0.15,0.4],[0.085,0.55],[0.09,0.66],[0.13,0.7],[0.13,0.72],[0.06,0.74],[0,0.745]])),M.body,P.sway);
-    mesh(G('qBelt',()=>new THREE.TorusGeometry(0.09,0.018,8,28).rotateX(Math.PI/2)),M.trim,P.sway,0,0.56,0);
-    {const g=new THREE.TorusGeometry(0.12,0.03,10,48);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),a=Math.atan2(y,x),k=1+0.25*Math.sin(a*14);const R=Math.hypot(x,y),nx=x/R*0.12,ny=y/R*0.12;p.setXYZ(i,nx+(x-nx)*k,ny+(y-ny)*k,p.getZ(i)*k)}g.computeVertexNormals();g.rotateX(Math.PI/2);mesh(G('qRuff',()=>g),M.accent,P.sway,0,0.72,0)}
-    head=makeHead(P,M,0.84,0.115);
-    mesh(G('qHair',()=>new THREE.SphereGeometry(0.122,24,14,0,TAU,0,Math.PI*0.5)),M.hair,head,0,0.0,-0.02).rotation.x=-0.5;
-    mesh(G('qCrown',()=>new THREE.CylinderGeometry(0.085,0.075,0.05,24,1,true)),M.trim,head,0,0.12,0);
-    for(let i=0;i<8;i++){const a=i/8*TAU;const sp=mesh(G('qSpike',()=>new THREE.ConeGeometry(0.018,0.07,6)),M.trim,head,Math.sin(a)*0.083,0.175,Math.cos(a)*0.083);mesh(G('qPearl',()=>new THREE.SphereGeometry(0.014,8,6)),MAT.ivory,sp,0,0.04,0)}
-    armY=0.66;armX=0.1;armLen=0.15;h=1.12;
-  }else{ // king
-    base(0.31);mesh(G('kBody',()=>lathe([[0.22,0.1],[0.2,0.22],[0.15,0.45],[0.13,0.66],[0.16,0.7],[0.16,0.73],[0.07,0.75],[0,0.755]])),M.body,P.sway);
-    mesh(G('kBelt',()=>new THREE.TorusGeometry(0.152,0.02,8,30).rotateX(Math.PI/2)),M.trim,P.sway,0,0.42,0);
-    const cape=mesh(G('kCape',()=>new THREE.CylinderGeometry(0.175,0.26,0.62,24,1,true,Math.PI*0.62,Math.PI*0.76)),M.cape,P.sway,0,0.41,0);
-    head=makeHead(P,M,0.86,0.12);
-    mesh(G('kBeard',()=>new THREE.SphereGeometry(0.1,20,12,0,TAU,Math.PI*0.5,Math.PI*0.5)),M.hair,head,0,-0.03,0.05).scale.set(1,1.3,0.9);
-    mesh(G('kCrown',()=>new THREE.CylinderGeometry(0.1,0.09,0.11,24)),M.trim,head,0,0.15,0);
-    mesh(G('kVelv',()=>new THREE.SphereGeometry(0.085,16,10,0,TAU,0,Math.PI*0.5)),M.accent,head,0,0.2,0);
-    mesh(G('kCrossV',()=>new THREE.BoxGeometry(0.03,0.12,0.03)),M.trim,head,0,0.33,0);mesh(G('kCrossH',()=>new THREE.BoxGeometry(0.09,0.03,0.03)),M.trim,head,0,0.34,0);
-    armY=0.66;armX=0.15;armLen=0.15;h=1.25;
-  }
-  P.head=head;P.h=h;P.headY=head.position.y;
-  const R=makeArm(P,-1,armY,armX,armLen,M),L=makeArm(P,1,armY,armX,armLen,M);P.armR=R.pv;P.handR=R.hand;P.armL=L.pv;P.handL=L.hand;P.armRest=0.18;
-  // string anchors (local objects that the strings attach to)
-  const anc=(parent,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);parent.add(o);P.anchors.push(o);return o};
-  if(type===PT.N){anc(head,0,0.55,0.05);anc(P.sway,0,0.2,-0.15)}else if(type===PT.R){anc(P.sway,-0.15,0.78,0);anc(P.sway,0.15,0.78,0)}else{anc(head,-0.1,0.05,0);anc(head,0.1,0.05,0)}
-  anc(P.handR,0,-0.03,0);anc(P.handL,0,-0.03,0);
-  P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});
-  return P;
-}
-function setExpr(P,e){for(const f of P.faces)f.m.material=f.set[e]||f.set.happy;
-  if(P.pupils){const k=e==='shock'?0.6:e==='dizzy'?1.3:1;for(const p of P.pupils)p.scale.setScalar(k);for(const s of P.eyes)s.scale.setScalar(e==='shock'?1.25:1)}}
-function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,P.headY,0);P.head.visible=true;
-  P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;
+function mouthTex(e){const c=mkCanvas(256,128),g=c.getContext('2d');g.lineCap='round';g.lineJoin='round';
+  if(e!=='sleep')for(const x of [34,222]){const gr=g.createRadialGradient(x,40,1,x,40,32);gr.addColorStop(0,'rgba(205,62,58,0.5)');gr.addColorStop(1,'rgba(205,62,58,0)');g.fillStyle=gr;g.fillRect(x-34,0,68,80)}
+  g.strokeStyle='#35130c';g.lineWidth=5;
+  if(e==='shock'){g.fillStyle='#2c0807';g.beginPath();g.ellipse(128,70,22,34,0,0,TAU);g.fill();g.stroke();g.fillStyle='#b8433e';g.beginPath();g.ellipse(128,90,13,10,0,0,TAU);g.fill()}
+  else if(e==='angry'){g.fillStyle='#fff6e2';g.beginPath();g.moveTo(80,78);g.quadraticCurveTo(128,46,176,78);g.quadraticCurveTo(128,92,80,78);g.fill();g.stroke();g.lineWidth=3;for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(128+i*17,62+Math.abs(i)*4);g.lineTo(128+i*17,82-Math.abs(i)*1);g.stroke()}}
+  else if(e==='sad'){g.lineWidth=7;g.beginPath();g.moveTo(92,88);g.quadraticCurveTo(128,48,164,88);g.stroke()}
+  else if(e==='dizzy'){g.lineWidth=6;g.beginPath();for(let i=0;i<=8;i++)g.lineTo(80+i*12,68+(i%2?10:-10));g.stroke()}
+  else if(e==='sleep'){g.fillStyle='#35130c';g.beginPath();g.ellipse(128,70,11,9,0,0,TAU);g.fill()}
+  else{g.fillStyle='#571511';g.beginPath();g.moveTo(74,50);g.quadraticCurveTo(128,72,182,50);g.quadraticCurveTo(160,104,128,104);g.quadraticCurveTo(96,104,74,50);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#fff6e2';g.beginPath();g.moveTo(88,58);g.quadraticCurveTo(128,74,168,58);g.quadraticCurveTo(164,70,158,74);g.quadraticCurveTo(128,84,98,74);g.closePath();g.fill();g.fillStyle='#c0504a';g.beginPath();g.ellipse(128,96,17,7,0,0,TAU);g.fill()}
+  return ctex(c)}
+function addFace(P,key,head){const d=PUP[key].d,sd=P.white?'w':'b',r=d.er,horse=key==='knight';P.eyeL=[];
+  const EY=G('eye',()=>new THREE.SphereGeometry(1,20,14)),LD=G('lid',()=>new THREE.SphereGeometry(1.1,18,8,0,TAU,0,Math.PI*0.5)),BR=G('brow',()=>{const c=new THREE.QuadraticBezierCurve3(V3(-1.05,-0.12,0),V3(0,0.62,0.18),V3(1.05,-0.12,0));return new THREE.TubeGeometry(c,8,0.2,6)});
+  for(const e of d.eye){const g=new THREE.Group();g.position.set(e[0],e[1],e[2]-r*0.28);g.rotation.y=e[3];g.scale.setScalar(r);head.add(g);const sq=new THREE.Group();sq.scale.set(1,1.06,0.82);g.add(sq);
+    const ball=new THREE.Mesh(EY,FACE.eye[sd]),lid=new THREE.Mesh(LD,FACE.lid[sd+(horse?'n':'')]);ball.receiveShadow=true;sq.add(ball,lid);let brow=null;
+    if(!horse){brow=new THREE.Mesh(BR,FACE.brow[sd][key]);g.add(brow)}
+    P.eyeL.push({g,ball,lid,brow,s:e[0]<0?-1:1})}
+  if(d.mouth){P.mouth=new THREE.Mesh(PUP[key].mouth,FACE.mouth.happy);P.mouth.position.y=d.mouth.y;head.add(P.mouth)}
+  P.fx=EXPR.happy.slice()}
+
+// ---------- building one ----------
+function makeArm(P,s,key,mat){ // s: -1 = the puppet's right (local -x)
+  const d=PUP[key].d,pv=new THREE.Group();pv.position.set(s*d.sh[0],d.sh[1],0);P.sway.add(pv);const sw=new THREE.Group();pv.add(sw);
+  mesh(PUP[key].geo[s<0?'armR':'armL'],mat,sw);const hand=new THREE.Group();hand.position.set(0,-d.len,0);sw.add(hand);return {pv,sw,hand}}
+function makePiece(type,white){const key=PKEY[type],U=PUP[key],d=U.d,mat=white?U.w:U.b,M=white?MAT.w:MAT.b;
+  const P={type,white,root:new THREE.Group(),lag:new THREE.Group(),sway:new THREE.Group(),neck:new THREE.Group(),head:new THREE.Group(),anchors:[],cut:false,busy:false,phase:Math.random()*TAU,sq:-1,props:[],h:d.h,headY:0,armRest:d.rest,
+    expr:'happy',blink:Math.random()*4,blinkT:1,gl:{t:Math.random()*3,yaw:0,pitch:0},yaw:0,pitch:0,lift:0,ph:null};
+  P.root.add(P.lag);P.lag.add(P.sway);P.root.userData.piece=P;mesh(U.geo.body,mat,P.sway);
+  P.neck.position.y=d.neck;P.sway.add(P.neck);P.neck.add(P.head);mesh(U.geo.head,mat,P.head);if(U.geo.hat)mesh(U.geo.hat,mat,P.head,0,d.hat,0);
+  addFace(P,key,P.head);
+  const R=makeArm(P,-1,key,mat),L=makeArm(P,1,key,mat);Object.assign(P,{armR:R.pv,swR:R.sw,handR:R.hand,armL:L.pv,swL:L.sw,handL:L.hand});
+  if(type===PT.N){const tail=new THREE.Group();tail.position.set(0,0.36,-0.14);P.sway.add(tail);P.tail=tail; // a carved horse tail over the tunic
+    mesh(G('nTail',()=>{const c=new THREE.CatmullRomCurve3([V3(0,0,0.04),V3(0,0.05,-0.06),V3(0,-0.04,-0.13),V3(0,-0.17,-0.13),V3(0,-0.25,-0.17)]);const g=new THREE.TubeGeometry(c,14,0.034,9),p=g.attributes.position;
+      for(let i=0;i<p.count;i++){const k=Math.floor(i/10)/14,q=c.getPointAt(Math.min(1,k)),w=0.55+Math.sin(Math.min(1,k*1.15)*Math.PI)*0.75-k*0.4;p.setXYZ(i,q.x+(p.getX(i)-q.x)*w,q.y+(p.getY(i)-q.y)*w,q.z+(p.getZ(i)-q.z)*w)}g.computeVertexNormals();return g}),FACE.tail[white?'w':'b'],tail)}
+  // where the strings are tied
+  const anc=(parent,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);parent.add(o);P.anchors.push(o)};
+  const top=type===PT.N?0.3:type===PT.R?0:d.hat;if(type===PT.R){anc(P.sway,-0.13,d.h*0.97,0);anc(P.sway,0.13,d.h*0.97,0)}else{anc(P.head,-0.08,top,0);anc(P.head,0.08,top,0)}
+  anc(P.handR,0,0,0);anc(P.handL,0,0,0);P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});return P}
+function setExpr(P,e){P.expr=EXPR[e]?e:'happy';if(P.mouth)P.mouth.material=FACE.mouth[P.expr]}
+function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
+  P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;P.lift=0;P.ph=null;P.lag.rotation.set(0,0,0);P.lag.scale.set(1,1,1);P.neck.rotation.set(0,0,0);P.swR.rotation.set(0,0,0);P.swL.rotation.set(0,0,0);
   if(P.tail)P.tail.rotation.set(0,0,0);for(const p of P.props)p.parent&&p.parent.remove(p);P.props.length=0}
+
+// ---------- string physics: whatever moves a puppet, body, head, arms and tail swing after it ----------
+//          name  stiffness damping
+const SPR={bx:[130,9],bz:[130,9],nx:[210,13],nz:[210,13],ax:[70,5.5],az:[80,6],cx:[70,5.5],cz:[80,6],sq:[420,20]};
+const LIM={bx:0.34,bz:0.34,nx:0.45,nz:0.4,ax:1.3,az:0.9,cx:1.3,cz:0.9,sq:0.16};
+function stepPuppet(P,dt){if(dt<=0)return;const r=P.root,p=r.position,s=P.ph;
+  if(!s){P.ph={x:p.x,y:p.y,z:p.z,yaw:r.rotation.y,vx:0,vy:0,vz:0,vw:0,q:{},v:{}};for(const k in SPR){P.ph.q[k]=0;P.ph.v[k]=0}return}
+  const cl=(v,m)=>v<-m?-m:v>m?m:v;const nvx=cl((p.x-s.x)/dt,14),nvy=cl((p.y-s.y)/dt,14),nvz=cl((p.z-s.z)/dt,14),nvw=cl(angDiff(r.rotation.y,s.yaw)/dt,30);
+  s.x=p.x;s.y=p.y;s.z=p.z;s.yaw=r.rotation.y;const dx=nvx-s.vx,dy=nvy-s.vy,dz=nvz-s.vz,dw=nvw-s.vw;s.vx=nvx;s.vy=nvy;s.vz=nvz;s.vw=nvw;
+  // the push as the puppet feels it: f = forward, l = to its left
+  const c=Math.cos(s.yaw),n=Math.sin(s.yaw),f=dx*n+dz*c,l=dx*c-dz*n,v=s.v,q=s.q,spin=Math.min(1,Math.abs(nvw)/14);
+  v.bx-=f*0.8;v.bz+=l*0.8;v.nx-=f*0.9+dy*0.35;v.nz+=l*0.9;v.sq+=cl(dy,6)*0.22;
+  v.ax+=f*1.7;v.cx+=f*1.7;v.az-=l*1.2-dy*0.9-dw*0.05;v.cz-=l*1.2+dy*0.9-dw*0.05;
+  const tgt={az:-spin*0.9,cz:spin*0.9};const h=dt/2;for(let i=0;i<2;i++)for(const k in SPR){const [K,D]=SPR[k];v[k]+=(-K*(q[k]-(tgt[k]||0))-D*v[k])*h;q[k]+=v[k]*h;if(q[k]>LIM[k]){q[k]=LIM[k];v[k]*=-0.3}else if(q[k]<-LIM[k]){q[k]=-LIM[k];v[k]*=-0.3}}
+  // arms swing outward freely but stop at the skirt
+  P.lag.rotation.set(q.bx,0,q.bz);P.lag.scale.set(1-q.sq*0.5,1+q.sq,1-q.sq*0.5);P.swR.rotation.set(q.ax,0,Math.min(0.12,q.az));P.swL.rotation.set(q.cx,0,Math.max(-0.12,q.cz));P.wob=[q.nx,q.nz];if(P.tail&&!P.busy)P.tail.rotation.set(-q.bx*2+Math.sin(ANIM.t*2+P.phase)*0.06,0,-q.bz*2+Math.sin(ANIM.t*1.4+P.phase)*0.18)}
+
+// ---------- where they look, blinking, brows ----------
+const WATCH={p:null,until:0}; // something on stage worth looking at
+const _w=new THREE.Vector3();
+function stepFace(P,dt){const g=P.gl;let ty=0,tp=0;
+  if(!P.busy&&P.expr!=='sleep'){let t=null;if(WATCH.p&&ANIM.t<WATCH.until&&WATCH.p!==P)t=WATCH.p.root.position;
+    if(t&&t.distanceTo(P.root.position)<5.5){_w.copy(t).sub(P.root.position);ty=angDiff(Math.atan2(_w.x,_w.z),P.root.rotation.y);tp=-Math.atan2(_w.y+0.1,Math.hypot(_w.x,_w.z)+0.3)*0.7;if(Math.abs(ty)>2.2)ty=0;P.gl.t=0.5+Math.random()}
+    else{g.t-=dt;if(g.t<0){g.t=1.2+Math.random()*4;const k=Math.random();g.pitch=0;if(k<0.4)g.yaw=0;else if(k<0.62&&!P.white===(CAM.side>0)){ // a glance at the audience
+          g.yaw=angDiff(Math.atan2(CAM.cur.x-P.root.position.x,CAM.cur.z-P.root.position.z),P.root.rotation.y);g.pitch=-0.45}else{g.yaw=(Math.random()-0.5)*1.9;g.pitch=(Math.random()-0.5)*0.2}}ty=g.yaw;tp=g.pitch}}
+  const k=1-Math.exp(-dt*9);const hy=clamp(ty*0.75,-0.95,0.95),hp=clamp(tp*0.8,-0.4,0.3);P.yaw+=(hy-P.yaw)*k;P.pitch+=(hp-P.pitch)*k;const w=P.wob||[0,0];P.neck.rotation.set(P.pitch+w[0],P.yaw,w[1]+P.yaw*0.12);
+  // eyes run ahead of the head
+  const E=EXPR[P.expr],kf=1-Math.exp(-dt*16);for(let i=0;i<4;i++)P.fx[i]+=(E[i]-P.fx[i])*kf;
+  P.blink-=dt;if(P.blink<0){P.blink=1.5+Math.random()*4.5;P.blinkT=0}if(P.blinkT<1)P.blinkT+=dt/0.16;const bl=P.blinkT<1?Math.sin(Math.PI*P.blinkT):0;
+  const horse=P.type===PT.N,ex=clamp((hy-P.yaw)*0.9+clamp(ty,-1.2,1.2)*0.35,-0.55,0.55),ep=clamp(tp*0.5+(hp-P.pitch)*0.5,-0.35,0.35);
+  for(const e of P.eyeL){const f=P.fx;e.ball.parent.scale.set(f[1],1.06*f[1],0.82);if(P.expr==='dizzy'){const a=ANIM.t*11*e.s;e.ball.rotation.set(Math.sin(a)*0.45,Math.cos(a)*0.45,0)}else e.ball.rotation.set(ep,ex-(horse?0:e.g.rotation.y*0.75),0);
+    e.lid.rotation.x=lerp(-0.72+f[0]*1.05,1.5,bl);if(e.brow){e.brow.position.set(0,1.42+f[2]*0.55,0.45);e.brow.rotation.z=-e.s*f[3]}}}
 // ===================== STAGE: RENDERER, THEATRE, BOARD, HIGHLIGHTS, STRINGS =====================
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -524,10 +512,15 @@ const camera=new THREE.PerspectiveCamera(42,1,0.1,80);
 const STAGE={};
 function buildStage(){
   // lights: warm key spot with shadows, cool rim, footlight glow, ambient
-  scene.add(new THREE.HemisphereLight(0xffe2c0,0x201018,0.55));
-  const key=new THREE.DirectionalLight(0xffe6c4,1.9);key.position.set(-4,11,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+  // the theatre hall itself lights the varnish: warm lamps above, footlights on both sides
+  {const rm=new THREE.Scene();const wall=(c,k)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide});rm.add(new THREE.Mesh(new THREE.SphereGeometry(20,24,12),new THREE.MeshBasicMaterial({color:0x2a1210,side:THREE.BackSide})));
+    const box=(w,h,x,y,z,c,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wall(c,k));m.position.set(x,y,z);m.lookAt(0,0,0);rm.add(m)};
+    box(9,4,0,9,12,0xffd9a8,3.4);box(9,4,0,9,-12,0xffd9a8,3.4);box(4,7,13,6,0,0xffe8d0,1.8);box(4,7,-13,6,0,0xffe8d0,1.8);box(7,7,0,16,0,0xfff0dc,2);box(16,1.2,0,1.2,14,0xffb060,4);box(16,1.2,0,1.2,-14,0xffb060,4);
+    const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(rm,0.03).texture;pm.dispose()}
+  scene.add(new THREE.HemisphereLight(0xffe8d0,0x40241c,0.5));
+  const key=new THREE.DirectionalLight(0xffe6c4,1.9);key.position.set(-4.5,11,3);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:2,far:30});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
-  const rim=new THREE.DirectionalLight(0x9ab8ff,0.55);rim.position.set(5,6,-7);scene.add(rim);
+  const rim=new THREE.DirectionalLight(0xffdcb8,0.8);rim.position.set(5,6,-7);scene.add(rim);
   const foot=new THREE.PointLight(0xffa040,6,12,1.6);foot.position.set(0,0.6,6.2);scene.add(foot);STAGE.foot=foot;
   const foot2=new THREE.PointLight(0xffa040,3,12,1.6);foot2.position.set(0,0.6,-6.2);scene.add(foot2);
   // the board: two woods, one canvas texture
@@ -535,7 +528,7 @@ function buildStage(){
   const lightW=genGrain(256,256,'#e9c88e','#c99a5c',3,4),darkW=genGrain(256,256,'#7a3e22','#4a2010',5,4);
   for(let r=0;r<8;r++)for(let f=0;f<8;f++){const light=(r+f)%2===1;g.save();g.translate(f*128,r*128);if((f*7+r*3)%2){g.translate(128,0);g.rotate(Math.PI/2)}g.drawImage(light?lightW:darkW,(f*37)%128,(r*53)%128,128,128,0,0,128,128);g.restore()}
   g.strokeStyle='rgba(0,0,0,0.35)';g.lineWidth=2;for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,S);g.stroke();g.beginPath();g.moveTo(0,i*128);g.lineTo(S,i*128);g.stroke()}
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({map:ctex(c),roughness:0.42,metalness:0}));top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);STAGE.top=top;
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({map:ctex(c),roughness:0.5,metalness:0,envMapIntensity:0.5}));top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);STAGE.top=top;
   // frame with letters and numbers
   const fc=mkCanvas(2048,256),fg=fc.getContext('2d');fg.drawImage(genGrain(512,128,'#5a2a14','#2a1006',11,9),0,0,2048,256);
   fg.strokeStyle='#e0b75c';fg.lineWidth=10;fg.strokeRect(12,12,2024,232);fg.lineWidth=3;fg.strokeRect(30,30,1988,196);
@@ -557,7 +550,7 @@ function buildStage(){
   const pc=mkCanvas(1024,1024),pg=pc.getContext('2d');const pw=genGrain(256,1024,'#6a3a1c','#3a1a0a',21,10);for(let i=0;i<16;i++){pg.drawImage(pw,0,(i*197)%700,256,1024-((i*197)%700),i*64,0,64,1024)}
   pg.strokeStyle='rgba(0,0,0,0.5)';pg.lineWidth=3;for(let i=0;i<16;i++){pg.beginPath();pg.moveTo(i*64,0);pg.lineTo(i*64,1024);pg.stroke()}
   const ft=ctex(pc,true,true);ft.repeat.set(3,3);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(15,64),new THREE.MeshStandardMaterial({map:ft,roughness:0.6}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.3;floor.receiveShadow=true;scene.add(floor);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(15,64),new THREE.MeshStandardMaterial({map:ft,roughness:0.85,envMapIntensity:0.35}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.3;floor.receiveShadow=true;scene.add(floor);
   const rimRing=new THREE.Mesh(new THREE.TorusGeometry(15,0.15,8,96),MAT.w.trim);rimRing.rotation.x=Math.PI/2;rimRing.position.y=-0.3;scene.add(rimRing);
   // velvet curtains all around
   const cg=new THREE.CylinderGeometry(19,19,16,240,1,true);const cp=cg.attributes.position;for(let i=0;i<cp.count;i++){const x=cp.getX(i),z=cp.getZ(i),a=Math.atan2(z,x),k=1+0.025*Math.sin(a*70);cp.setX(i,x*k);cp.setZ(i,z*k)}cg.computeVertexNormals();
@@ -602,7 +595,7 @@ const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;r
 
 // ---------- effects ----------
 const FX={items:[],props:[]};
-function textSprite(txt,color='#ffd23a',stroke='#3a0a0a',size=1){const c=mkCanvas(512,256),g=c.getContext('2d');g.font='900 120px "Arial Black",Impact,Cinzel,sans-serif';g.textAlign='center';g.textBaseline='middle';
+function textSprite(txt,color='#ffd23a',stroke='#3a0a0a',size=1){const c=mkCanvas(512,256),g=c.getContext('2d');const font=n=>g.font=`900 ${n}px "Arial Black",Impact,Cinzel,sans-serif`;font(120);{const w=g.measureText(txt).width;if(w>470)font(Math.max(34,120*470/w))}g.textAlign='center';g.textBaseline='middle';
   // spiky burst behind the word
   g.fillStyle='#fff7e0';starPath(g,256,128,130,85,14);g.fill();g.lineWidth=8;g.strokeStyle=stroke;g.stroke();
   g.lineWidth=16;g.strokeStyle=stroke;g.strokeText(txt,256,132);g.fillStyle=color;g.fillText(txt,256,132);
@@ -651,9 +644,9 @@ function camToBoard(snap){const v=boardView();CAM.pos.copy(v.pos);CAM.look.copy(
 function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b, fitted to the screen
   const mid=a.clone().add(b).multiplyScalar(0.5);const d=b.clone().sub(a);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);d.normalize();let p=V3(-d.z,0,d.x);if(p.z*CAM.side<0)p.negate();
   p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
-  const look=mid.clone().add(V3(0,o.lookY||0.55,0));const dir=p.clone().add(V3(0,o.elev||0.42,0)).normalize();
+  const r=o.r||0.36,top=o.top||1.42;const look=mid.clone().add(V3(0,o.lookY||top*0.44,0));const dir=p.clone().add(V3(0,o.elev||0.3,0)).normalize();
   // keep both puppets, a margin around them and the comic words above their heads in view
-  const pts=[];const r=o.r||0.42,top=o.top||1.45;for(const c of [a,b])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]])for(const y of [0,top])pts.push(V3(c.x+dx,y,c.z+dz));
+  const pts=[];for(const c of [a,b])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]])for(const y of [0,top])pts.push(V3(c.x+dx,y,c.z+dz));
   const dist=Math.max(o.min||1.9,fitDist(look,dir,pts,{topPx:clamp(innerHeight*0.14,56,110),botPx:clamp(innerHeight*0.07,20,50),sidePx:8}));
   CAM.pos.copy(look).addScaledVector(dir,dist);CAM.look.copy(look);CAM.k=o.k||2.2;CAM.actMid=mid;CAM.actP=p}
 function stepCam(dt){const k=1-Math.exp(-dt*CAM.k);CAM.cur.lerp(CAM.pos,k);CAM.curLook.lerp(CAM.look,k);camera.position.copy(CAM.cur);
@@ -666,9 +659,29 @@ const yawTo=(P,t)=>Math.atan2(t.x-P.root.position.x,t.z-P.root.position.z);
 async function turn(P,yaw,d=0.25){const y0=P.root.rotation.y,dy=angDiff(yaw,y0);if(Math.abs(dy)<0.01)return;await tw(d,e=>P.root.rotation.y=y0+dy*e)}
 const faceTo=(P,t,d)=>turn(P,yawTo(P,t),d);
 async function hop(P,to,d=0.3,h=0.22){const p0=P.root.position.clone();await tw(d,e=>{P.root.position.lerpVectors(p0,to,e);P.root.position.y=lerp(p0.y,to.y,e)+4*h*e*(1-e);P.sway.rotation.x=Math.sin(e*Math.PI)*0.15},ease.lin);P.sway.rotation.x=0}
+// every puppet has its own way of walking; e.step is the pace the acts ask for
 async function walkTo(P,to,o={}){const dist=Math.hypot(to.x-P.root.position.x,to.z-P.root.position.z);if(dist<0.02)return;if(!o.noTurn)await faceTo(P,to,0.18);
-  if(P.type===PT.N&&!o.walk){sfx.whoosh(0.4);await hop(P,to,0.5+dist*0.06,0.9+dist*0.1);sfx.clack();return}
-  const n=Math.max(1,Math.round(dist*1.6)),p0=P.root.position.clone();for(let i=1;i<=n;i++){const t=p0.clone().lerp(to,i/n);await hop(P,t,o.step||0.17,0.12);sfx.tap()}}
+  WATCH.p=P;WATCH.until=ANIM.t+1.6;const g=GAIT[P.type];if(P.type===PT.N&&!o.walk)await leap(P,to,dist);else if(g.glide&&dist>0.6&&!o.step)await glide(P,to,dist,g);else await march(P,to,dist,g,o.step)}
+const GAIT={1:{len:0.5,t:0.17,h:0.13,roll:0.12,yaw:0.16,arm:0.85},2:{len:0.6,t:0.17,h:0.12,roll:0.05,yaw:0.05,arm:0.4},3:{glide:true,len:0.55,t:0.19,h:0.05,roll:0.1,yaw:0.05,arm:0.3,lean:0.2},
+  4:{len:0.5,t:0.21,h:0.07,roll:0.2,yaw:0.24,arm:0.35,heavy:true},5:{glide:true,len:0.55,t:0.18,h:0.04,roll:0.07,yaw:0.06,arm:0.25,lean:0.13,twirl:true},6:{len:0.5,t:0.24,h:0.08,roll:0.13,yaw:0.13,arm:0.5}};
+function dust(P,n=4,size=0.3){const p=P.root.position;if(p.y<0.1)fxPuff(V3(p.x,0.03,p.z),{n,size,speed:0.7,life:0.6,color:0xcbb89c})}
+async function march(P,to,dist,g,step){const n=Math.max(1,Math.round(dist/g.len*0.85)),p0=P.root.position.clone(),y0=P.root.rotation.y,a=[P.armR.rotation.x,P.armL.rotation.x],dur=step||g.t;
+  for(let i=0;i<n;i++){const s=i%2?1:-1,q0=p0.clone().lerp(to,i/n),q1=p0.clone().lerp(to,(i+1)/n);
+    await tw(dur,e=>{const w=Math.sin(e*Math.PI),k=ease.io(e);P.root.position.lerpVectors(q0,q1,lerp(e,k,0.6));P.root.position.y=lerp(q0.y,q1.y,e)+g.h*w;P.root.rotation.y=y0+s*g.yaw*w;
+      P.sway.rotation.z=-s*g.roll*w;P.sway.rotation.x=0.06*w;P.armR.rotation.x=a[0]-s*g.arm*w;P.armL.rotation.x=a[1]+s*g.arm*w},ease.lin);
+    if(g.heavy){sfx.clunk();dust(P,4,0.35);CAM.shake=Math.max(CAM.shake,0.06)}else sfx.tap()}
+  P.root.rotation.y=y0;P.sway.rotation.set(0,0,0);P.armR.rotation.x=a[0];P.armL.rotation.x=a[1]}
+async function glide(P,to,dist,g){const p0=P.root.position.clone(),y0=P.root.rotation.y,d=0.32+dist*0.13,tw1=g.twirl&&dist>2.5?TAU:0;sfx.whoosh(d*0.8);let last=0;
+  await tw(d,e=>{const k=ease.io(e),v=Math.sin(e*Math.PI);P.root.position.lerpVectors(p0,to,k);P.root.position.y=0.05*v;P.root.rotation.y=y0+tw1*ease.io(clamp((e-0.12)/0.76,0,1));P.sway.rotation.x=g.lean*Math.sin(e*TAU)*0.8+0.05*v;P.sway.rotation.z=Math.sin(k*dist*3)*g.roll*v;
+    const m=Math.floor(k*dist*1.4);if(m!==last){last=m;sfx.tap()}},ease.lin);
+  P.root.rotation.y=y0;P.sway.rotation.set(0,0,0);P.root.position.y=to.y;sfx.clack()}
+async function leap(P,to,dist){const p0=P.root.position.clone(),a=[P.armR.rotation.x,P.armL.rotation.x],h=0.75+dist*0.13;
+  // gather, rear up, fly over the others, land with a bounce
+  await tw(0.13,e=>{P.sway.scale.set(1+0.08*e,1-0.13*e,1+0.08*e);P.sway.rotation.x=0.16*e},ease.out);sfx.neigh();sfx.whoosh(0.4);
+  await tw(0.46+dist*0.06,e=>{P.root.position.lerpVectors(p0,to,e);P.root.position.y=lerp(p0.y,to.y,e)+4*h*e*(1-e);const s=Math.min(1,e*5);P.sway.scale.set(lerp(1.08,0.96,s),lerp(0.87,1.07,s),lerp(1.08,0.96,s));P.sway.rotation.x=lerp(-0.62,0.42,ease.io(e))*Math.sin(Math.min(1,e*1.15)*Math.PI);
+    const k=Math.sin(e*Math.PI);P.armR.rotation.x=a[0]-1.9*k-Math.sin(e*16)*0.35*k;P.armL.rotation.x=a[1]-1.9*k+Math.sin(e*16)*0.35*k;if(P.tail)P.tail.rotation.x=0.9*k},ease.lin);
+  sfx.clack();sfx.thud&&tone({f:120,f2:60,d:0.15,v:0.25});dust(P,8,0.4);P.sway.rotation.set(0,0,0);P.armR.rotation.x=a[0];P.armL.rotation.x=a[1];if(P.tail)P.tail.rotation.x=0;
+  await tw(0.07,e=>P.sway.scale.set(1+0.12*e,1-0.16*e,1+0.12*e),ease.out);await tw(0.16,e=>P.sway.scale.set(1.12-0.12*e,0.84+0.16*e,1.12-0.12*e),ease.back);P.sway.scale.set(1,1,1)}
 function setArms(P,r,l){if(r)P.armR.rotation.set(r[0],r[1]||0,r[2]??-P.armRest);if(l)P.armL.rotation.set(l[0],l[1]||0,l[2]??P.armRest)}
 async function armTo(P,side,rx,rz,d=0.2,e){const a=side==='R'?P.armR:P.armL;const x0=a.rotation.x,z0=a.rotation.z;const z1=rz??(side==='R'?-P.armRest:P.armRest);await tw(d,k=>{a.rotation.x=lerp(x0,rx,k);a.rotation.z=lerp(z0,z1,k)},e)}
 async function tilt(P,rx,rz,d=0.2,e){const x0=P.sway.rotation.x,z0=P.sway.rotation.z;await tw(d,k=>{P.sway.rotation.x=lerp(x0,rx,k);P.sway.rotation.z=lerp(z0,rz,k)},e)}
@@ -741,7 +754,8 @@ async function fateCrumble(V,o={}){const M=V.white?MAT.w:MAT.b;sfx.crash();fxBit
 async function fateCollapse(V){V.cut=true;sfx.clatter();setExpr(V,'dizzy');await all(armTo(V,'R',0.2,-0.05,0.25,ease.bounce),armTo(V,'L',0.2,0.05,0.25,ease.bounce),tilt(V,0.5,0.25,0.4,ease.bounce),scaleTo(V,1.15,0.45,0.4,ease.bounce));
   await wait(0.6);fxPuff(V.root.position.clone().add(V3(0,0.2,0)),{n:8});await tw(0.35,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
 async function fateShrinkAway(V,d=0.4){fxPuff(V.root.position.clone().add(V3(0,0.15,0)),{n:8});await tw(d,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
-async function swing(P,side='R',d=0.32){await armTo(P,side,-2.7,undefined,d*0.55,ease.out);await armTo(P,side,-1.05,undefined,d*0.45,ease.in)}
+async function swing(P,side='R',d=0.32){const k=side==='R'?1:-1,y=P.root.rotation.y;await all(armTo(P,side,-2.8,undefined,d*0.6,ease.out),tw(d*0.6,e=>{P.root.rotation.y=y-k*0.35*e;P.sway.rotation.x=-0.16*e},ease.out));
+  await all(armTo(P,side,-0.95,undefined,d*0.4,ease.in),tw(d*0.4,e=>{P.root.rotation.y=y-k*0.35+k*0.55*e;P.sway.rotation.x=-0.16+0.38*e},ease.in));tw(0.22,e=>{P.root.rotation.y=y+k*0.2*(1-e);P.sway.rotation.x=0.22*(1-e)},ease.out)}
 
 const FIN={};
 // ---------------- PAWN ----------------
@@ -764,7 +778,7 @@ FIN['1x3']={name:'Banana Peel',async run(A,V,{dir}){
   const p0=V.root.position.clone();await tw(0.6,e=>{V.root.position.y=p0.y+Math.sin(e*Math.PI)*0.8;V.sway.rotation.x=-e*Math.PI*1.5},ease.lin);
   sfx.thud();CAM.shake=0.5;fxPuff(V.root.position.clone(),{n:10});V.sway.rotation.x=-Math.PI/2;V.sway.position.y=0.08;setExpr(V,'dizzy');fxStars(V,1.2);await wait(0.8);await fateShrinkAway(V)}};
 FIN['1x4']={name:'The Trapdoor Lever',async run(A,V){
-  const lv=prop(PROPS.lever());lv.position.copy(ahead(A,0.18).add(V3(-0.2,0,0)));lv.rotation.y=A.root.rotation.y;await wait(0.15);
+  const lv=prop(PROPS.lever());lv.position.copy(ahead(A,0.36));lv.rotation.y=A.root.rotation.y;await wait(0.15);
   await armTo(A,'R',-1.6,undefined,0.2);sfx.creak();await tw(0.3,e=>lv.userData.stick.rotation.x=lerp(-0.6,0.6,e),ease.back);fxText('CLUNK!',ahead(A,0.2,0.7),{size:0.7});
   await fateTrapdoor(V,{hang:0.7})}};
 FIN['1x5']={name:'Pie in the Face',async run(A,V){
@@ -781,8 +795,8 @@ FIN['2x1']={name:'Horse Kick',async run(A,V,{dir}){
   await tilt(A,0.6,0,0.12,ease.out);A.tail.rotation.x=-0.8;sfx.kick();fxText('KICK!',between(A,V,0.6).setY(0.6));CAM.shake=0.4;
   tilt(A,0,0,0.3,ease.bounce);await fateFlyOff(V,dir,{speed:5,up:7,d:1.5,spin:V3(14,0,8)})}};
 FIN['2x2']={name:'The Joust',async run(A,V,{dir}){
-  const MA=A.white?MAT.w:MAT.b,MV=V.white?MAT.w:MAT.b;const la=hold(A,PROPS.lance(MA),'R',-Math.PI/2),lv=hold(V,PROPS.lance(MV),'R',-Math.PI/2);
-  for(const l of [la,lv]){l.rotation.x=-Math.PI/2;l.position.y=0}
+  const MA=A.white?MAT.w:MAT.b,MV=V.white?MAT.w:MAT.b;const la=hold(A,PROPS.lance(MA),'R',Math.PI/2),lv=hold(V,PROPS.lance(MV),'R',Math.PI/2);
+  for(const l of [la,lv])l.position.y=0;
   await all(armTo(A,'R',-0.4,undefined,0.3),armTo(V,'R',-0.4,undefined,0.3));
   const back=A.root.position.clone().addScaledVector(dir,-0.6),vb=V.root.position.clone().addScaledVector(dir,0.4);await all(hop(A,back,0.35,0.15),hop(V,vb,0.35,0.15));
   sfx.trumpetCall();await wait(0.5);sfx.gallop();const meet=between(A,V,0.62);
@@ -856,10 +870,10 @@ FIN['4x1']={name:'Cannonball!',async run(A,V,{dir}){
   const c=await rookCannon(A);await wait(0.2);fxText('FIRE!',headPos(A,0.5),{size:0.6});const b=await fireBall(A,c,headPos(V,-0.2));
   fxText('KA-POW!',headPos(V,0.3));b.visible=false;await fateFlyOff(V,dir,{speed:7,up:4,d:1.2,spin:V3(-14,0,4)})}};
 FIN['4x2']={name:'Steamroller',async run(A,V,{dir}){
-  fxText('TIMBER!',headPos(A,0.3),{size:0.7});sfx.creak();await tilt(A,Math.PI/2,0,0.45,ease.bounce);sfx.thud();CAM.shake=0.4;
+  fxText('TIMBER!',headPos(A,0.3),{size:0.7});sfx.creak();await tilt(A,Math.PI/2,0,0.4,ease.in);sfx.thud();sfx.squash();CAM.shake=0.4;scaleTo(V,1.6,0.05,0.08);fxText('FLAT!',headPos(V,0.4));
   // roll forward over the knight (rolling the tipped tower about its own axis)
-  const p0=A.root.position.clone(),p1=V.root.position.clone().addScaledVector(dir,0.6);sfx.rumble(1.1);let squashed=false;
-  await tw(1.1,e=>{A.root.position.lerpVectors(p0,p1,e);A.sway.rotation.y=e*8;A.sway.position.y=0.22;if(!squashed&&e>0.45){squashed=true;sfx.squash();scaleTo(V,1.6,0.05,0.08);fxText('FLAT!',headPos(V,0.6))}},ease.io);
+  const p0=A.root.position.clone(),p1=V.root.position.clone().addScaledVector(dir,0.6);sfx.rumble(1.1);
+  await tw(1.1,e=>{A.root.position.lerpVectors(p0,p1,e);A.sway.rotation.y=e*8;A.sway.position.y=0.22},ease.io);
   A.sway.rotation.y=0;await tilt(A,0,0,0.35,ease.back);A.sway.position.y=0;await hop(A,p0,0.4,0.2);await fateFlat(V,{already:true,hold:0.3})}};
 FIN['4x3']={name:'Spring Punch',async run(A,V,{dir}){
   const g=prop(PROPS.glove(),A.sway);A.props.push(g);g.position.set(0,A.h*0.6,0.2);g.userData.gl.position.z=0;g.userData.spring.scale.y=0.01;g.userData.spring.position.z=0;
@@ -891,7 +905,7 @@ FIN['5x1']={name:'Rubber Duck',async run(A,V,{dir}){
   await tw(1.4,e=>{duck.position.lerpVectors(p0,away,e);duck.rotation.z=Math.sin(e*40)*0.25},ease.in);duck.visible=false}};
 FIN['5x2']={name:'Carrot on a Stick',async run(A,V,{dir}){
   const w=hold(A,PROPS.wand(),'R',Math.PI);const car=PROPS.carrot();w.add(car);car.position.set(0,0.36,0);car.rotation.x=0;
-  await armTo(A,'R',-1.7,undefined,0.3);setExpr(V,'happy');if(V.pupils)V.pupils.forEach(p=>p.scale.setScalar(1.4));fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});sfx.neigh();
+  await armTo(A,'R',-1.7,undefined,0.3);setExpr(V,'happy');fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});sfx.neigh();
   const sw=A.root.rotation.y;await tw(0.8,e=>{A.root.rotation.y=sw+Math.sin(e*TAU*1.5)*0.4;V.root.rotation.y=yawTo(V,A.root.position)+Math.sin(e*TAU*1.5)*0.4},ease.lin);
   // the carrot is thrown far away and the horse gallops after it
   const s=car.getWorldPosition(V3());w.remove(car);prop(car);const far=V.root.position.clone().addScaledVector(dir,7).setY(0);sfx.whoosh(0.6);fxText('FETCH!',headPos(A,0.4),{size:0.7});
@@ -955,7 +969,8 @@ const FIN_GAP={'2x2':1.4,'4x1':1.6,'4x3':1.3,'4x4':1.6,'5x1':1.4,'5x2':1.1,'5x3'
 
 // ---------- checkmate: the strings are cut and the curtain falls ----------
 async function checkmateShow(K){
-  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:3.4,lookY:1,yaw:0.2,elev:0.5});await wait(0.9);
+  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:2.9,lookY:1.2,yaw:0.2,elev:0.38});await wait(0.3);await turn(K,Math.atan2(CAM.pos.x-kp.x,CAM.pos.z-kp.z),0.5);await wait(0.1); // it turns to the audience for its big moment
+ 
   setExpr(K,'shock');await tw(0.3,e=>K.head.rotation.x=-0.5*e);
   const sc=prop(PROPS.scissors(2));const top=headPos(K,1.6);sc.position.copy(top).add(V3(0,4,0));sc.rotation.set(0,0,0);
   // build the scissors facing the camera
@@ -963,8 +978,8 @@ async function checkmateShow(K){
   for(let i=0;i<3;i++){sfx.snip();const b=sc.userData.blades;await tw(0.12,e=>{b[0].rotation.z=-0.35*(1-e);b[1].rotation.z=0.35*(1-e)});await tw(0.12,e=>{b[0].rotation.z=-0.35*e;b[1].rotation.z=0.35*e})}
   fxText('SNIP!',headPos(K,0.9),{size:1});K.cut=true;tw(0.5,e=>sc.position.y=top.y+e*5,ease.in);setExpr(K,'sad');await tw(0.3,e=>K.head.rotation.x=-0.5+0.9*e);await wait(0.3);
   // the crown falls off and rolls away
-  const cr=K.head.children.filter(m=>[GEO.kCrown,GEO.kVelv,GEO.kCrossV,GEO.kCrossH].includes(m.geometry));const cg=prop(new THREE.Group());K.head.getWorldPosition(cg.position);cg.position.y+=0.1;
-  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position).y-=0.12;c.rotation.copy(m.rotation);cg.add(c);m.visible=false}
+  const cr=K.head.children.filter(m=>m.geometry===GEO.kCrown);const cg=prop(new THREE.Group());cr[0].getWorldPosition(cg.position);cg.rotation.y=K.root.rotation.y;
+  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);cg.add(c);m.visible=false}
   const c0=cg.position.clone(),c1=c0.clone().add(V3(0.8,0,0.6*CAM.side)).setY(0.05);sfx.clatter();
   tw(1.2,e=>{cg.position.lerpVectors(c0,c1,e);cg.position.y=lerp(c0.y,0.06,ease.bounce(e));cg.rotation.z=e*1.57;cg.rotation.y=e*6},ease.lin);
   await fateCollapseKeep(K);await wait(0.8)}
@@ -989,7 +1004,7 @@ async function fateSlideOff(V,dir,o={}){setExpr(V,'shock');const p0=V.root.posit
   V.root.visible=false}
 async function fateRollAway(V,dir,o={}){const p0=V.root.position.clone(),p1=p0.clone().addScaledVector(dir,o.dist||6);const ax=V3(dir.z,0,-dir.x);V.cut=true;setExpr(V,'dizzy');
   await tilt(V,0,Math.PI/2,0.25,ease.bounce);V.sway.position.y=0.2;sfx.rumble(1.2);await tw(o.d||1.3,e=>{V.root.position.lerpVectors(p0,p1,e);V.sway.rotation.set(0,0,0);V.sway.rotateOnWorldAxis(ax,-e*18);V.sway.rotateZ(Math.PI/2)},ease.in);V.root.visible=false}
-async function fateSleep(V){setExpr(V,'dizzy');for(let i=0;i<3;i++){fxText('Z',headPos(V,0.3+i*0.25).add(V3(0.15*i,0,0)),{size:0.4+i*0.15,color:'#b8d8ff',life:1.2});sfx.creak();await wait(0.3)}
+async function fateSleep(V){setExpr(V,'sleep');for(let i=0;i<3;i++){fxText('Z',headPos(V,0.3+i*0.25).add(V3(0.15*i,0,0)),{size:0.4+i*0.15,color:'#b8d8ff',life:1.2});sfx.creak();await wait(0.3)}
   await tilt(V,-1.5,0.1,0.5,ease.bounce);sfx.thud();await wait(0.5);await fateShrinkAway(V)}
 async function fateRunOff(V,dir,o={}){setExpr(V,'shock');if(o.word)fxText(o.word,headPos(V,0.35),{size:0.7,color:'#fff'});const away=V.root.position.clone().addScaledVector(dir,6);await faceTo(V,away,0.1);sfx.squeak();
   for(let i=0;i<12;i++)await hop(V,V.root.position.clone().lerp(away,0.16),0.08,0.12);V.root.visible=false}
@@ -1099,18 +1114,18 @@ addFin('2x4','Top-Heavy',async(A,V,{dir})=>{const p0=A.root.position.clone(),top
 addFin('2x5','Horse Laugh',async(A,V)=>{fxText('HA-HA-HA-HEE!',headPos(A,0.4),{size:0.8,color:'#fff'});sfx.neigh();sfx.rumble(1.2);
   await tw(1.2,e=>{A.sway.rotation.x=Math.sin(e*30)*0.2;CAM.shake=0.3;V.sway.position.x=Math.sin(e*50)*0.03},ease.lin);await fateTrapdoor(V,{hang:0.4})});
 addFin('2x5','Double Kick',async(A,V,{dir})=>{await turn(A,A.root.rotation.y+Math.PI,0.3);await tilt(A,0.6,0,0.12);sfx.kick();fxText('KICK!',headPos(V,0.2),{size:0.7});
-  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown||m.geometry===GEO.qSpike);cr.forEach(m=>m.visible=false);fxBits(headPos(V,0.1),{n:8,mat:(V.white?MAT.w:MAT.b).trim,speed:1.5,up:3});
+  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown);cr.forEach(m=>m.visible=false);fxBits(headPos(V,0.1),{n:8,mat:(V.white?MAT.w:MAT.b).trim,speed:1.5,up:3});
   await tilt(A,0,0,0.25,ease.bounce);setExpr(V,'shock');fxText('my crown!',headPos(V,0.4),{size:0.5,color:'#fff'});await wait(0.4);await tilt(A,0.6,0,0.12);sfx.kick();fxText('KICK!!',headPos(V,0.2));CAM.shake=0.5;
   tilt(A,0,0,0.3,ease.bounce);await fateFlyOff(V,dir,{speed:6,up:6,d:1.3})});
 // ================= BISHOP =================
 addFin('3x1','Holy Smoke',async(A,V)=>{const c=holdP(A,P2.censer(),Math.PI);for(let i=0;i<4;i++){await armTo(A,'R',-1.2+(i%2?0.6:-0.6),undefined,0.2);fxPuff(c.localToWorld(V3(0,0.32,0)),{n:4,size:0.5,speed:0.8})}
   fxPuff(V.root.position.clone().setY(0.3),{n:24,size:0.8,speed:0.8,life:1.6});sfx.poof();fxText('cough cough!',headPos(V,0.4),{size:0.6,color:'#fff'});await wait(0.6);V.root.visible=false;await wait(0.9);fxText('…gone!',V.root.position.clone().setY(0.6),{size:0.6,color:'#fff'});await wait(0.4)});
 addFin('3x1','Crook Swing',async(A,V,{dir})=>{const cr=holdP(A,PROPS.crook(A.white?MAT.w:MAT.b),Math.PI);await armTo(A,'R',-1.6,undefined,0.2);fxText('HOOKED!',headPos(V,0.3),{size:0.7});sfx.boing();setExpr(V,'shock');
-  const c=A.root.position.clone();await tw(1.2,e=>{const a=e*e*TAU*2.5+Math.atan2(V.root.position.x-c.x,V.root.position.z-c.z)*0;const r=0.7;V.root.position.set(c.x+Math.sin(A.root.rotation.y+e*e*TAU*2.5)*r,0.3+e*0.8,c.z+Math.cos(A.root.rotation.y+e*e*TAU*2.5)*r);A.root.rotation.y+=0.12*e;V.sway.rotation.x=-1.2},ease.lin);
+  const c=A.root.position.clone();await tw(1.2,e=>{const a=e*e*TAU*2.5+Math.atan2(V.root.position.x-c.x,V.root.position.z-c.z)*0;const r=0.85;V.root.position.set(c.x+Math.sin(A.root.rotation.y+e*e*TAU*2.5)*r,0.3+e*0.8,c.z+Math.cos(A.root.rotation.y+e*e*TAU*2.5)*r);A.root.rotation.y+=0.12*e;V.sway.rotation.x=-1.2},ease.lin);
   sfx.whoosh(0.5);await fateFlyOff(V,V.root.position.clone().sub(c).setY(0).normalize(),{speed:8,up:4,d:1})},0.7);
 addFin('3x2','The Long Sermon',async(A,V)=>{const b=holdP(A,P2.book(),-Math.PI/2);await armTo(A,'R',-1.4,-0.3,0.3);await armTo(A,'L',-1.4,0.3,0.3);
   for(const t of ['Blah blah…','…and furthermore…','…in conclusion…']){fxText(t,headPos(A,0.4),{size:0.5,color:'#fff',life:0.8});sfx.creak();await wait(0.5)}
-  if(V.pupils)V.pupils.forEach(p=>p.scale.setScalar(0.4));await fateSleep(V)});
+  await fateSleep(V)});
 addFin('3x2','Cork Pop',async(A,V,{dir})=>{const m=A.head.children.find(x=>x.geometry===GEO.bMitre);fxText('shake shake',headPos(A,0.5),{size:0.5,color:'#fff'});await shake(A,0.05,0.8,50);
   const cork=prop(M_(new THREE.CylinderGeometry(0.05,0.04,0.08,10),MAT.sack));const s=headPos(A,0.4);cork.position.copy(s);sfx.pop();sfx.boom();fxSpark(s,{n:20,color:0xffffff,speed:2});fxText('POP!',s.clone().add(V3(0,0.3,0)),{size:0.8});
   await throwThing(cork,s,headPos(V,-0.1),0.25,0.3,15);cork.visible=false;sfx.bonk();fxText('BOINK!',headPos(V,0.3));await fateFlyOff(V,dir,{speed:5,up:6,d:1.3})});
@@ -1178,7 +1193,7 @@ addFin('5x2','Rocking Horse',async(A,V,{dir})=>{await wandZap(A,headPos(V,-0.2),
 addFin('5x2','Unicorn Glitter',async(A,V)=>{await wandZap(A,headPos(V,-0.2),0xff9ad8);const h=prop(P2.horn(),V.head);V.props.push(h);h.position.set(0,0.55,0.1);h.rotation.x=0.5;sfx.magic();
   fxText('SPARKLE!',headPos(V,0.5),{size:0.8,color:'#ff9ad8'});for(let i=0;i<5;i++){fxSpark(headPos(V,0),{n:6,color:[0xff4060,0xffd23a,0x40c8ff,0x60e080,0xb070ff][i],speed:1.5});await wait(0.1)}
   setExpr(V,'happy');const p0=V.root.position.clone();await tw(1.4,e=>{V.root.position.y=e*e*6;V.sway.rotation.x=-0.5*e;fxSpark(V.root.position.clone(),{n:1,color:[0xff4060,0xffd23a,0x40c8ff][Math.floor(e*30)%3],size:0.3,speed:0.2,life:1})},ease.in);V.root.visible=false},1.3);
-addFin('5x3','Magic Mirror',async(A,V,{dir})=>{const m=holdP(A,P2.mirror(),Math.PI);await armTo(A,'R',-1.6,undefined,0.3);fxText('Mirror, mirror…',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.4);
+addFin('5x3','Magic Mirror',async(A,V,{dir})=>{const m=holdP(A,P2.mirror(),Math.PI*0.5);await armTo(A,'R',-1.6,undefined,0.3);fxText('Mirror, mirror…',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.4);
   setExpr(V,'shock');fxText('AAAH!',headPos(V,0.4),{size:1});sfx.slide(true);await tw(0.3,e=>V.root.position.y=Math.sin(e*Math.PI)*0.6,ease.lin);await fateRunOff(V,dir,{word:'not my good side!'})});
 addFin('5x3','Ice Queen',async(A,V)=>{await wandZap(A,headPos(V,-0.2),0x9fe8ff);await fateFreeze(V)});
 addFin('5x4','Light as a Feather',async(A,V,{dir})=>{await wandZap(A,headPos(V,-0.1),0xffffff);fxText('floaty!',headPos(V,0.4),{size:0.6,color:'#fff'});const p0=V.root.position.clone();
@@ -1201,8 +1216,8 @@ addFin('6x1','Arise, Sir Pawn',async(A,V)=>{holdP(A,PROPS.scepter(A.white?MAT.w:
   for(const z of [-1.3,1.3]){await armTo(A,'R',-1.4,z,0.3);sfx.tap();await wait(0.15)}fxText('…SIR PAWN!',headPos(A,0.4),{size:0.6});sfx.fanfare(0.6);setExpr(V,'happy');
   fxText('♥',headPos(V,0.3),{size:0.6,color:'#ff6080'});await scaleTo(V,1.3,1.3,0.4,ease.elastic);fxText('so proud!',headPos(V,0.5),{size:0.5,color:'#fff'});await fateRafters(V,{expr:'happy'})});
 addFin('6x1','Royal Sneeze',async(A,V)=>{fxText('ah… AH…',headPos(A,0.4),{size:0.6,color:'#fff'});await tilt(A,-0.3,0,0.4);sfx.sneeze();await tilt(A,0.3,0,0.1);fxText('CHOO!',headPos(A,0.2),{size:0.8,color:'#9fe8ff'});
-  const parts=A.head.children.filter(m=>[GEO.kCrown,GEO.kVelv,GEO.kCrossV,GEO.kCrossH].includes(m.geometry));const cg=prop(new THREE.Group());const hw=A.head.getWorldPosition(V3());cg.position.copy(hw);
-  for(const m of parts){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position);cg.add(c);m.visible=false}
+  const parts=A.head.children.filter(m=>m.geometry===GEO.kCrown);const cg=prop(new THREE.Group());const hw=parts[0].getWorldPosition(V3());cg.position.copy(hw);
+  for(const m of parts){const c=new THREE.Mesh(m.geometry,m.material);c.rotation.y=A.root.rotation.y;cg.add(c);m.visible=false}
   const t=V.root.position.clone().setY(0);tilt(A,0,0,0.3);await tw(0.5,e=>{cg.position.lerpVectors(hw,t,e);cg.position.y=lerp(hw.y,-0.1,e)+Math.sin(e*Math.PI)*0.8;cg.scale.setScalar(1+e*3)},ease.lin);
   sfx.clang();V.root.visible=false;fxText('CLONK!',t.clone().setY(0.9));await wait(0.5);await tw(0.5,e=>{cg.position.lerpVectors(t,hw,e);cg.position.y=lerp(-0.1,hw.y,e)+Math.sin(e*Math.PI)*0.8;cg.scale.setScalar(4-e*3)},ease.lin);
   cg.visible=false;parts.forEach(m=>m.visible=true);fxText('…pawn?',t.clone().setY(0.5),{size:0.5,color:'#fff'});await wait(0.3)});
@@ -1233,7 +1248,7 @@ addFin('6x5','Royal Waltz',async(A,V,{dir})=>{fxText('May I have this dance?',he
   await tw(1.2,e=>{V.root.position.copy(p0).addScaledVector(out,e*6);V.root.rotation.y=y0+e*TAU*5},ease.in);V.root.visible=false;await hop(A,A.root.position.clone(),0.2,0.1)},0.9);
 addFin('6x5','BOO!',async(A,V)=>{const cape=hold(A,PROPS.cape(),'R',1.4);await armTo(A,'R',-1.7,-0.2,0.3);fxText('hmm?',headPos(V,0.3),{size:0.5,color:'#fff'});await wait(0.5);
   await armTo(A,'R',-2.9,-0.6,0.1);fxText('BOO!',headPos(A,0.4),{size:1.1,color:'#ff6040'});sfx.boing();setExpr(V,'shock');await fateRafters(V,{d:0.7});
-  await wait(0.4);const cr=prop(new THREE.Group());for(const m of V.head.children.filter(x=>x.geometry===GEO.qCrown||x.geometry===GEO.qSpike)){const c=new THREE.Mesh(m.geometry,m.material);c.position.copy(m.position);cr.add(c)}
+  await wait(0.4);const cr=prop(new THREE.Group());for(const m of V.head.children.filter(x=>x.geometry===GEO.qCrown)){const c=new THREE.Mesh(m.geometry,m.material);cr.add(c)}
   const vp=V.root.position.clone().setY(0);cr.position.copy(vp).setY(5);sfx.whistle(0.5);await tw(0.6,e=>cr.position.y=5-4.9*e,ease.bounce);sfx.clatter();fxText('…',vp.clone().setY(0.6),{size:0.5,color:'#fff'});await wait(0.4)});
 // ===================== SOUND: small synthesized effects + the music box =====================
 const AU={ctx:null,on:true,master:null,noise:null};
@@ -1308,9 +1323,11 @@ const MUSIC_SRC=window.MUSIC_SRC||'../pinball/puppet-theatre/music.mp3';
 const SAVE_KEY='puppetchess.save',OPT_KEY='puppetchess.opts';
 const GAME={mode:null,human:1,level:1,turnBoard:true,moves:[],sans:[],caps:[],busy:false,over:false,sel:-1,targets:[],hint:null,thinkId:0,started:false,gallery:false};
 const OPT={fin:true,snd:true,mus:true,help:true};
-try{Object.assign(OPT,JSON.parse(localStorage.getItem(OPT_KEY)||'{}'))}catch(e){}
+// saving is optional: some frames refuse storage altogether
+const STORE=(()=>{try{localStorage.getItem('x');return localStorage}catch(e){const m={};return {getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
+try{Object.assign(OPT,JSON.parse(STORE.getItem(OPT_KEY)||'{}'))}catch(e){}
 let pieceAt=new Map(),PIECES=[],BENCH={w:[],b:[]};
-const audienceYaw=()=>CAM.side>0?0:Math.PI;
+const homeYaw=P=>P.white?Math.PI:0; // both armies look across the board at each other
 
 // ---------- the computer player (in a worker so animations keep running) ----------
 let worker=null;
@@ -1324,7 +1341,7 @@ function think(opts){const id=++GAME.thinkId;return new Promise(res=>{const loca
 const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 // ---------- pieces on the board ----------
-function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=audienceYaw();resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
+function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=homeYaw(P);resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
 function removePiece(P){scene.remove(P.root);PIECES=PIECES.filter(x=>x!==P)}
 function rebuildPieces(){for(const P of PIECES)scene.remove(P.root);PIECES=[];pieceAt=new Map();BENCH={w:[],b:[]};
   const bd=E.board();for(let sq=0;sq<128;sq++){if(sq&0x88)continue;const p=bd[sq];if(p)spawnPiece(Math.abs(p),p>0,sq)}
@@ -1350,24 +1367,24 @@ const humanTurn=()=>GAME.started&&!GAME.over&&!GAME.busy&&(GAME.mode==='pvp'||E.
 
 // ---------- moving ----------
 async function animateMove(info){
-  const A=pieceAt.get(info.from),V=info.captured?pieceAt.get(info.capSq):null;const to=sqPos(info.to);A.busy=true;
+  const A=pieceAt.get(info.from),V=info.captured?pieceAt.get(info.capSq):null;const to=sqPos(info.to);A.busy=true;WATCH.p=A;WATCH.until=ANIM.t+3;
   if(V){V.busy=true;if(OPT.fin&&!GAME.instant)await runFinisher(A,V);else{await walkTo(A,between(A,V,0.6),{step:0.12});sfx.pop();await fateShrinkAway(V,0.25)}
     pieceAt.delete(info.capSq);V.root.visible=true;toBench(V);layoutBench()}
-  if(info.rook){const R=pieceAt.get(info.rook.from);R.busy=true;await all(walkTo(A,to),(async()=>{await wait(0.2);await faceTo(R,sqPos(info.rook.to),0.15);sfx.whoosh(0.3);await hop(R,sqPos(info.rook.to),0.5,0.7);await turn(R,audienceYaw(),0.2);R.busy=false})());
+  if(info.rook){const R=pieceAt.get(info.rook.from);R.busy=true;await all(walkTo(A,to),(async()=>{await wait(0.2);await faceTo(R,sqPos(info.rook.to),0.15);sfx.whoosh(0.3);await hop(R,sqPos(info.rook.to),0.5,0.7);await turn(R,homeYaw(R),0.2);R.busy=false})());
     pieceAt.delete(info.rook.from);pieceAt.set(info.rook.to,R);R.sq=info.rook.to}
   else await walkTo(A,to);
   A.root.position.copy(to);pieceAt.delete(info.from);pieceAt.set(info.to,A);A.sq=info.to;
   if(info.promo){sfx.promote();fxPuff(to.clone().add(V3(0,0.3,0)),{n:16,size:0.6,color:0xfff0d0});fxSpark(to.clone().add(V3(0,0.4,0)),{n:20});removePiece(A);const N=spawnPiece(info.promo,A.white,info.to);N.root.scale.setScalar(0.01);N.busy=true;
     await tw(0.4,e=>N.root.scale.setScalar(Math.max(0.01,e)),ease.back);fxText('TA-DA!',headPos(N,0.3),{size:0.8});N.busy=false;return}
-  await turn(A,audienceYaw(),0.2);A.busy=false}
+  await turn(A,homeYaw(A),0.22);A.busy=false}
 const lastVariant={};
 function pickVariant(key,want){const list=FIN[key];if(want!=null&&list[want])return want;let i;do{i=Math.floor(Math.random()*list.length)}while(list.length>1&&i===lastVariant[key]);lastVariant[key]=i;return i}
 async function runFinisher(A,V,want){const key=`${A.type}x${V.type}`,vi=pickVariant(key,want),F=FIN[key][vi];
   document.body.classList.add('finisher');$('finName').textContent=`${PNAME[A.type]} takes ${PNAME[V.type]} · ${F.name}`;GAME.inFinisher=true;
-  const gap=F.gap||(vi===0&&FIN_GAP[key])||0.95,vp=V.root.position.clone();camAction(A.root.position,vp);
+  const gap=F.gap||(vi===0&&FIN_GAP[key])||0.95,vp=V.root.position.clone(),top={top:Math.max(A.h,V.h)+0.46};camAction(A.root.position,vp,top);
   const d=Math.hypot(vp.x-A.root.position.x,vp.z-A.root.position.z);
   if(d>gap+0.05){const t=vp.clone().addScaledVector(dirAV(A,V),-gap);await walkTo(A,t)}else await faceTo(A,vp,0.2);
-  camAction(A.root.position,vp);await faceTo(V,A.root.position,0.2);setExpr(A,'angry');setExpr(V,'shock');await wait(0.25);
+  camAction(A.root.position,vp,top);await faceTo(V,A.root.position,0.2);setExpr(A,'angry');setExpr(V,'shock');await wait(0.25);
   try{await F.run(A,V,{dir:dirAV(A,V)})}catch(e){console.error('finisher',key,e)}
   ANIM.skip=false;await wait(0.15);clearFX();V.root.visible=false;resetPose(A);setExpr(A,'happy');A.sway.visible=true;A.cut=false;A.stringLift=0;
   document.body.classList.remove('finisher');GAME.inFinisher=false;camToBoard()}
@@ -1383,13 +1400,13 @@ async function playMove(m){
   if(E.inCheck()){sfx.check();banner('Check!');const K=pieceAt.get(E.kingSq(E.side()));if(K){K.busy=true;setExpr(K,'shock');shake(K,0.06,0.5).then(()=>{K.busy=false;setTimeout(()=>setExpr(K,'happy'),900)})}}
   if(GAME.mode==='pvp'&&GAME.turnBoard){await turnAudience(E.side())}
   GAME.busy=false;refreshHL();updateStatus();nextTurn()}
-async function turnAudience(side){if(CAM.side===side)return;CAM.side=side;camToBoard();const y=audienceYaw();await Promise.all(PIECES.filter(P=>P.sq>=0).map((P,i)=>wait(i*0.012).then(()=>turn(P,y,0.35))))}
+async function turnAudience(side){if(CAM.side===side)return;CAM.side=side;camToBoard();await wait(0.45)}
 async function nextTurn(){if(GAME.over||GAME.mode!=='ai'||E.side()===GAME.human)return;
   GAME.busy=true;updateStatus();const t0=performance.now();const ply=GAME.moves.length;const {id,r}=await think(LEVELS[GAME.level]);
   if(id!==GAME.thinkId||ply!==GAME.moves.length||GAME.over||!GAME.started)return; // cancelled by undo or a new game
   const wait_=Math.max(0,600-(performance.now()-t0));await new Promise(res=>setTimeout(res,wait_));if(id!==GAME.thinkId)return;
   if(r&&r.move)await playMove(r.move);else GAME.busy=false}
-async function endGame(st){GAME.over=true;localStorage.removeItem(SAVE_KEY);refreshHL();const loser=E.side();
+async function endGame(st){GAME.over=true;STORE.removeItem(SAVE_KEY);refreshHL();const loser=E.side();
   let title,sub;if(st==='checkmate'){const winner=-loser;title='Checkmate!';sub=GAME.mode==='ai'?(winner===GAME.human?'You win. Bravo!':'The computer wins this time.'):`${sideName(winner)} wins!`;
     setStatus('Checkmate!',sub);const K=pieceAt.get(E.kingSq(loser));if(K){K.busy=true;banner('Checkmate!',1600);await wait(0.8);if(!GAME.instant)try{await checkmateShow(K)}catch(e){console.error('checkmate show',e)}}clearFX();
     if(GAME.mode==='ai'&&winner!==GAME.human)sfx.sad();else sfx.applause(3)}
@@ -1406,7 +1423,7 @@ canvas.addEventListener('pointerdown',e=>{auInit();if(GAME.inFinisher){skipFinis
   const sq=pickSquare(e);if(sq<0){GAME.sel=-1;GAME.targets=[];refreshHL();return}
   if(GAME.sel>=0){const ms=GAME.targets.filter(m=>E.mTo(m)===sq);if(ms.length){if(ms.length>1)askPromo(ms);else playMove(ms[0]);return}}
   const p=E.piece(sq);if(p&&(p>0)===(E.side()>0)){GAME.sel=sq;GAME.targets=E.legal().filter(m=>E.mFrom(m)===sq);sfx.select();const P=pieceAt.get(sq);
-    if(P&&!P.busy){P.busy=true;hop(P,P.root.position.clone(),0.25,0.18).then(()=>P.busy=false)}refreshHL()}
+    if(P){WATCH.p=P;WATCH.until=ANIM.t+2.5;P.gl.t=0}refreshHL()}
   else{if(GAME.sel>=0)sfx.bad();GAME.sel=-1;GAME.targets=[];refreshHL()}});
 function askPromo(ms){$('promo').classList.add('open');$('promoRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('promo').classList.remove('open');const m=ms.find(x=>E.mPro(x)===+b.dataset.p);playMove(m)}}
 
@@ -1416,7 +1433,7 @@ function newGame(o){GAME.thinkId++;Object.assign(GAME,{moves:[],sans:[],caps:[],
   CAM.side=GAME.mode==='ai'?GAME.human:(GAME.turnBoard?E.side():1);camToBoard();rebuildPieces();refreshHL();updateStatus();save();
   $('start').classList.add('gone');document.body.classList.add('playing');$('endCard').classList.remove('open');
   if(OPT.mus)musicStart(MUSIC_SRC);setTimeout(nextTurn,500)}
-function save(){if(!GAME.started||GAME.over||GAME.gallery)return;localStorage.setItem(SAVE_KEY,JSON.stringify({mode:GAME.mode,human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard,moves:GAME.moves}))}
+function save(){if(!GAME.started||GAME.over||GAME.gallery)return;STORE.setItem(SAVE_KEY,JSON.stringify({mode:GAME.mode,human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard,moves:GAME.moves}))}
 function undo(){if(!GAME.moves.length||GAME.inFinisher)return;GAME.thinkId++;
   let n=1;if(GAME.mode==='ai'&&!GAME.busy&&E.side()===GAME.human&&GAME.moves.length>=2)n=2;if(GAME.mode==='ai'&&GAME.over&&E.side()!==GAME.human)n=1;if(GAME.mode==='ai'&&GAME.over&&E.side()===GAME.human&&GAME.moves.length>=2)n=2;
   ANIM.list.length=0;clearFX();for(let i=0;i<n;i++){E.unmake();GAME.moves.pop();GAME.sans.pop();GAME.caps.pop()}
@@ -1433,19 +1450,19 @@ async function galleryRun(list){GAME.gallery=true;GAME.galStop=false;$('gallery'
   const hidden=PIECES.filter(P=>P.root.visible);hidden.forEach(P=>P.root.visible=false);clearHL();const prevSide=CAM.side;CAM.side=1;
   for(const [a,v,vi] of list){if(GAME.galStop)break;const [sa,sv]=GAL_SQ[a];const A=makePiece(a,true),V=makePiece(v,false);
     for(const [P,sq] of [[A,sa],[V,sv]]){P.sq=sq;P.root.position.copy(sqPos(sq));P.root.rotation.y=0;resetPose(P);scene.add(P.root);PIECES.push(P)}
-    setStatus(`${PNAME[a]} takes ${PNAME[v]}`,'Finisher gallery');camAction(A.root.position,V.root.position);await wait(0.5);A.busy=V.busy=true;
+    setStatus(`${PNAME[a]} takes ${PNAME[v]}`,'Finisher gallery');camAction(A.root.position,V.root.position,{top:Math.max(A.h,V.h)+0.46});await wait(0.5);A.busy=V.busy=true;
     await runFinisher(A,V,vi);await walkTo(A,sqPos(sv));await wait(0.5);removePiece(A);removePiece(V)}
   hidden.forEach(P=>P.root.visible=true);CAM.side=prevSide;camToBoard();GAME.gallery=false;refreshHL();
   if(GAME.started)updateStatus();else{$('start').classList.remove('gone');document.body.classList.remove('playing')}}
 
 // ---------- menus ----------
 function bindUI(){
-  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;localStorage.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
+  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
   AU.on=OPT.snd;MUSIC.on=OPT.mus;
-  const lv=localStorage.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
-  $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);localStorage.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
+  const lv=STORE.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
+  $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);STORE.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
   $('play2').onclick=()=>{auInit();newGame({mode:'pvp',turnBoard:$('turnOpt').value==='1'})};
-  let sv=null;try{sv=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}
+  let sv=null;try{sv=JSON.parse(STORE.getItem(SAVE_KEY)||'null')}catch(e){}
   if(sv&&sv.moves&&sv.moves.length){$('resumeBtn').style.display='block';$('resumeBtn').onclick=()=>{auInit();newGame({mode:sv.mode,human:sv.human,level:sv.level,turnBoard:sv.turnBoard,replay:sv.moves})}}
   $('menuBtn').onclick=()=>{if(GAME.gallery){GAME.galStop=true;skipFinisher();return}$('pause').classList.add('open')};
   $('pResume').onclick=()=>$('pause').classList.remove('open');
@@ -1469,16 +1486,20 @@ let last=performance.now(),titleT=0;
 let simT=0;
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
-  for(const P of PIECES){if(P.busy||!P.root.visible)continue;const ph=P.phase;
-    if(P.sq>=0){P.sway.rotation.z=Math.sin(t*1.3+ph)*0.03;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.012;P.armR.rotation.x=Math.sin(t*1.2+ph)*0.15;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.15}}
+  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench)stepPuppet(P,dt);stepFace(P,dt)}
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
   updateStrings(PIECES);stepCam(dt)}
 
+// at rest the strings are never quite still; the chosen puppet is lifted off its square, ready to go
+function idle(P,t,dt){const ph=P.phase,sel=GAME.sel===P.sq&&GAME.sel>=0;P.lift+=((sel?1:0)-P.lift)*(1-Math.exp(-dt*10));const L=P.lift;
+  P.sway.rotation.z=Math.sin(t*1.3+ph)*0.028+Math.sin(t*3.1)*0.06*L;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.01+L*(0.2+Math.sin(t*3.6)*0.03);
+  P.armR.rotation.x=Math.sin(t*1.2+ph)*0.12-L*0.5+Math.sin(t*4)*0.25*L;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.12-L*0.5-Math.sin(t*4)*0.25*L;P.armR.rotation.z=-P.armRest-L*0.45;P.armL.rotation.z=P.armRest+L*0.45}
+
 async function boot(){const lt=$('loadt');try{
-  buildMaterials();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
+  buildMaterials();await loadPuppets();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
   lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
-window.__pc={E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+window.__pc={PUP,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
 boot();
 }
 </script>

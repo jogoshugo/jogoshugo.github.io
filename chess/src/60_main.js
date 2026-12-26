@@ -6,9 +6,11 @@ const MUSIC_SRC=window.MUSIC_SRC||'../pinball/puppet-theatre/music.mp3';
 const SAVE_KEY='puppetchess.save',OPT_KEY='puppetchess.opts';
 const GAME={mode:null,human:1,level:1,turnBoard:true,moves:[],sans:[],caps:[],busy:false,over:false,sel:-1,targets:[],hint:null,thinkId:0,started:false,gallery:false};
 const OPT={fin:true,snd:true,mus:true,help:true};
-try{Object.assign(OPT,JSON.parse(localStorage.getItem(OPT_KEY)||'{}'))}catch(e){}
+// saving is optional: some frames refuse storage altogether
+const STORE=(()=>{try{localStorage.getItem('x');return localStorage}catch(e){const m={};return {getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
+try{Object.assign(OPT,JSON.parse(STORE.getItem(OPT_KEY)||'{}'))}catch(e){}
 let pieceAt=new Map(),PIECES=[],BENCH={w:[],b:[]};
-const audienceYaw=()=>CAM.side>0?0:Math.PI;
+const homeYaw=P=>P.white?Math.PI:0; // both armies look across the board at each other
 
 // ---------- the computer player (in a worker so animations keep running) ----------
 let worker=null;
@@ -22,7 +24,7 @@ function think(opts){const id=++GAME.thinkId;return new Promise(res=>{const loca
 const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 // ---------- pieces on the board ----------
-function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=audienceYaw();resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
+function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=homeYaw(P);resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
 function removePiece(P){scene.remove(P.root);PIECES=PIECES.filter(x=>x!==P)}
 function rebuildPieces(){for(const P of PIECES)scene.remove(P.root);PIECES=[];pieceAt=new Map();BENCH={w:[],b:[]};
   const bd=E.board();for(let sq=0;sq<128;sq++){if(sq&0x88)continue;const p=bd[sq];if(p)spawnPiece(Math.abs(p),p>0,sq)}
@@ -48,24 +50,24 @@ const humanTurn=()=>GAME.started&&!GAME.over&&!GAME.busy&&(GAME.mode==='pvp'||E.
 
 // ---------- moving ----------
 async function animateMove(info){
-  const A=pieceAt.get(info.from),V=info.captured?pieceAt.get(info.capSq):null;const to=sqPos(info.to);A.busy=true;
+  const A=pieceAt.get(info.from),V=info.captured?pieceAt.get(info.capSq):null;const to=sqPos(info.to);A.busy=true;WATCH.p=A;WATCH.until=ANIM.t+3;
   if(V){V.busy=true;if(OPT.fin&&!GAME.instant)await runFinisher(A,V);else{await walkTo(A,between(A,V,0.6),{step:0.12});sfx.pop();await fateShrinkAway(V,0.25)}
     pieceAt.delete(info.capSq);V.root.visible=true;toBench(V);layoutBench()}
-  if(info.rook){const R=pieceAt.get(info.rook.from);R.busy=true;await all(walkTo(A,to),(async()=>{await wait(0.2);await faceTo(R,sqPos(info.rook.to),0.15);sfx.whoosh(0.3);await hop(R,sqPos(info.rook.to),0.5,0.7);await turn(R,audienceYaw(),0.2);R.busy=false})());
+  if(info.rook){const R=pieceAt.get(info.rook.from);R.busy=true;await all(walkTo(A,to),(async()=>{await wait(0.2);await faceTo(R,sqPos(info.rook.to),0.15);sfx.whoosh(0.3);await hop(R,sqPos(info.rook.to),0.5,0.7);await turn(R,homeYaw(R),0.2);R.busy=false})());
     pieceAt.delete(info.rook.from);pieceAt.set(info.rook.to,R);R.sq=info.rook.to}
   else await walkTo(A,to);
   A.root.position.copy(to);pieceAt.delete(info.from);pieceAt.set(info.to,A);A.sq=info.to;
   if(info.promo){sfx.promote();fxPuff(to.clone().add(V3(0,0.3,0)),{n:16,size:0.6,color:0xfff0d0});fxSpark(to.clone().add(V3(0,0.4,0)),{n:20});removePiece(A);const N=spawnPiece(info.promo,A.white,info.to);N.root.scale.setScalar(0.01);N.busy=true;
     await tw(0.4,e=>N.root.scale.setScalar(Math.max(0.01,e)),ease.back);fxText('TA-DA!',headPos(N,0.3),{size:0.8});N.busy=false;return}
-  await turn(A,audienceYaw(),0.2);A.busy=false}
+  await turn(A,homeYaw(A),0.22);A.busy=false}
 const lastVariant={};
 function pickVariant(key,want){const list=FIN[key];if(want!=null&&list[want])return want;let i;do{i=Math.floor(Math.random()*list.length)}while(list.length>1&&i===lastVariant[key]);lastVariant[key]=i;return i}
 async function runFinisher(A,V,want){const key=`${A.type}x${V.type}`,vi=pickVariant(key,want),F=FIN[key][vi];
   document.body.classList.add('finisher');$('finName').textContent=`${PNAME[A.type]} takes ${PNAME[V.type]} · ${F.name}`;GAME.inFinisher=true;
-  const gap=F.gap||(vi===0&&FIN_GAP[key])||0.95,vp=V.root.position.clone();camAction(A.root.position,vp);
+  const gap=F.gap||(vi===0&&FIN_GAP[key])||0.95,vp=V.root.position.clone(),top={top:Math.max(A.h,V.h)+0.46};camAction(A.root.position,vp,top);
   const d=Math.hypot(vp.x-A.root.position.x,vp.z-A.root.position.z);
   if(d>gap+0.05){const t=vp.clone().addScaledVector(dirAV(A,V),-gap);await walkTo(A,t)}else await faceTo(A,vp,0.2);
-  camAction(A.root.position,vp);await faceTo(V,A.root.position,0.2);setExpr(A,'angry');setExpr(V,'shock');await wait(0.25);
+  camAction(A.root.position,vp,top);await faceTo(V,A.root.position,0.2);setExpr(A,'angry');setExpr(V,'shock');await wait(0.25);
   try{await F.run(A,V,{dir:dirAV(A,V)})}catch(e){console.error('finisher',key,e)}
   ANIM.skip=false;await wait(0.15);clearFX();V.root.visible=false;resetPose(A);setExpr(A,'happy');A.sway.visible=true;A.cut=false;A.stringLift=0;
   document.body.classList.remove('finisher');GAME.inFinisher=false;camToBoard()}
@@ -81,13 +83,13 @@ async function playMove(m){
   if(E.inCheck()){sfx.check();banner('Check!');const K=pieceAt.get(E.kingSq(E.side()));if(K){K.busy=true;setExpr(K,'shock');shake(K,0.06,0.5).then(()=>{K.busy=false;setTimeout(()=>setExpr(K,'happy'),900)})}}
   if(GAME.mode==='pvp'&&GAME.turnBoard){await turnAudience(E.side())}
   GAME.busy=false;refreshHL();updateStatus();nextTurn()}
-async function turnAudience(side){if(CAM.side===side)return;CAM.side=side;camToBoard();const y=audienceYaw();await Promise.all(PIECES.filter(P=>P.sq>=0).map((P,i)=>wait(i*0.012).then(()=>turn(P,y,0.35))))}
+async function turnAudience(side){if(CAM.side===side)return;CAM.side=side;camToBoard();await wait(0.45)}
 async function nextTurn(){if(GAME.over||GAME.mode!=='ai'||E.side()===GAME.human)return;
   GAME.busy=true;updateStatus();const t0=performance.now();const ply=GAME.moves.length;const {id,r}=await think(LEVELS[GAME.level]);
   if(id!==GAME.thinkId||ply!==GAME.moves.length||GAME.over||!GAME.started)return; // cancelled by undo or a new game
   const wait_=Math.max(0,600-(performance.now()-t0));await new Promise(res=>setTimeout(res,wait_));if(id!==GAME.thinkId)return;
   if(r&&r.move)await playMove(r.move);else GAME.busy=false}
-async function endGame(st){GAME.over=true;localStorage.removeItem(SAVE_KEY);refreshHL();const loser=E.side();
+async function endGame(st){GAME.over=true;STORE.removeItem(SAVE_KEY);refreshHL();const loser=E.side();
   let title,sub;if(st==='checkmate'){const winner=-loser;title='Checkmate!';sub=GAME.mode==='ai'?(winner===GAME.human?'You win. Bravo!':'The computer wins this time.'):`${sideName(winner)} wins!`;
     setStatus('Checkmate!',sub);const K=pieceAt.get(E.kingSq(loser));if(K){K.busy=true;banner('Checkmate!',1600);await wait(0.8);if(!GAME.instant)try{await checkmateShow(K)}catch(e){console.error('checkmate show',e)}}clearFX();
     if(GAME.mode==='ai'&&winner!==GAME.human)sfx.sad();else sfx.applause(3)}
@@ -104,7 +106,7 @@ canvas.addEventListener('pointerdown',e=>{auInit();if(GAME.inFinisher){skipFinis
   const sq=pickSquare(e);if(sq<0){GAME.sel=-1;GAME.targets=[];refreshHL();return}
   if(GAME.sel>=0){const ms=GAME.targets.filter(m=>E.mTo(m)===sq);if(ms.length){if(ms.length>1)askPromo(ms);else playMove(ms[0]);return}}
   const p=E.piece(sq);if(p&&(p>0)===(E.side()>0)){GAME.sel=sq;GAME.targets=E.legal().filter(m=>E.mFrom(m)===sq);sfx.select();const P=pieceAt.get(sq);
-    if(P&&!P.busy){P.busy=true;hop(P,P.root.position.clone(),0.25,0.18).then(()=>P.busy=false)}refreshHL()}
+    if(P){WATCH.p=P;WATCH.until=ANIM.t+2.5;P.gl.t=0}refreshHL()}
   else{if(GAME.sel>=0)sfx.bad();GAME.sel=-1;GAME.targets=[];refreshHL()}});
 function askPromo(ms){$('promo').classList.add('open');$('promoRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('promo').classList.remove('open');const m=ms.find(x=>E.mPro(x)===+b.dataset.p);playMove(m)}}
 
@@ -114,7 +116,7 @@ function newGame(o){GAME.thinkId++;Object.assign(GAME,{moves:[],sans:[],caps:[],
   CAM.side=GAME.mode==='ai'?GAME.human:(GAME.turnBoard?E.side():1);camToBoard();rebuildPieces();refreshHL();updateStatus();save();
   $('start').classList.add('gone');document.body.classList.add('playing');$('endCard').classList.remove('open');
   if(OPT.mus)musicStart(MUSIC_SRC);setTimeout(nextTurn,500)}
-function save(){if(!GAME.started||GAME.over||GAME.gallery)return;localStorage.setItem(SAVE_KEY,JSON.stringify({mode:GAME.mode,human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard,moves:GAME.moves}))}
+function save(){if(!GAME.started||GAME.over||GAME.gallery)return;STORE.setItem(SAVE_KEY,JSON.stringify({mode:GAME.mode,human:GAME.human,level:GAME.level,turnBoard:GAME.turnBoard,moves:GAME.moves}))}
 function undo(){if(!GAME.moves.length||GAME.inFinisher)return;GAME.thinkId++;
   let n=1;if(GAME.mode==='ai'&&!GAME.busy&&E.side()===GAME.human&&GAME.moves.length>=2)n=2;if(GAME.mode==='ai'&&GAME.over&&E.side()!==GAME.human)n=1;if(GAME.mode==='ai'&&GAME.over&&E.side()===GAME.human&&GAME.moves.length>=2)n=2;
   ANIM.list.length=0;clearFX();for(let i=0;i<n;i++){E.unmake();GAME.moves.pop();GAME.sans.pop();GAME.caps.pop()}
@@ -131,19 +133,19 @@ async function galleryRun(list){GAME.gallery=true;GAME.galStop=false;$('gallery'
   const hidden=PIECES.filter(P=>P.root.visible);hidden.forEach(P=>P.root.visible=false);clearHL();const prevSide=CAM.side;CAM.side=1;
   for(const [a,v,vi] of list){if(GAME.galStop)break;const [sa,sv]=GAL_SQ[a];const A=makePiece(a,true),V=makePiece(v,false);
     for(const [P,sq] of [[A,sa],[V,sv]]){P.sq=sq;P.root.position.copy(sqPos(sq));P.root.rotation.y=0;resetPose(P);scene.add(P.root);PIECES.push(P)}
-    setStatus(`${PNAME[a]} takes ${PNAME[v]}`,'Finisher gallery');camAction(A.root.position,V.root.position);await wait(0.5);A.busy=V.busy=true;
+    setStatus(`${PNAME[a]} takes ${PNAME[v]}`,'Finisher gallery');camAction(A.root.position,V.root.position,{top:Math.max(A.h,V.h)+0.46});await wait(0.5);A.busy=V.busy=true;
     await runFinisher(A,V,vi);await walkTo(A,sqPos(sv));await wait(0.5);removePiece(A);removePiece(V)}
   hidden.forEach(P=>P.root.visible=true);CAM.side=prevSide;camToBoard();GAME.gallery=false;refreshHL();
   if(GAME.started)updateStatus();else{$('start').classList.remove('gone');document.body.classList.remove('playing')}}
 
 // ---------- menus ----------
 function bindUI(){
-  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;localStorage.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
+  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
   AU.on=OPT.snd;MUSIC.on=OPT.mus;
-  const lv=localStorage.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
-  $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);localStorage.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
+  const lv=STORE.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
+  $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);STORE.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
   $('play2').onclick=()=>{auInit();newGame({mode:'pvp',turnBoard:$('turnOpt').value==='1'})};
-  let sv=null;try{sv=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}
+  let sv=null;try{sv=JSON.parse(STORE.getItem(SAVE_KEY)||'null')}catch(e){}
   if(sv&&sv.moves&&sv.moves.length){$('resumeBtn').style.display='block';$('resumeBtn').onclick=()=>{auInit();newGame({mode:sv.mode,human:sv.human,level:sv.level,turnBoard:sv.turnBoard,replay:sv.moves})}}
   $('menuBtn').onclick=()=>{if(GAME.gallery){GAME.galStop=true;skipFinisher();return}$('pause').classList.add('open')};
   $('pResume').onclick=()=>$('pause').classList.remove('open');
@@ -167,14 +169,18 @@ let last=performance.now(),titleT=0;
 let simT=0;
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
-  for(const P of PIECES){if(P.busy||!P.root.visible)continue;const ph=P.phase;
-    if(P.sq>=0){P.sway.rotation.z=Math.sin(t*1.3+ph)*0.03;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.012;P.armR.rotation.x=Math.sin(t*1.2+ph)*0.15;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.15}}
+  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench)stepPuppet(P,dt);stepFace(P,dt)}
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
   updateStrings(PIECES);stepCam(dt)}
 
+// at rest the strings are never quite still; the chosen puppet is lifted off its square, ready to go
+function idle(P,t,dt){const ph=P.phase,sel=GAME.sel===P.sq&&GAME.sel>=0;P.lift+=((sel?1:0)-P.lift)*(1-Math.exp(-dt*10));const L=P.lift;
+  P.sway.rotation.z=Math.sin(t*1.3+ph)*0.028+Math.sin(t*3.1)*0.06*L;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.01+L*(0.2+Math.sin(t*3.6)*0.03);
+  P.armR.rotation.x=Math.sin(t*1.2+ph)*0.12-L*0.5+Math.sin(t*4)*0.25*L;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.12-L*0.5-Math.sin(t*4)*0.25*L;P.armR.rotation.z=-P.armRest-L*0.45;P.armL.rotation.z=P.armRest+L*0.45}
+
 async function boot(){const lt=$('loadt');try{
-  buildMaterials();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
+  buildMaterials();await loadPuppets();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
   lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
-window.__pc={E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+window.__pc={PUP,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
 boot();
