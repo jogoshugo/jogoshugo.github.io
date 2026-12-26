@@ -17,7 +17,7 @@ function puppetGeo(p){const g=new THREE.BufferGeometry(),q=new Uint16Array(bytes
 async function picture(src,srgb){const im=new Image();im.src=src;await im.decode();const t=new THREE.Texture(im);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t}
 async function loadPuppets(){await Promise.all(PKEY.slice(1).map(async k=>{const d=window.PUPPETS[k];const [w,b,rm,nm]=await Promise.all([picture(d.w,true),picture(d.b,true),picture(d.rm),picture(d.nm)]);
     const mat=map=>new THREE.MeshStandardMaterial({map,roughnessMap:rm,metalnessMap:rm,normalMap:nm,normalMapType:THREE.ObjectSpaceNormalMap,roughness:1,metalness:1});
-    const geo={};for(const n in d.parts)geo[n]=puppetGeo(d.parts[n]);
+    const geo={};for(const n in d.parts)geo[n]=puppetGeo(d.parts[n]);geo.body.computeBoundingBox();geo.body.translate(0,-geo.body.boundingBox.min.y,0); /* stands right on the board */
     PUP[k]={d,geo,w:mat(w),b:mat(b),mouth:d.mouth&&mouthGeo(d.mouth)}}));
   GEO.bMitre=PUP.bishop.geo.hat;GEO.qCrown=PUP.queen.geo.hat;GEO.kCrown=PUP.king.geo.hat;window.PUPPETS=null;buildFaces()}
 function mouthGeo(m){const g=new THREE.PlaneGeometry(m.w*2,m.h*2,12,7),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,m.z[i]);g.computeVertexNormals();return g}
@@ -74,10 +74,10 @@ function makePiece(type,white){const key=PKEY[type],U=PUP[key],d=U.d,mat=white?U
   // where the strings are tied
   const anc=(parent,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);parent.add(o);P.anchors.push(o)};
   const top=type===PT.N?0.3:type===PT.R?0:d.hat;if(type===PT.R){anc(P.sway,-0.13,d.h*0.97,0);anc(P.sway,0.13,d.h*0.97,0)}else{anc(P.head,-0.08,top,0);anc(P.head,0.08,top,0)}
-  anc(P.handR,0,0,0);anc(P.handL,0,0,0);P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});return P}
+  anc(P.handR,0,0,0);anc(P.handL,0,0,0);P.solid=[];P.root.traverse(o=>{if(o.isMesh&&Object.values(U.geo).includes(o.geometry))P.solid.push(o)});P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});return P}
 function setExpr(P,e){P.expr=EXPR[e]?e:'happy';if(P.mouth)P.mouth.material=FACE.mouth[P.expr]}
 function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
-  P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;P.lift=0;P.ph=null;P.lag.rotation.set(0,0,0);P.lag.scale.set(1,1,1);P.neck.rotation.set(0,0,0);P.swR.rotation.set(0,0,0);P.swL.rotation.set(0,0,0);
+  P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;P.lift=0;P.ph=null;P.sink=P.gripR=P.gripL=false;P.lag.position.set(0,0,0);P.sway.rotation.order='XYZ';P.lag.rotation.set(0,0,0);P.lag.scale.set(1,1,1);P.neck.rotation.set(0,0,0);P.swR.rotation.set(0,0,0);P.swL.rotation.set(0,0,0);
   if(P.tail)P.tail.rotation.set(0,0,0);for(const p of P.props)p.parent&&p.parent.remove(p);P.props.length=0}
 
 // ---------- string physics: whatever moves a puppet, body, head, arms and tail swing after it ----------
@@ -94,7 +94,15 @@ function stepPuppet(P,dt){if(dt<=0)return;const r=P.root,p=r.position,s=P.ph;
   v.ax+=f*1.7;v.cx+=f*1.7;v.az-=l*1.2-dy*0.9-dw*0.05;v.cz-=l*1.2+dy*0.9-dw*0.05;
   const tgt={az:-spin*0.9,cz:spin*0.9};const h=dt/2;for(let i=0;i<2;i++)for(const k in SPR){const [K,D]=SPR[k];v[k]+=(-K*(q[k]-(tgt[k]||0))-D*v[k])*h;q[k]+=v[k]*h;if(q[k]>LIM[k]){q[k]=LIM[k];v[k]*=-0.3}else if(q[k]<-LIM[k]){q[k]=-LIM[k];v[k]*=-0.3}}
   // arms swing outward freely but stop at the skirt
-  P.lag.rotation.set(q.bx,0,q.bz);P.lag.scale.set(1-q.sq*0.5,1+q.sq,1-q.sq*0.5);P.swR.rotation.set(q.ax,0,Math.min(0.12,q.az));P.swL.rotation.set(q.cx,0,Math.max(-0.12,q.cz));P.wob=[q.nx,q.nz];if(P.tail&&!P.busy)P.tail.rotation.set(-q.bx*2+Math.sin(ANIM.t*2+P.phase)*0.06,0,-q.bz*2+Math.sin(ANIM.t*1.4+P.phase)*0.18)}
+  P.lag.rotation.set(q.bx,0,q.bz);P.lag.scale.set(1-q.sq*0.5,1+q.sq,1-q.sq*0.5);const gr=P.gripR?0.12:1,gl=P.gripL?0.12:1;P.swR.rotation.set(q.ax*gr,0,Math.min(0.12,q.az)*gr);P.swL.rotation.set(q.cx*gl,0,Math.max(-0.12,q.cz)*gl);P.wob=[q.nx,q.nz];if(P.tail&&!P.busy)P.tail.rotation.set(-q.bx*2+Math.sin(ANIM.t*2+P.phase)*0.06,0,-q.bz*2+Math.sin(ANIM.t*1.4+P.phase)*0.18)}
+
+// ---------- wood on wood: however an act tips, squashes or drops a puppet, no part of it goes through the board ----------
+// each carved part is stood in for by its outermost points; P.sink lets a puppet go down a hole
+const RIMS=new Map(),RIMDIR=[];for(let i=0;i<90;i++){const y=1-(i+0.5)/45,r=Math.sqrt(1-y*y),a=i*2.399963;RIMDIR.push([Math.cos(a)*r,y,Math.sin(a)*r])}
+function rim(geo){let r=RIMS.get(geo);if(r)return r;const p=geo.attributes.position,s=new Set();for(const d of RIMDIR){let b=-1e9,k=0;for(let i=0;i<p.count;i++){const v=p.getX(i)*d[0]+p.getY(i)*d[1]+p.getZ(i)*d[2];if(v>b){b=v;k=i}}s.add(k)}
+  r=[...s].map(i=>new THREE.Vector3().fromBufferAttribute(p,i));RIMS.set(geo,r);return r}
+function lowest(P){let y=1e9;P.root.updateWorldMatrix(true,true);for(const m of P.solid){if(!m.visible)continue;const e=m.matrixWorld.elements;for(const v of rim(m.geometry)){const w=e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13];if(w<y)y=w}}return y}
+function groundPuppet(P){const l=P.lag.position;if(P.sink||!P.root.visible){l.y=0;return}l.y=0;if(P.root.position.y>2)return;const y=lowest(P);if(y<0)l.y=-y/Math.max(0.05,P.root.scale.y)}
 
 // ---------- where they look, blinking, brows ----------
 const WATCH={p:null,until:0}; // something on stage worth looking at

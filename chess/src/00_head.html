@@ -58,6 +58,10 @@ body.playing #bar{opacity:1}
 #status small{display:block;font-weight:500;font-size:.75em;color:var(--dim)}
 #moves{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:3;max-width:min(60vw,420px);font:13px/1.4 Cinzel,serif;color:#d9c7a4;background:#0008;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 body.playing #moves:not(:empty){opacity:1}
+#zoom{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:3;display:flex;gap:8px;opacity:0;visibility:hidden;transition:opacity .3s}
+body.playing #zoom{opacity:1;visibility:visible}body.finisher #zoom,body.gallery #zoom{opacity:0;visibility:hidden}
+#zoom .btn{font-size:22px;line-height:1;padding:0;width:46px;height:46px}#zoom #zAll{display:none;width:auto;font-size:14px;padding:0 12px}body.zoomed #zoom #zAll{display:block}
+@media (max-height:480px){#zoom{flex-direction:column-reverse;align-items:flex-end}}
 #banner{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.6);z-index:4;font:400 clamp(40px,9vw,84px)/1 "IM Fell English SC",serif;color:#ffd77a;text-shadow:0 0 30px #ff7a2a,0 4px 0 #4a0a0a;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1);white-space:nowrap}
 #banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #skip{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;font-size:13px;color:#f4dfae;background:#000a;border-radius:20px;padding:6px 16px;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -129,6 +133,7 @@ body.finisher #finName{opacity:1}
  <button id="viewBtn" class="btn" title="Change the camera">View</button>
 </div>
 <div id="moves"></div>
+<div id="zoom"><button id="zAll" class="btn" title="Show the whole board">Whole board</button><button id="zOut" class="btn" title="Zoom out" aria-label="Zoom out">−</button><button id="zIn" class="btn" title="Zoom in" aria-label="Zoom in">+</button></div>
 <div id="banner"></div>
 <div id="finName"></div>
 <div id="skip">Tap to skip</div>

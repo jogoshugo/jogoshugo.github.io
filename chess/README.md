@@ -21,3 +21,9 @@ The designs are front/side/back pictures made with Higgsfield. Run in one work f
 ## Tests
 
 Serve the repo on port 8765. `node chess/tests/perft.mjs` checks the rules. The `t_*.js` page scripts run with `lib.js` in front: `cat chess/tests/lib.js chess/tests/t_game.js > /tmp/t.js; node chess/tests/shot.cjs /tmp/t.js 1280 720`. `INTRO=1` leaves the opening film on. `node chess/tests/sandbox.cjs` checks the test page in a frame without an origin.
+
+## Zoom and capture checks
+- `src/42_zoom.js`: pinch, one-finger drag while zoomed, wheel, `+ - 0` keys and the on-screen buttons. A move out of view steps back to the whole board first. Test: `node chess/tests/zoom.cjs 390 844`.
+- Captures: `src/45_props.js` holds the helpers that make puppets touch instead of overlap (`touch`, `atGap`, `facePt`, `fallBack`, `lie`). A busy puppet can't sink into the board unless `P.sink` is set (holes).
+- `clearStage` in `src/60_main.js` lifts bystanders on their strings during a capture and lets them down afterwards.
+- `tests/clip.js` measures overlaps, floating and sinking for the captures in `LIST`. Riding, magic and trampolines show up as "floats" on purpose.
