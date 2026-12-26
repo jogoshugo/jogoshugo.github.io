@@ -4,7 +4,12 @@ function grp(...ms){const g=new THREE.Group();for(const m of ms)g.add(m);return 
 function M_(geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;return m}
 const PROPS={
   sword:()=>grp(M_(new THREE.BoxGeometry(0.035,0.26,0.012),MAT.steel,0,0.17),M_(new THREE.BoxGeometry(0.09,0.02,0.03),MAT.brass,0,0.035),M_(new THREE.CylinderGeometry(0.014,0.014,0.06,8),MAT.wood,0,0)),
-  scissors:(s=1)=>{const g=new THREE.Group();for(const k of [-1,1]){const b=new THREE.Group();b.add(M_(new THREE.BoxGeometry(0.03*s,0.32*s,0.01*s),MAT.steel,0,0.16*s),M_(new THREE.TorusGeometry(0.05*s,0.014*s,6,16),MAT.red,0,-0.05*s));b.rotation.z=k*0.35;b.userData.k=k;g.add(b)}g.userData.blades=g.children.slice();return g},
+  // two crossed blades that taper to a point, a screw and oval handles; blades[i].rotation.z = +-angle opens them
+  scissors:(s=1)=>{const g=new THREE.Group(),ex=(sh,d,m)=>{const q=new THREE.ExtrudeGeometry(sh,{depth:d*s,bevelEnabled:true,bevelSize:0.003*s,bevelThickness:0.003*s,bevelSegments:1,curveSegments:10});return new THREE.Mesh(q,m)};
+    for(const k of [-1,1]){const b=new THREE.Group(),q=(x,y)=>[-k*x*s,y*s];const sh=new THREE.Shape();sh.moveTo(...q(-0.012,-0.05));sh.lineTo(...q(-0.006,0.02));sh.lineTo(...q(-0.002,0.33));sh.quadraticCurveTo(...q(0.04,0.2),...q(0.036,0.03));sh.lineTo(...q(0.016,-0.05));
+      const m=ex(sh,0.008,MAT.blade);m.position.z=(k>0?0.002:-0.012)*s;const ring=M_(new THREE.TorusGeometry(0.047*s,0.013*s,10,28),MAT.red,k*0.058*s,-0.125*s,m.position.z+0.004*s);ring.scale.set(0.85,1.15,1);
+      const sk=M_(new THREE.CylinderGeometry(0.013*s,0.016*s,0.06*s,10),MAT.red,k*0.017*s,-0.06*s,m.position.z+0.004*s);sk.rotation.z=k*0.45;b.add(m,ring,sk);b.rotation.z=k*0.35;b.userData.k=k;g.add(b)}
+    const sc=M_(new THREE.CylinderGeometry(0.014*s,0.014*s,0.034*s,14),MAT.brass);sc.rotation.x=Math.PI/2;g.userData.blades=g.children.slice();g.add(sc);return g},
   pan:()=>grp(M_(new THREE.CylinderGeometry(0.014,0.014,0.2,8),MAT.wood,0,0.1),M_(new THREE.CylinderGeometry(0.13,0.11,0.03,24),MAT.iron,0,0.3,0,Math.PI/2)),
   pie:()=>grp(M_(new THREE.CylinderGeometry(0.11,0.09,0.05,20),MAT.orange),M_(new THREE.SphereGeometry(0.1,16,8,0,TAU,0,Math.PI/2),MAT.cream,0,0.02),M_(new THREE.SphereGeometry(0.025,8,6),MAT.red,0,0.11)),
   banana:()=>{const g=new THREE.Group();for(let i=0;i<3;i++){const m=M_(new THREE.CapsuleGeometry(0.025,0.12,4,8),MAT.yellow,Math.cos(i/3*TAU)*0.05,0.01,Math.sin(i/3*TAU)*0.05);m.rotation.set(Math.PI/2,0,-i/3*TAU);g.add(m)}g.add(M_(new THREE.SphereGeometry(0.035,8,6),MAT.yellow,0,0.02));return g},

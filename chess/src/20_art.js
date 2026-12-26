@@ -34,7 +34,7 @@ function buildMaterials(){
     wood:std({color:0xb07a46,map:grain,roughness:0.55}),rope:std({color:0xcaa874,roughness:0.9}),
     red:std({color:0xd02030,roughness:0.5}),cream:std({color:0xfff1d8,roughness:0.8}),pink:std({color:0xf7a1b8,roughness:0.6}),
     yellow:std({color:0xffd23a,roughness:0.45}),orange:std({color:0xff8a1a,roughness:0.5}),sack:std({color:0x9b7a4c,roughness:0.95}),
-    green:std({color:0x3aa860,roughness:0.5}),steel:std({color:0xdfe4ea,metalness:0.9,roughness:0.2}),
+    green:std({color:0x3aa860,roughness:0.5}),blade:std({color:0xe9eef4,metalness:0.45,roughness:0.28}),steel:std({color:0xdfe4ea,metalness:0.9,roughness:0.2}),
     magic:new THREE.MeshBasicMaterial({color:0xb8f0ff,transparent:true,opacity:0.7,blending:THREE.AdditiveBlending,depthWrite:false}),
     hole:new THREE.MeshBasicMaterial({color:0x000000}),
   };

@@ -24,7 +24,7 @@ async function swing(P,side='R',d=0.32,hit=-0.95){const k=side==='R'?1:-1,y=P.ro
 const FIN={};
 // ---------------- PAWN ----------------
 FIN['1x1']={name:'Snip Snip!',async run(A,V,{dir}){
-  const sc=hold(A,PROPS.scissors(0.7),'R');await armTo(A,'R',-2.7,undefined,0.3,ease.back);
+  const sc=hold(A,PROPS.scissors(0.7),'R');sc.children.forEach(m=>m.position.y+=0.085);await armTo(A,'R',-2.7,undefined,0.3,ease.back);
   // the pawn hops up twice and snips the strings above the victim
   await stepIn(A,V,0.55,0.25,0.1);const b=sc.userData.blades;
   for(let i=0;i<2;i++){const p=A.root.position.clone();await all(hop(A,p,0.42,0.42),(async()=>{await wait(0.1);sfx.snip();await tw(0.1,e=>{b[0].rotation.z=-0.35*(1-e);b[1].rotation.z=0.35*(1-e)});fxText('SNIP!',headPos(V,0.6),{size:0.7});await tw(0.1,e=>{b[0].rotation.z=-0.35*e;b[1].rotation.z=0.35*e})})())}
@@ -238,18 +238,44 @@ const FIN_GAP={'5x5':0.64,'2x2':1.4,'4x1':1.6,'4x3':1.3,'4x4':1.6,'5x1':1.4,'5x2
 
 // ---------- checkmate: the strings are cut and the curtain falls ----------
 async function checkmateShow(K){
-  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:2.35,lookY:1,yaw:0.2,elev:0.38});clearAround(kp);await wait(0.3);await turn(K,Math.atan2(CAM.pos.x-kp.x,CAM.pos.z-kp.z),0.5);await wait(0.1); // it turns to the audience for its big moment
+  const kp=K.root.position;camAction(kp.clone().add(V3(-0.6,0,0)),kp.clone().add(V3(0.6,0,0)),{top:2.1,lookY:0.95,yaw:0.2,elev:0.38});clearAround(kp);await wait(0.3);await turn(K,Math.atan2(CAM.pos.x-kp.x,CAM.pos.z-kp.z),0.5);await wait(0.1); // it turns to the audience for its big moment
  
-  setExpr(K,'shock');await tw(0.3,e=>K.head.rotation.x=-0.5*e);
-  const sc=prop(PROPS.scissors(2));const top=headPos(K,1.2);sc.position.copy(top).add(V3(0,4,0));sc.rotation.set(0,0,0);
-  // build the scissors facing the camera
-  sc.lookAt(camera.position.x,sc.position.y,camera.position.z);sc.rotateZ(Math.PI);sfx.whistle(0.5);await tw(0.5,e=>sc.position.y=top.y+4*(1-e),ease.out);
-  for(let i=0;i<3;i++){sfx.snip();const b=sc.userData.blades;await tw(0.12,e=>{b[0].rotation.z=-0.35*(1-e);b[1].rotation.z=0.35*(1-e)});await tw(0.12,e=>{b[0].rotation.z=-0.35*e;b[1].rotation.z=0.35*e})}
-  fxText('SNIP!',headPos(K,0.55),{size:0.9});K.cut=true;tw(0.5,e=>sc.position.y=top.y+e*5,ease.in);setExpr(K,'sad');await tw(0.3,e=>K.head.rotation.x=-0.5+0.9*e);await wait(0.3);
-  // the crown falls off and rolls away
-  const cr=K.head.children.filter(m=>m.geometry===GEO.kCrown);const cg=prop(new THREE.Group());cr[0].getWorldPosition(cg.position);cg.rotation.y=K.root.rotation.y;
-  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);cg.add(c);m.visible=false}
-  const c0=cg.position.clone(),c1=c0.clone().add(V3(0.8,0,0.6*CAM.side)).setY(0.05);sfx.clatter();
-  tw(1.2,e=>{cg.position.lerpVectors(c0,c1,e);cg.position.y=lerp(c0.y,0.06,ease.bounce(e));cg.rotation.z=e*1.57;cg.rotation.y=e*6},ease.lin);
-  await fateCollapseKeep(K);await wait(0.8);await letDown()}
-async function fateCollapseKeep(V){sfx.clatter();setExpr(V,'dizzy');await all(armTo(V,'R',0.2,-0.05,0.3,ease.bounce),armTo(V,'L',0.2,0.05,0.3,ease.bounce),tilt(V,0.5,0.3,0.5,ease.bounce),scaleTo(V,1.15,0.45,0.5,ease.bounce));sfx.thud()}
+  // the audience's right and the way to the audience, flat on the board
+  const me=camera.matrixWorld.elements,right=V3(me[0],0,me[2]).normalize(),near=V3(me[8],0,me[10]).normalize(),up=V3(0,1,0);
+  // big scissors glide in from the right, tipped so the audience sees them open; the strings run up between the blades
+  const S=2.5,OPEN=0.5,sc=prop(PROPS.scissors(S)),b=sc.userData.blades,open=o=>{b[0].rotation.z=-o;b[1].rotation.z=o};open(OPEN);
+  const ax=right.clone().negate().addScaledVector(up,-0.06).normalize(),n=up.clone().multiplyScalar(0.62).addScaledVector(near,0.78);n.addScaledVector(ax,-n.dot(ax)).normalize();
+  sc.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax.clone().cross(n),ax,n));
+  const cut=headPos(K,0.62),at=d=>cut.clone().addScaledVector(ax,-d),far=at(4),wait1=at(1.15),in1=at(0.42);
+  const move=(p,q,d,e)=>tw(d,k=>{sc.position.lerpVectors(p,q,k);sc.position.y+=Math.sin(ANIM.t*5)*0.012},e);
+  const snip=async()=>{sfx.snip();await tw(0.09,e=>open(OPEN*(1-e)),ease.in);await tw(0.16,e=>open(OPEN*e),ease.out)};
+  sfx.whistle(0.6);await move(far,wait1,0.7,ease.out);WATCH.p=null;
+  // two snips in the air; the king hears them and slowly looks up
+  await snip();setExpr(K,'shock');await all(snip(),tw(0.35,e=>{K.head.rotation.x=-0.42*e;K.head.rotation.z=-0.1*e}));
+  await move(wait1,in1,0.45,ease.io);await wait(0.3);
+  sfx.snip();await tw(0.07,e=>open(OPEN*(1-e)),ease.in);cutStrings(K,cut.y);CAM.shake=0.25;fxText('SNIP!',cut.clone().addScaledVector(up,0.42),{size:0.9});
+  await wait(0.35);tw(0.2,e=>open(OPEN*0.5*e));move(in1,far,0.8,ease.in).then(()=>sc.visible=false);
+  // nothing holds the king any more: arms drop, a last wobble, then it topples over and stays inside its own square
+  setExpr(K,'sad');sfx.creak();await all(armTo(K,'R',0.15,-0.05,0.25,ease.bounce),armTo(K,'L',0.15,0.05,0.25,ease.bounce),tw(0.3,e=>{K.head.rotation.x=-0.42+0.8*e;K.head.rotation.z=-0.1*(1-e)}));
+  await tilt(K,0,0.1,0.22,ease.io);
+  const cr=K.head.children.filter(m=>m.geometry===GEO.kCrown),cg=prop(new THREE.Group());cr[0].getWorldPosition(cg.position);cg.rotation.y=K.root.rotation.y;
+  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);c.castShadow=true;cg.add(c);m.visible=false}
+  // the crown slips off, bounces twice and comes to rest in front of it
+  const bb=new THREE.Box3().setFromObject(cg),foot=cg.position.y-bb.min.y,c0=cg.position.clone(),c1=kp.clone().addScaledVector(near,0.46).addScaledVector(right,0.22);sfx.clatter();
+  tw(1.1,e=>{cg.position.lerpVectors(c0,c1,ease.out(e));cg.position.y=lerp(c0.y,foot,ease.bounce(e));const w=(1-e)*Math.sin(e*16)*0.5;cg.rotation.set(w,K.root.rotation.y+e*5,w*0.6)},ease.lin);
+  const k0=kp.clone(),s0=K.sway.rotation.z,side=Math.PI/2-0.08;setExpr(K,'dizzy');
+  await tw(0.75,e=>{K.sway.rotation.z=lerp(s0,side,e);kp.copy(k0).addScaledVector(right,K.h*0.45*Math.min(1,e))},ease.bounce);
+  sfx.thud();fxPuff(kp.clone().setY(0.05),{n:6,size:0.4});await wait(0.9);
+  K.root.attach(cg);FX.props.splice(FX.props.indexOf(cg),1); // the crown stays on the board with its king
+  await letDown();await wait(0.3)}
+// The strings of a puppet are cut at height y: the lower ends fall down limp, the upper ends spring up into the dark.
+function cutStrings(P,y){const root=P.root.position,top=root.y+P.h+1.8,N=9,mat=o=>new THREE.LineBasicMaterial({color:0xf2e6cc,transparent:true,opacity:o,depthWrite:false});P.cut=true;
+  const line=(n,o)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const l=new THREE.Line(g,mat(o));l.frustumCulled=false;scene.add(l);return l};
+  for(const a of P.anchors){const p0=a.getWorldPosition(V3()),t=V3(root.x+(p0.x-root.x)*0.6,top,root.z+(p0.z-root.z)*0.6),c=p0.clone().lerp(t,clamp((y-p0.y)/(top-p0.y),0,1));
+    const pts=[],old=[],seg=p0.distanceTo(c)/(N-1);for(let i=0;i<N;i++){pts.push(p0.clone().lerp(c,i/(N-1)));old.push(pts[i].clone().add(V3((Math.random()-0.5)*0.02*i/N,0,(Math.random()-0.5)*0.02*i/N)))}
+    const l=line(N,0.6),lp=l.geometry.attributes.position;let acc=0;
+    FX.items.push({o:l,t:0,life:60,upd:(it,dt)=>{for(acc=Math.min(acc+dt,0.05);acc>=1/120;acc-=1/120){for(let i=1;i<N;i++){const p=pts[i],q=p.clone();p.addScaledVector(q.clone().sub(old[i]),0.985);p.y-=9/14400;old[i].copy(q)}
+        a.getWorldPosition(pts[0]);for(let r=0;r<6;r++)for(let i=1;i<N;i++){const d=pts[i].clone().sub(pts[i-1]),L=d.length()||1e-6,f=(L-seg)/L;if(i===1)pts[i].addScaledVector(d,-f);else{pts[i].addScaledVector(d,-f*0.5);pts[i-1].addScaledVector(d,f*0.5)}}
+        for(const p of pts)if(p.y<0.02)p.y=0.02}
+      pts.forEach((p,i)=>lp.setXYZ(i,p.x,p.y,p.z));lp.needsUpdate=true}});
+    const u=line(2,0.35),up=u.geometry.attributes.position;FX.items.push({o:u,t:0,life:0.5,upd:it=>{const k=it.t/0.5,h=k*k*1.6;up.setXYZ(0,c.x,c.y+h,c.z);up.setXYZ(1,t.x,t.y+h*0.6,t.z);up.needsUpdate=true;u.material.opacity=0.35*(1-k)}})}}
