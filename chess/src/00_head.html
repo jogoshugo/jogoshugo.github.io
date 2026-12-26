@@ -82,11 +82,22 @@ body.finisher #finName{opacity:1}
 #endCard .box{position:relative;z-index:1;opacity:0;transition:opacity .5s .9s}
 #endCard.open .box{opacity:1}
 #endSub{color:var(--dim);margin:-6px 0 18px}
+/* the opening film: fills wide screens, a tall screen shows its middle between dark edges */
+#intro{position:fixed;inset:0;z-index:12;background:#050203;cursor:pointer;transition:opacity .7s;overflow:hidden}#intro[hidden]{display:none}#intro.bye{opacity:0;pointer-events:none}
+#introPic{position:absolute;inset:0;background:url(intro.webp) center/cover}#film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}#intro.run #film{opacity:1}
+@media (max-aspect-ratio:9/10){#introPic{inset:auto 0;top:50%;height:min(100%,128vw);transform:translateY(-54%);-webkit-mask:linear-gradient(#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(#0000,#000 14%,#000 86%,#0000)}}
+#introTap,#introName{position:absolute;left:0;right:0;text-align:center;pointer-events:none;color:#f4dfae;text-shadow:0 0 24px #000,0 2px 12px #000}
+#intro::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#120404e0);opacity:0;transition:opacity .9s;pointer-events:none}#intro.name::after{opacity:1}#introName{z-index:1}
+#introTap{bottom:max(9%,40px);font:700 clamp(15px,2.2vw,22px) Cinzel,serif;letter-spacing:.2em;animation:tapme 1.8s infinite}#intro.on #introTap,#intro.go #introTap{display:none}@keyframes tapme{50%{opacity:.6}}
+#introName{bottom:8%;font:400 clamp(50px,10vw,120px)/1 "IM Fell English SC",Georgia,serif;opacity:0;transform:scale(1.06);transition:opacity .9s,transform 2.4s ease-out}#intro.name #introName{opacity:1;transform:none}
+#introSkip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1}
+#filmBtn{margin-top:10px;font-size:13px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="intro" hidden><div id="introPic"><video id="film" muted playsinline preload="none"></video></div><div id="introTap">Tap to begin</div><div id="introName">Puppet Chess</div><button class="btn" id="introSkip">Skip</button></div>
 <div id="start"><a id="arcadeLink" href="../">‹ All games</a><div id="card">
 <h1>Puppet Chess</h1>
 <p class="sub">Chess in a marionette theatre. Every capture is a show.</p>
@@ -106,6 +117,7 @@ body.finisher #finName{opacity:1}
  <label><input type="checkbox" id="optMus" checked>Music</label>
  <label><input type="checkbox" id="optHelp" checked>Show moves</label>
 </div>
+<button id="filmBtn" class="btn">Watch the intro</button>
 <div id="loadt">Building the stage…</div>
 </div></div>
 

@@ -7,6 +7,7 @@ const ROOT=__dirname,NM=path.join(ROOT,'../../node_modules/three/');
   pg.on('console',m=>logs.push(`[${m.type()}] ${m.text()}`));pg.on('pageerror',e=>logs.push('[pageerror] '+e));
   await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('cdn.jsdelivr.net/npm/three@0.160.0/'))return r.fulfill({path:NM+u.split('three@0.160.0/')[1],headers:{'content-type':'application/javascript','access-control-allow-origin':'*'}});
     if(u.startsWith('http://localhost'))return r.continue();return r.abort()});
+  if(!process.env.INTRO)await pg.addInitScript(()=>localStorage.setItem('puppetchess.intro','1'));
   const t=Date.now();await pg.goto('http://localhost:8765/'+(process.env.PAGE||'chess/index.html'));
   try{await pg.waitForFunction('window.__pc&&window.__pc.ready',null,{timeout:120000})}catch(e){console.log('NOT READY',e.message)}
   console.log('load s',(Date.now()-t)/1000);

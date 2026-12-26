@@ -167,7 +167,7 @@ function bindUI(){
 // ---------- main loop ----------
 let last=performance.now(),titleT=0;
 let simT=0;
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
   for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench)stepPuppet(P,dt);stepFace(P,dt)}
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
@@ -183,4 +183,3 @@ async function boot(){const lt=$('loadt');try{
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
   lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
 window.__pc={PUP,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
-boot();

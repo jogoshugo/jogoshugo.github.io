@@ -82,11 +82,22 @@ body.finisher #finName{opacity:1}
 #endCard .box{position:relative;z-index:1;opacity:0;transition:opacity .5s .9s}
 #endCard.open .box{opacity:1}
 #endSub{color:var(--dim);margin:-6px 0 18px}
+/* the opening film: fills wide screens, a tall screen shows its middle between dark edges */
+#intro{position:fixed;inset:0;z-index:12;background:#050203;cursor:pointer;transition:opacity .7s;overflow:hidden}#intro[hidden]{display:none}#intro.bye{opacity:0;pointer-events:none}
+#introPic{position:absolute;inset:0;background:url(intro.webp) center/cover}#film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}#intro.run #film{opacity:1}
+@media (max-aspect-ratio:9/10){#introPic{inset:auto 0;top:50%;height:min(100%,128vw);transform:translateY(-54%);-webkit-mask:linear-gradient(#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(#0000,#000 14%,#000 86%,#0000)}}
+#introTap,#introName{position:absolute;left:0;right:0;text-align:center;pointer-events:none;color:#f4dfae;text-shadow:0 0 24px #000,0 2px 12px #000}
+#intro::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#120404e0);opacity:0;transition:opacity .9s;pointer-events:none}#intro.name::after{opacity:1}#introName{z-index:1}
+#introTap{bottom:max(9%,40px);font:700 clamp(15px,2.2vw,22px) Cinzel,serif;letter-spacing:.2em;animation:tapme 1.8s infinite}#intro.on #introTap,#intro.go #introTap{display:none}@keyframes tapme{50%{opacity:.6}}
+#introName{bottom:8%;font:400 clamp(50px,10vw,120px)/1 "IM Fell English SC",Georgia,serif;opacity:0;transform:scale(1.06);transition:opacity .9s,transform 2.4s ease-out}#intro.name #introName{opacity:1;transform:none}
+#introSkip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1}
+#filmBtn{margin-top:10px;font-size:13px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="intro" hidden><div id="introPic"><video id="film" muted playsinline preload="none"></video></div><div id="introTap">Tap to begin</div><div id="introName">Puppet Chess</div><button class="btn" id="introSkip">Skip</button></div>
 <div id="start"><a id="arcadeLink" href="../">‹ All games</a><div id="card">
 <h1>Puppet Chess</h1>
 <p class="sub">Chess in a marionette theatre. Every capture is a show.</p>
@@ -106,6 +117,7 @@ body.finisher #finName{opacity:1}
  <label><input type="checkbox" id="optMus" checked>Music</label>
  <label><input type="checkbox" id="optHelp" checked>Show moves</label>
 </div>
+<button id="filmBtn" class="btn">Watch the intro</button>
 <div id="loadt">Building the stage…</div>
 </div></div>
 
@@ -1311,6 +1323,22 @@ const sfx={
   promote:()=>{[523,659,784,1046].forEach((f,i)=>tone({f,d:0.3,type:'triangle',v:0.15,at:i*0.08}))},
   sad:()=>{[392,370,349,330].forEach((f,i)=>tone({f,d:i===3?0.8:0.35,type:'sawtooth',v:0.06,at:i*0.35,vib:i===3?5:0,vibA:6}))},
 };
+// the opening film: a music box winds up, the strings pull tight, the puppets wake, the kings stare. Returns a stop function
+function introMusic(){if(!AU.on||!AU.ctx)return()=>{};const c=AU.ctx,out=AU.master,M=c.createGain(),wet=c.createConvolver(),wg=c.createGain();M.gain.value=1.9;AU.master=M;M.connect(out); // everything below goes through one volume, with a hall echo
+  try{const ir=c.createBuffer(2,c.sampleRate*2.4,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.8)}wet.buffer=ir;wg.gain.value=0.3;M.connect(wet);wet.connect(wg);wg.connect(out);
+  const hz=m=>440*Math.pow(2,(m-69)/12);
+  const box=(m,at,v=0.16)=>{tone({f:hz(m),d:1.3,v,at,a:0.003});tone({f:hz(m)*3.01,d:0.35,v:v*0.3,at,a:0.002});tone({f:hz(m)*5.4,d:0.12,v:v*0.12,at,a:0.002})};
+  const low=(m,at,d,v,a)=>{for(const x of [-0.06,0,0.05]){const o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime+at;o.type='sawtooth';o.frequency.value=hz(m+x);f.type='lowpass';f.frequency.setValueAtTime(160,t);f.frequency.linearRampToValueAtTime(900,t+a*1.3);f.frequency.linearRampToValueAtTime(200,t+d);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.linearRampToValueAtTime(0.0001,t+d);o.connect(f);f.connect(g);g.connect(M);o.start(t);o.stop(t+d+0.05)}};
+  const twang=(f,at,v)=>{tone({f,f2:f*1.5,d:0.5,type:'triangle',v,at,vib:26,vibA:f*0.03});noise({f:f*5,d:0.06,v:v*0.4,at})},knock=(at,v,k=1)=>{tone({f:330*k,f2:190*k,d:0.07,type:'triangle',v,at});noise({f:1900,d:0.04,v:v*0.5,at})};
+  noise({f:180,d:2.2,v:0.12,ft:'lowpass',a:1,at:0});for(let i=0;i<7;i++)noise({f:3400,d:0.025,v:0.2,at:0.1+i*0.13}); // the key turns
+  // an old waltz in a minor key, a little faster as everyone wakes
+  const tune=[[69,0.95],[72,1.3],[76,1.65],[75,2.0],[76,2.32],[72,2.64],[69,2.96],[68,3.26],[71,3.56],[76,3.86],[74,4.14],[71,4.42],[68,4.7],[69,4.98],[71,5.2],[74,5.42]];for(const [m,at] of tune)box(m,at);for(const [m,at] of [[45,0.95],[45,2.0],[40,2.96],[40,3.86],[45,4.98]])box(m,at,0.12);
+  twang(150,1.5,0.24);twang(190,1.62,0.22);noise({f:700,f2:1500,d:1.7,v:0.05,q:0.6,a:0.7,at:3.4});for(let i=0;i<16;i++)knock(1.65+i*0.17+Math.random()*0.07,0.08+Math.random()*0.09,0.8+Math.random()*0.7);
+  low(33,1.0,5.2,0.05,2.6);low(40,1.6,4.6,0.035,2.4);low(45,2.8,3.4,0.03,2);low(52,3.8,2.4,0.022,1.6);
+  tone({f:90,f2:38,d:0.9,v:0.55,at:5.72});noise({f:240,f2:70,d:0.6,v:0.35,ft:'lowpass',at:5.72});for(const m of [33,45,52,57,60,64])low(m,5.72,3.2,0.028,0.05);knock(5.7,0.4,0.7);box(81,5.76,0.13);box(84,5.96,0.12);box(88,6.16,0.12);box(93,6.46,0.1);
+  }finally{AU.master=out}
+  return()=>{M.gain.setTargetAtTime(0,c.currentTime+0.1,0.35);wg.gain.setTargetAtTime(0,c.currentTime+0.3,0.4);setTimeout(()=>{M.disconnect();wg.disconnect()},3500)}}
 // background music: the music box recording from the Puppet Theatre pinball
 const MUSIC={el:null,on:true};
 function musicStart(src){if(!MUSIC.on)return;if(!MUSIC.el){MUSIC.el=new Audio(src);MUSIC.el.loop=true;MUSIC.el.volume=0.22}MUSIC.el.play().catch(()=>{})}
@@ -1484,7 +1512,7 @@ function bindUI(){
 // ---------- main loop ----------
 let last=performance.now(),titleT=0;
 let simT=0;
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
   for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench)stepPuppet(P,dt);stepFace(P,dt)}
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
@@ -1500,6 +1528,24 @@ async function boot(){const lt=$('loadt');try{
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
   lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
 window.__pc={PUP,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+// ===================== THE OPENING FILM =====================
+// 7 seconds, on the first visit and again from the button on the title. The picture is intro.mp4 (silent); introMusic() plays along.
+const FILM={open:false,stop:null,key:'puppetchess.intro',name:5.75};
+const filming=()=>FILM.open&&$('intro').classList.contains('on');
+function filmClose(){if(!FILM.open)return;FILM.open=false;STORE.setItem(FILM.key,'1');const b=$('intro'),v=$('film');b.classList.add('bye');if(FILM.stop)FILM.stop();FILM.stop=null;
+  setTimeout(()=>{if(FILM.open)return;v.pause();b.hidden=true;b.className=''},700)}
+function filmPlay(){const b=$('intro'),v=$('film');if(!FILM.open||b.classList.contains('on'))return;b.classList.add('on');auInit();if(AU.ctx&&AU.ctx.resume)AU.ctx.resume();v.currentTime=0;
+  v.onplaying=()=>{if(!FILM.stop&&FILM.open)FILM.stop=introMusic()};v.ontimeupdate=()=>{if(!FILM.open)return;if(v.currentTime>0.02)b.classList.add('run');if(v.currentTime>FILM.name)b.classList.add('name')};
+  v.onended=()=>setTimeout(filmClose,1500);v.onerror=filmClose;const p=v.play();if(p)p.catch(filmClose);
+  setTimeout(()=>{if(FILM.open&&v.currentTime===0)filmClose()},8000)} // a film that can't start must never keep anyone from playing
+function filmShow(tap){FILM.open=true;const b=$('intro'),v=$('film');b.className=tap?'':'go';b.hidden=false; // the player stays invisible until it runs: Android draws a grey play button on a waiting one
+  if(!v.getAttribute('src')){v.preload='auto';v.src='intro.mp4'}if(!tap)filmPlay()}
+$('intro').addEventListener('click',filmPlay);$('introSkip').addEventListener('click',e=>{e.stopPropagation();filmClose()});$('filmBtn').addEventListener('click',()=>{if(!FILM.open)filmShow(false)});
+addEventListener('keydown',e=>{if(!FILM.open)return;e.stopImmediatePropagation();if(e.repeat)return;if(e.key==='Escape')filmClose();else if(e.key===' '||e.key==='Enter'){e.preventDefault();if($('intro').classList.contains('on'))filmClose();else filmPlay()}},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&filming())filmClose()});
+// first visit: the still picture waits for a tap, because browsers only allow sound after one
+if(!STORE.getItem(FILM.key))filmShow(true);
+
 boot();
 }
 </script>
