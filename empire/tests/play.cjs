@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),dir=__dirname+'/..';
 const srv=http.createServer((q,r)=>{const f=dir+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(0);
 (async()=>{const[h,rv,seed,max]=process.argv.slice(2).map(Number);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const pg=await b.newPage({viewport:{width:500,height:400}});let bad=0;pg.on('pageerror',e=>{bad++;console.log('PAGE ERROR',e.stack.slice(0,600))});
-await pg.addInitScript(()=>{window.__stop=true});await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});
+await pg.addInitScript(()=>{window.__stop=true});await pg.addInitScript(()=>localStorage.setItem('empireIntro','1'));await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});
 await pg.evaluate(([h,rv,seed])=>{let t=60;const g=__g;window.S={battles:0,defended:0,skips:0,turns:0,sent:0,clicks:0,max:0};let lastOp=null,opT=0;setInterval(()=>{for(let i=0;i<6;i++){t+=.05;__e.sim(t,.05);__e.units(t);if(__e.OP!==lastOp){lastOp=__e.OP;opT=0;if(lastOp?.res){S.battles++;if(lastOp.def&&lastOp.ev.was===g.ME)S.defended++}}opT+=.05;S.max=Math.max(S.max,lastOp?opT:0)}},4);
   g.set.humans=h;g.set.rivals=rv;g.start(seed)},[h,rv,seed]);
 const t0=Date.now();const end=t0+(+process.env.MS||55000);let last=-1;

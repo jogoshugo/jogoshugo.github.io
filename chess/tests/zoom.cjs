@@ -1,0 +1,20 @@
+// Zoom check with real touches: node chess/tests/zoom.cjs [w h]  (serve the repo on :8765 first)
+const {chromium}=require('playwright');const path=require('path');const NM=path.join(__dirname,'../../node_modules/three/');
+(async()=>{const w=+(process.argv[2]||390),h=+(process.argv[3]||844);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  const cx=await b.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true}),pg=await cx.newPage();pg.on('pageerror',e=>console.log('[pageerror]',e.message));
+  await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('cdn.jsdelivr.net/npm/three@0.160.0/'))return r.fulfill({path:NM+u.split('three@0.160.0/')[1],headers:{'content-type':'application/javascript','access-control-allow-origin':'*'}});return u.startsWith('http://localhost')?r.continue():r.abort()});
+  await pg.addInitScript(()=>localStorage.setItem('puppetchess.intro','1'));await pg.goto('http://localhost:8765/chess/index.html');await pg.waitForFunction('window.__pc&&window.__pc.ready',null,{timeout:120000});
+  const ev=f=>pg.evaluate(f);await ev(()=>{const p=window.__pc;p.manual=true;p.newGame({mode:'pvp',turnBoard:false});p.step(90)});
+  const cdp=await cx.newCDPSession(pg);const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
+  const shot=async n=>{await ev(()=>{window.__pc.step(40);window.__pc.render()});await pg.screenshot({path:path.join(__dirname,`shots/zoom_${w}_${n}.png`)})};
+  const state=()=>ev(()=>{const p=window.__pc;return {k:+p.ZOOM.k.toFixed(2),x:+p.ZOOM.x.toFixed(2),z:+p.ZOOM.z.toFixed(2),sel:p.GAME.sel,n:p.GAME.moves.length}});
+  const at=(sq,y=0.1)=>ev(`(()=>{const p=window.__pc,f=${sq}&7,r=${sq}>>4,v=p.V3(f-3.5,${y},3.5-r).project(p.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()`);
+  const tap=async (sq,y)=>{const p=await at(sq,y);await touch('touchStart',[p]);await touch('touchEnd',[]);await ev(()=>window.__pc.step(20))};
+  const check=(n,ok,x)=>console.log(ok?'ok  ':'FAIL',n,JSON.stringify(x));
+  await shot('0');const c=await at(0x14),g0=await ev(`(()=>{const q=window.__pc.boardPoint(${c[0]},${c[1]});return [q.x,q.z]})()`);
+  await touch('touchStart',[[c[0]-30,c[1]],[c[0]+30,c[1]]]);for(let i=1;i<=10;i++)await touch('touchMove',[[c[0]-30-i*5,c[1]],[c[0]+30+i*5,c[1]]]);await touch('touchEnd',[]);
+  let s=await state();check('pinch zooms in, selects nothing',s.k>2.4&&s.sel<0,s);await shot('1');const g1=await ev(`(()=>{const q=window.__pc.boardPoint(${c[0]},${c[1]});return [q.x,q.z]})()`);check('board spot stays under the fingers',Math.hypot(g0[0]-g1[0],g0[1]-g1[1])<0.1,[g0,g1]);
+  const m=[w/2,h/2];await touch('touchStart',[m]);for(let i=1;i<=10;i++)await touch('touchMove',[[m[0]+i*8,m[1]+i*4]]);await touch('touchEnd',[]);let t=await state();check('drag moves the view',t.x<s.x-0.2&&t.sel<0,t);
+  await ev(()=>{window.__pc.zoomTo(2,innerWidth/2,innerHeight/2);const p=window.__pc.boardPoint;window.__pc.ZOOM.x=0.5;window.__pc.ZOOM.z=1.8;window.__pc.camToBoard(true);window.__pc.step(20)});
+  await tap(0x14,0.55);s=await state();check('tap picks the pawn',s.sel===0x14,s);await shot('2');await tap(0x34);await ev(async()=>{for(let i=0;i<200;i++){window.__pc.step(1);await new Promise(r=>setTimeout(r,0))}});s=await state();check('tap plays, zoom kept',s.n===1&&s.k===2,s);
+  await pg.tap('#zOut');await pg.tap('#zOut');s=await state();check('button zooms out',s.k===1&&s.x===0,s);await pg.tap('#zIn');s=await state();check('button zooms in',s.k===1.5,s);await pg.tap('#zAll');s=await state();check('whole board',s.k===1,s);await shot('3');await b.close()})();

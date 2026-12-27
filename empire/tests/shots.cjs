@@ -23,12 +23,13 @@ const steps={
  mine:()=>{const G=__g.G,s=__g.R.IDS.find(i=>G.T[i].site==='mine');__g.view.goTo(s,7,true);T(.1)},dish:()=>{const G=__g.G,s=__g.R.IDS.find(i=>G.T[i].site==='lab');__g.view.goTo(s,7,true);T(.1)},
  mount:()=>{__g.view.goTo('irn',8,true);T(.1)},
  won:()=>{const G=__g.G;__g.R.IDS.forEach((id,i)=>{if(i<30)G.T[id].o=0});G.over={p:0,how:'domination'};__g.next()},
+ dusk:()=>{__g.G.round=6;__g.show({instant:true})},lost:()=>{__g.G.over={p:1,how:'domination'};__g.next()},
  two:()=>{__g.set.humans=2;__g.set.rivals=1;__g.start(9)},
  pt:()=>{localStorage.setItem('erLang','pt')}};
 (async()=>{const which=process.argv[2]||'d';const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const o=which==='d'?{viewport:{width:1280,height:720}}:{viewport:which==='p'?{width:390,height:844}:{width:844,height:390},isMobile:true,hasTouch:true};const pg=await b.newPage(o);
 pg.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall/.test(m.text())&&console.log(m.text().slice(0,600)));pg.on('pageerror',e=>console.log('PAGE ERROR',e.stack.slice(0,500)));
 await pg.addInitScript(l=>{window.__stop=true;if(l)localStorage.setItem('erLang',l);let t=50;window.T=s=>{for(let i=0;i<s/.05;i++){t+=.05;__e.sim(t,.05);__e.units(t)}};window.D=()=>{__e.draw(t,.001);__e.draw(t+.002,.001)}},process.env.LG||'');
-await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});await pg.addStyleTag({content:'*{transition:none!important;animation:none!important}'});await pg.evaluate(()=>{__e.V.intro=0});
+await pg.addInitScript(()=>localStorage.setItem('empireIntro','1'));await pg.goto('http://localhost:'+srv.address().port);await pg.waitForFunction(()=>window.__ready,null,{timeout:40000});await pg.waitForFunction(()=>window.__art,null,{timeout:40000});await pg.evaluate(()=>{__e.ART.uArt.value=__e.ART.uSky.value=1;__e.draw(50,.001)});await pg.addStyleTag({content:'*{transition:none!important;animation:none!important}'});await pg.evaluate(()=>{__e.V.intro=0});
 let n=0;for(const s of(process.argv[3]||'title').split(',')){const quiet=s.endsWith('!'),k=s.replace('!','');await pg.evaluate(steps[k]);await pg.waitForTimeout(60);if(quiet)continue;await pg.evaluate(()=>D());await pg.waitForTimeout(80);await pg.screenshot({path:`/tmp/emp_${which}_${n++}_${k}.jpg`,quality:85,type:'jpeg'});console.log(which,k)}
 await b.close();srv.close()})();

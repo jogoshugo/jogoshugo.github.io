@@ -8,10 +8,15 @@ const camera=new THREE.PerspectiveCamera(42,1,0.1,80);
 const STAGE={};
 function buildStage(){
   // lights: warm key spot with shadows, cool rim, footlight glow, ambient
-  scene.add(new THREE.HemisphereLight(0xffe2c0,0x201018,0.55));
-  const key=new THREE.DirectionalLight(0xffe6c4,1.9);key.position.set(-4,11,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+  // the theatre hall itself lights the varnish: warm lamps above, footlights on both sides
+  {const rm=new THREE.Scene();const wall=(c,k)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide});rm.add(new THREE.Mesh(new THREE.SphereGeometry(20,24,12),new THREE.MeshBasicMaterial({color:0x2a1210,side:THREE.BackSide})));
+    const box=(w,h,x,y,z,c,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wall(c,k));m.position.set(x,y,z);m.lookAt(0,0,0);rm.add(m)};
+    box(9,4,0,9,12,0xffd9a8,3.4);box(9,4,0,9,-12,0xffd9a8,3.4);box(4,7,13,6,0,0xffe8d0,1.8);box(4,7,-13,6,0,0xffe8d0,1.8);box(7,7,0,16,0,0xfff0dc,2);box(16,1.2,0,1.2,14,0xffb060,4);box(16,1.2,0,1.2,-14,0xffb060,4);
+    const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(rm,0.03).texture;pm.dispose()}
+  scene.add(new THREE.HemisphereLight(0xffe8d0,0x40241c,0.5));
+  const key=new THREE.DirectionalLight(0xffe6c4,1.9);key.position.set(-4.5,11,3);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:2,far:30});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
-  const rim=new THREE.DirectionalLight(0x9ab8ff,0.55);rim.position.set(5,6,-7);scene.add(rim);
+  const rim=new THREE.DirectionalLight(0xffdcb8,0.8);rim.position.set(5,6,-7);scene.add(rim);
   const foot=new THREE.PointLight(0xffa040,6,12,1.6);foot.position.set(0,0.6,6.2);scene.add(foot);STAGE.foot=foot;
   const foot2=new THREE.PointLight(0xffa040,3,12,1.6);foot2.position.set(0,0.6,-6.2);scene.add(foot2);
   // the board: two woods, one canvas texture
@@ -19,7 +24,7 @@ function buildStage(){
   const lightW=genGrain(256,256,'#e9c88e','#c99a5c',3,4),darkW=genGrain(256,256,'#7a3e22','#4a2010',5,4);
   for(let r=0;r<8;r++)for(let f=0;f<8;f++){const light=(r+f)%2===1;g.save();g.translate(f*128,r*128);if((f*7+r*3)%2){g.translate(128,0);g.rotate(Math.PI/2)}g.drawImage(light?lightW:darkW,(f*37)%128,(r*53)%128,128,128,0,0,128,128);g.restore()}
   g.strokeStyle='rgba(0,0,0,0.35)';g.lineWidth=2;for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,S);g.stroke();g.beginPath();g.moveTo(0,i*128);g.lineTo(S,i*128);g.stroke()}
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({map:ctex(c),roughness:0.42,metalness:0}));top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);STAGE.top=top;
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({map:ctex(c),roughness:0.5,metalness:0,envMapIntensity:0.5}));top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);STAGE.top=top;
   // frame with letters and numbers
   const fc=mkCanvas(2048,256),fg=fc.getContext('2d');fg.drawImage(genGrain(512,128,'#5a2a14','#2a1006',11,9),0,0,2048,256);
   fg.strokeStyle='#e0b75c';fg.lineWidth=10;fg.strokeRect(12,12,2024,232);fg.lineWidth=3;fg.strokeRect(30,30,1988,196);
@@ -41,7 +46,7 @@ function buildStage(){
   const pc=mkCanvas(1024,1024),pg=pc.getContext('2d');const pw=genGrain(256,1024,'#6a3a1c','#3a1a0a',21,10);for(let i=0;i<16;i++){pg.drawImage(pw,0,(i*197)%700,256,1024-((i*197)%700),i*64,0,64,1024)}
   pg.strokeStyle='rgba(0,0,0,0.5)';pg.lineWidth=3;for(let i=0;i<16;i++){pg.beginPath();pg.moveTo(i*64,0);pg.lineTo(i*64,1024);pg.stroke()}
   const ft=ctex(pc,true,true);ft.repeat.set(3,3);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(15,64),new THREE.MeshStandardMaterial({map:ft,roughness:0.6}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.3;floor.receiveShadow=true;scene.add(floor);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(15,64),new THREE.MeshStandardMaterial({map:ft,roughness:0.85,envMapIntensity:0.35}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.3;floor.receiveShadow=true;scene.add(floor);
   const rimRing=new THREE.Mesh(new THREE.TorusGeometry(15,0.15,8,96),MAT.w.trim);rimRing.rotation.x=Math.PI/2;rimRing.position.y=-0.3;scene.add(rimRing);
   // velvet curtains all around
   const cg=new THREE.CylinderGeometry(19,19,16,240,1,true);const cp=cg.attributes.position;for(let i=0;i<cp.count;i++){const x=cp.getX(i),z=cp.getZ(i),a=Math.atan2(z,x),k=1+0.025*Math.sin(a*70);cp.setX(i,x*k);cp.setZ(i,z*k)}cg.computeVertexNormals();
