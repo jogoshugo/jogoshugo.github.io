@@ -27,3 +27,14 @@ Serve the repo on port 8765. `node chess/tests/perft.mjs` checks the rules. The 
 - Captures: `src/45_props.js` holds the helpers that make puppets touch instead of overlap (`touch`, `atGap`, `facePt`, `fallBack`, `lie`). A busy puppet can't sink into the board unless `P.sink` is set (holes).
 - `clearStage` in `src/60_main.js` lifts bystanders on their strings during a capture and lets them down afterwards.
 - `tests/clip.js` measures overlaps, floating and sinking for the captures in `LIST`. Riding, magic and trampolines show up as "floats" on purpose.
+
+## Physics of the captures
+
+`physics.js` is cannon-es 0.20 (MIT), packed by `sh chess/tools/physics/build.sh`. It was picked over Rapier (used in Sandrider) because it is 87 KB instead of 4 MB and plain JavaScript, so it also runs in the test artifact's frame.
+`src/43_physics.js` uses it; nothing moves by physics until a puppet has been beaten, and the rules never depend on it:
+
+- `ragStart(P,{v,w,fall,stiff,slip,hole,pull})` turns a puppet into loose parts on joints (body, head, two arms) in the pose it has right then, and lets its strings snap; `settle`, `landed` wait for it; `reelIn` sends a string down that pulls it off the stage; `ragStop` ends it.
+- `toss(mesh,{v,w,bounce,grav,drag,life})` for anything loose (`fxBits`, `fxConfetti`, balls, coins, crowns); `breakUp(P)` splits the carved body into chunks; `dropHat(P)`.
+- Contact with the board uses the carved outermost points (`planeConvex` is replaced to know the board, its frame and the floor); things meet each other as balls. Other pieces stand firm but wobble when hit.
+- "Lighter effects" in the menu (`PHY.light`): half the bits, half the steps. It switches itself on when captures run below about 26 pictures a second.
+- `window.__pc.PHY` for tests.

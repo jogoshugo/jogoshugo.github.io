@@ -1,0 +1,1 @@
+{"private":true,"description":"Builds chess/physics.js","dependencies":{"cannon-es":"0.20.0"},"devDependencies":{"esbuild":"0.25.10"}}

@@ -24,13 +24,10 @@ function fxText(txt,pos,o={}){o=Object.assign({},o,{size:(o.size||1)*(camera.asp
   for(const it of FX.items){const w=it.o.userData.word;if(w&&Math.hypot(it.o.position.x-pos.x,it.o.position.z-pos.z)<0.5*(w+o.size)&&Math.abs(it.o.position.y-pos.y)<0.24*(w+o.size))it.t=Math.max(it.t,it.life*0.88)}
   FX.items.push({o:s,t:0,life,upd:(it,dt)=>{const k=it.t/life;const sc=(o.size||1)*(k<0.15?ease.back(k/0.15):1)*(1+k*0.15);s.scale.set(1.2*sc,0.6*sc,1);s.material.rotation=Math.sin(k*9)*0.05;s.material.opacity=k>0.75?1-(k-0.75)/0.25:1;s.position.y+=dt*0.25}})}
 const _bitGeo={};
-function fxBits(pos,o={}){const n=o.n||14;const geo=o.geo||(_bitGeo[o.shape||'cube']||(_bitGeo[o.shape||'cube']=o.shape==='ball'?new THREE.SphereGeometry(0.05,8,6):o.shape==='flat'?new THREE.BoxGeometry(0.1,0.01,0.06):new THREE.BoxGeometry(0.07,0.07,0.07)));
+function fxBits(pos,o={}){const n=Math.ceil((o.n||14)*(PHY.light?0.5:1));const geo=o.geo||(_bitGeo[o.shape||'cube']||(_bitGeo[o.shape||'cube']=o.shape==='ball'?new THREE.SphereGeometry(0.05,8,6):o.shape==='flat'?new THREE.BoxGeometry(0.1,0.01,0.06):new THREE.BoxGeometry(0.07,0.07,0.07)));
   for(let i=0;i<n;i++){const mats=o.mats||[o.mat||MAT.cream];const m=new THREE.Mesh(geo,mats[i%mats.length]);m.castShadow=true;m.position.copy(pos);const sc=(o.size||1)*(0.6+Math.random()*0.8);m.scale.setScalar(sc);scene.add(m);
     const a=Math.random()*TAU,sp=(o.speed||2.5)*(0.4+Math.random()*0.8);const v=V3(Math.cos(a)*sp,(o.up||3)*(0.6+Math.random()*0.7),Math.sin(a)*sp);if(o.dir)v.addScaledVector(o.dir,o.dirK||2);
-    const w=V3(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5).multiplyScalar(14);const life=(o.life||1.6)*(0.7+Math.random()*0.6);
-    FX.items.push({o:m,t:0,life,upd:(it,dt)=>{v.y-=(o.grav??9)*dt;m.position.addScaledVector(v,dt);m.rotation.x+=w.x*dt;m.rotation.y+=w.y*dt;m.rotation.z+=w.z*dt;
-      if(m.position.y<0.03&&Math.abs(m.position.x)<4.6&&Math.abs(m.position.z)<4.6&&v.y<0){m.position.y=0.03;v.y*=-0.35;v.x*=0.6;v.z*=0.6;w.multiplyScalar(0.5)}
-      const k=it.t/life;if(k>0.8)m.scale.setScalar(sc*(1-(k-0.8)/0.2))}})}}
+    const w=V3(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5).multiplyScalar(o.drag?26:14);toss(m,{v,w,grav:o.grav,drag:o.drag,bounce:o.bounce,mass:0.03,solo:o.drag||o.solo,life:(o.life||1.6)*(0.8+Math.random()*0.6),sound:o.sound})}}
 let _glowT;function glowTex(){if(_glowT)return _glowT;const c=mkCanvas(64,64),g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.35,'rgba(255,255,255,0.5)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return _glowT=ctex(c)}
 function fxSpark(pos,o={}){const n=o.n||24;for(let i=0;i<n;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:o.color??0xfff0a0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.position.copy(pos);const sz=(o.size||0.25)*(0.5+Math.random());s.scale.setScalar(sz);scene.add(s);
   const v=V3(Math.random()-0.5,Math.random()-0.3,Math.random()-0.5).normalize().multiplyScalar((o.speed||2)*(0.3+Math.random()));const life=(o.life||0.9)*(0.6+Math.random()*0.8);
@@ -39,12 +36,12 @@ function fxPuff(pos,o={}){const n=o.n||12;for(let i=0;i<n;i++){const s=new THREE
   const v=V3(Math.random()-0.5,0.4+Math.random()*0.6,Math.random()-0.5).multiplyScalar(o.speed||1.4);const life=(o.life||1)*(0.7+Math.random()*0.6),sz=(o.size||0.6)*(0.6+Math.random()*0.6);
   FX.items.push({o:s,t:0,life,upd:(it,dt)=>{s.position.addScaledVector(v,dt);v.multiplyScalar(1-dt*2);const k=it.t/life;s.scale.setScalar(sz*(0.5+k));s.position.y=Math.max(s.position.y,s.scale.x*0.46); /* never cut off by the board */s.material.opacity=0.6*(1-k)}})}}
 function fxConfetti(pos,n=50){const cols=[0xff4060,0xffd23a,0x40c8ff,0x60e080,0xff8ad8,0xffffff].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
-  fxBits(pos,{n,mats:cols,shape:'flat',speed:2.4,up:4,grav:3.5,life:2.4,size:0.9})}
+  fxBits(pos,{n,mats:cols,shape:'flat',speed:3.4,up:6,grav:4.5,drag:0.75,bounce:0,life:3,size:0.9})}
 function fxStars(P,dur=1.6){const g=new THREE.Group();const y=P.h+0.08;for(let i=0;i<4;i++){const s=textSprite('★','#ffd21a','#6a3a00',0.42);s.material.depthTest=true;s.position.set(Math.cos(i/4*TAU)*0.22,0,Math.sin(i/4*TAU)*0.22);g.add(s)}
   scene.add(g);const at=()=>{P.head.getWorldPosition(g.position);const lying=Math.cos(P.sway.rotation.x)*Math.cos(P.sway.rotation.z);g.position.y+=Math.max(0.22,(y-P.neck.position.y)*lying)*P.root.scale.y;g.visible=P.root.visible;g.scale.setScalar(P.root.scale.y)};at();FX.items.push({o:g,t:0,life:dur,upd:(it,dt)=>{g.rotation.y+=dt*6;at();g.position.y+=Math.sin(it.t*8)*0.02}})}
 function prop(o,parent=scene){parent.add(o);FX.props.push(o);o.traverse(m=>{if(m.isMesh)m.castShadow=true});return o}
-function stepFX(dt){for(let i=0;i<FX.items.length;i++){const it=FX.items[i];it.t+=dt;it.upd(it,dt);if(it.t>=it.life){(it.parent||scene).remove(it.o);FX.items.splice(i--,1)}}}
-function clearFX(){for(const it of FX.items)(it.parent||it.o.parent||scene).remove(it.o);FX.items.length=0;for(const p of FX.props)p.parent&&p.parent.remove(p);FX.props.length=0}
+function stepFX(dt){for(let i=0;i<FX.items.length;i++){const it=FX.items[i];it.t+=dt;it.upd(it,dt);if(it.t>=it.life){FX.items.splice(i--,1);if(it.end)it.end();(it.o.parent||scene).remove(it.o)}}}
+function clearFX(){phyClear();for(const it of FX.items)(it.parent||it.o.parent||scene).remove(it.o);FX.items.length=0;for(const p of FX.props)p.parent&&p.parent.remove(p);FX.props.length=0}
 
 // ---------- camera rig ----------
 const CAM={pos:V3(0,10,10),look:V3(0,0,0.6),cur:V3(0,10,10),curLook:V3(0,0,0.6),k:3,side:1,view:0,shake:0};
@@ -63,7 +60,7 @@ function boardView(){const v=CAM.view%3,s=CAM.side;const el=viewElev(v)*(v===1||
 function camToBoard(snap){const v=boardView();CAM.pos.copy(v.pos);CAM.look.copy(v.look);CAM.k=2.6;if(snap){CAM.cur.copy(v.pos);CAM.curLook.copy(v.look)}}
 function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b, fitted to the screen
   const mid=a.clone().add(b).multiplyScalar(0.5);const d=b.clone().sub(a);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);d.normalize();let p=V3(-d.z,0,d.x);if(p.z*CAM.side<0)p.negate();
-  p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
+  if(o.same&&CAM.actP)p=CAM.actP.clone();else p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
   const r=o.r||0.36,top=o.top||1.42;const look=mid.clone().add(V3(0,o.lookY||top*0.44,0));const dir=p.clone().add(V3(0,o.elev||0.3,0)).normalize();
   // keep both puppets, a margin around them and the comic words above their heads in view
   const pts=[];for(const c of [a,b])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]])for(const y of [0,top])pts.push(V3(c.x+dx,y,c.z+dz));

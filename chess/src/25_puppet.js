@@ -76,7 +76,7 @@ function makePiece(type,white){const key=PKEY[type],U=PUP[key],d=U.d,mat=white?U
   const top=type===PT.N?0.3:type===PT.R?0:d.hat;if(type===PT.R){anc(P.sway,-0.13,d.h*0.97,0);anc(P.sway,0.13,d.h*0.97,0)}else{anc(P.head,-0.08,top,0);anc(P.head,0.08,top,0)}
   anc(P.handR,0,0,0);anc(P.handL,0,0,0);P.solid=[];P.root.traverse(o=>{if(o.isMesh&&Object.values(U.geo).includes(o.geometry))P.solid.push(o)});P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});return P}
 function setExpr(P,e){P.expr=EXPR[e]?e:'happy';if(P.mouth)P.mouth.material=FACE.mouth[P.expr]}
-function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
+function resetPose(P){ragStop(P);P.limp=false;P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
   P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;P.lift=0;P.ph=null;P.sink=P.gripR=P.gripL=false;P.lag.position.set(0,0,0);P.sway.rotation.order='XYZ';P.lag.rotation.set(0,0,0);P.lag.scale.set(1,1,1);P.neck.rotation.set(0,0,0);P.swR.rotation.set(0,0,0);P.swL.rotation.set(0,0,0);
   if(P.tail)P.tail.rotation.set(0,0,0);for(const p of P.props)p.parent&&p.parent.remove(p);P.props.length=0}
 
@@ -112,7 +112,7 @@ function stepFace(P,dt){const g=P.gl;let ty=0,tp=0;
     if(t&&t.distanceTo(P.root.position)<5.5){_w.copy(t).sub(P.root.position);ty=angDiff(Math.atan2(_w.x,_w.z),P.root.rotation.y);tp=-Math.atan2(_w.y+0.1,Math.hypot(_w.x,_w.z)+0.3)*0.7;if(Math.abs(ty)>2.2)ty=0;P.gl.t=0.5+Math.random()}
     else{g.t-=dt;if(g.t<0){g.t=1.2+Math.random()*4;const k=Math.random();g.pitch=0;if(k<0.4)g.yaw=0;else if(k<0.62&&!P.white===(CAM.side>0)){ // a glance at the audience
           g.yaw=angDiff(Math.atan2(CAM.cur.x-P.root.position.x,CAM.cur.z-P.root.position.z),P.root.rotation.y);g.pitch=-0.45}else{g.yaw=(Math.random()-0.5)*1.9;g.pitch=(Math.random()-0.5)*0.2}}ty=g.yaw;tp=g.pitch}}
-  const k=1-Math.exp(-dt*9);const hy=clamp(ty*0.75,-0.95,0.95),hp=clamp(tp*0.8,-0.4,0.3);P.yaw+=(hy-P.yaw)*k;P.pitch+=(hp-P.pitch)*k;const w=P.wob||[0,0];P.neck.rotation.set(P.pitch+w[0],P.yaw,w[1]+P.yaw*0.12);
+  const k=1-Math.exp(-dt*9);const hy=clamp(ty*0.75,-0.95,0.95),hp=clamp(tp*0.8,-0.4,0.3);P.yaw+=(hy-P.yaw)*k;P.pitch+=(hp-P.pitch)*k;const w=P.wob||[0,0];if(!P.rag&&!P.limp)P.neck.rotation.set(P.pitch+w[0],P.yaw,w[1]+P.yaw*0.12);
   // eyes run ahead of the head
   const E=EXPR[P.expr],kf=1-Math.exp(-dt*16);for(let i=0;i<4;i++)P.fx[i]+=(E[i]-P.fx[i])*kf;
   P.blink-=dt;if(P.blink<0){P.blink=1.5+Math.random()*4.5;P.blinkT=0}if(P.blinkT<1)P.blinkT+=dt/0.16;const bl=P.blinkT<1?Math.sin(Math.PI*P.blinkT):0;

@@ -5,7 +5,7 @@ const LEVELS=[{depth:1,noise:160,randomChance:0.2,name:'Apprentice'},{depth:2,no
 const MUSIC_SRC=window.MUSIC_SRC||'../pinball/puppet-theatre/music.mp3';
 const SAVE_KEY='puppetchess.save',OPT_KEY='puppetchess.opts';
 const GAME={mode:null,human:1,level:1,turnBoard:true,moves:[],sans:[],caps:[],busy:false,over:false,sel:-1,targets:[],hint:null,thinkId:0,started:false,gallery:false};
-const OPT={fin:true,snd:true,mus:true,help:true};
+const OPT={fin:true,snd:true,mus:true,help:true,light:false};
 // saving is optional: some frames refuse storage altogether
 const STORE=(()=>{try{localStorage.getItem('x');return localStorage}catch(e){const m={};return {getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
 try{Object.assign(OPT,JSON.parse(STORE.getItem(OPT_KEY)||'{}'))}catch(e){}
@@ -26,7 +26,7 @@ const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // ---------- pieces on the board ----------
 function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=homeYaw(P);resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
 function removePiece(P){scene.remove(P.root);PIECES=PIECES.filter(x=>x!==P)}
-function rebuildPieces(){for(const P of PIECES)scene.remove(P.root);PIECES=[];UP.length=0;landing=null;pieceAt=new Map();BENCH={w:[],b:[]};
+function rebuildPieces(){phyClear();for(const P of PIECES)scene.remove(P.root);PIECES=[];UP.length=0;landing=null;pieceAt=new Map();BENCH={w:[],b:[]};
   const bd=E.board();for(let sq=0;sq<128;sq++){if(sq&0x88)continue;const p=bd[sq];if(p)spawnPiece(Math.abs(p),p>0,sq)}
   for(const c of GAME.caps)if(c)toBench(makeBenchPiece(Math.abs(c),c>0));layoutBench(true)}
 function makeBenchPiece(type,white){const P=makePiece(type,white);resetPose(P);scene.add(P.root);PIECES.push(P);return P}
@@ -158,8 +158,8 @@ async function galleryRun(list){GAME.gallery=true;document.body.classList.add('g
 // ---------- menus ----------
 function bindUI(){
   bindZoom(canvas,tapBoard,()=>GAME.started&&!GAME.inFinisher&&!GAME.gallery&&!ZOOM.away&&!$('endCard').classList.contains('open'));
-  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
-  AU.on=OPT.snd;MUSIC.on=OPT.mus;
+  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help'],['optLight','light']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;PHY.light=OPT.light;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
+  AU.on=OPT.snd;MUSIC.on=OPT.mus;PHY.light=OPT.light;
   const lv=STORE.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
   $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);STORE.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
   $('play2').onclick=()=>{auInit();newGame({mode:'pvp',turnBoard:$('turnOpt').value==='1'})};
@@ -185,9 +185,12 @@ function bindUI(){
 // ---------- main loop ----------
 let last=performance.now(),titleT=0;
 let simT=0;
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
+// a phone that can't keep up during a capture gets the lighter effects by itself (until the page is opened again)
+function tooSlow(dt){if(PHY.light||!GAME.inFinisher||!(PHY.rags.length||PHY.bits.length))return;PHY.slow=PHY.slow*0.97+dt*0.03;if(PHY.slow>1/26)PHY.light=true}
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);tooSlow(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
-  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench){stepPuppet(P,dt);if(P.busy)groundPuppet(P);else P.lag.position.y=0}stepFace(P,dt)}
+  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench&&!P.rag&&!P.limp){stepPuppet(P,dt);if(P.busy)groundPuppet(P);else P.lag.position.y=0}stepFace(P,dt)}
+  stepPhysics(dt);
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
   updateStrings(PIECES);stepCam(dt)}
 
@@ -196,8 +199,10 @@ function idle(P,t,dt){const ph=P.phase,sel=GAME.sel===P.sq&&GAME.sel>=0;P.lift+=
   P.sway.rotation.z=Math.sin(t*1.3+ph)*0.028+Math.sin(t*3.1)*0.06*L;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.01+L*(0.2+Math.sin(t*3.6)*0.03);
   P.armR.rotation.x=Math.sin(t*1.2+ph)*0.12-L*0.5+Math.sin(t*4)*0.25*L;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.12-L*0.5-Math.sin(t*4)*0.25*L;P.armR.rotation.z=-P.armRest-L*0.45;P.armL.rotation.z=P.armRest+L*0.45}
 
+// cut the splinters and measure the parts in quiet moments, so the first capture doesn't stutter
+function warmUp(){const jobs=[];for(const k in PUP){const g=PUP[k].geo;for(const n in g)jobs.push(()=>hullPts(g[n]));jobs.push(()=>ballsOf(g.body,3),()=>ballsOf(g.head,1),()=>shardsOf(g.body,PHY.light?9:15))}const next=()=>{const j=jobs.shift();if(j){j();setTimeout(next,60)}};setTimeout(next,1500)}
 async function boot(){const lt=$('loadt');try{
   buildMaterials();await loadPuppets();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
-  lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
-window.__pc={PUP,FX,THREE,lowest,ZOOM,zoomTo,boardPoint,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+  lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true;warmUp()}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
+window.__pc={PUP,PHY,CANNON,ragStart,breakUp,reelIn,toss,settle,FX,THREE,lowest,ZOOM,zoomTo,boardPoint,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};

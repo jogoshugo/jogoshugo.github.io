@@ -48,7 +48,9 @@ function hold(P,obj,side='R',rx=Math.PI){obj.scale.setScalar(0.01);tw(0.2,e=>obj
 const GIRTH=[0,0.17,0.2,0.17,0.18,0.31,0.3],FACEZ=[0,0.15,0.3,0.1,0.17,0.13,0.15]; // widest radius, and how far the face sticks out
 const ACT={A:null}; // who is attacking right now
 // fall on the back, always away from the attacker, however far the puppet had turned
-const fallBack=(V,d,e,rz=0)=>all(tilt(V,-lie(V),rz,d,e),ACT.A&&ACT.A!==V?turn(V,yawTo(V,ACT.A.root.position),d*0.7):null);
+const fallAnim=(V,d,e,rz=0)=>all(tilt(V,-lie(V),rz,d,e),ACT.A&&ACT.A!==V?turn(V,yawTo(V,ACT.A.root.position),d*0.7):null);
+// for real: it loses its balance, comes off its strings and drops; done once it is down
+async function fallBack(V,d=0.5,e,rz=0){const b=ACT.A&&ACT.A!==V?dirAV(ACT.A,V):fwd(V).negate(),k=0.9+0.35/Math.max(0.3,d),r=rz+(Math.random()-0.5)*0.35;ragStart(V,{fall:V3(b.x-b.z*r,0,b.z+b.x*r),force:0.7+0.2/Math.max(0.3,d),w:V3(b.z*k*0.4,(Math.random()-0.5)*1.5,-b.x*k*0.4)});await landed(V,1.5)}
 // open the picture up to the height top (0 = back to normal) while something happens high above the board
 function frameUp(A,V,top,from){const n=Math.max(A.h,V.h)+0.46;camAction((from||A.root.position).clone().setY(0),V.root.position.clone().setY(0),{top:Math.max(n,top),k:5})}
 const touch=(A,V)=>GIRTH[A.type]+GIRTH[V.type]+0.01;

@@ -120,6 +120,7 @@ body.finisher #finName{opacity:1}
  <label><input type="checkbox" id="optSnd" checked>Sound</label>
  <label><input type="checkbox" id="optMus" checked>Music</label>
  <label><input type="checkbox" id="optHelp" checked>Show moves</label>
+ <label><input type="checkbox" id="optLight">Lighter effects</label>
 </div>
 <button id="filmBtn" class="btn">Watch the intro</button>
 <div id="loadt">Building the stage…</div>
@@ -159,6 +160,7 @@ body.finisher #finName{opacity:1}
 </div></div></div>
 
 <script defer src="puppets.js"></script>
+<script defer src="physics.js"></script>
 <script type="module">
 import * as THREE from 'three';
 {
@@ -484,7 +486,7 @@ function makePiece(type,white){const key=PKEY[type],U=PUP[key],d=U.d,mat=white?U
   const top=type===PT.N?0.3:type===PT.R?0:d.hat;if(type===PT.R){anc(P.sway,-0.13,d.h*0.97,0);anc(P.sway,0.13,d.h*0.97,0)}else{anc(P.head,-0.08,top,0);anc(P.head,0.08,top,0)}
   anc(P.handR,0,0,0);anc(P.handL,0,0,0);P.solid=[];P.root.traverse(o=>{if(o.isMesh&&Object.values(U.geo).includes(o.geometry))P.solid.push(o)});P.root.traverse(o=>{if(o.isMesh)o.userData.piece=P});return P}
 function setExpr(P,e){P.expr=EXPR[e]?e:'happy';if(P.mouth)P.mouth.material=FACE.mouth[P.expr]}
-function resetPose(P){P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
+function resetPose(P){ragStop(P);P.limp=false;P.sway.traverse(o=>{if(o.isMesh)o.visible=true});P.sway.position.set(0,0,0);P.sway.rotation.set(0,0,0);P.sway.scale.set(1,1,1);P.head.rotation.set(0,0,0);P.head.scale.set(1,1,1);P.head.position.set(0,0,0);P.head.visible=true;
   P.armR.rotation.set(0,0,-P.armRest);P.armL.rotation.set(0,0,P.armRest);setExpr(P,'happy');P.root.scale.set(1,1,1);P.sway.visible=true;P.lift=0;P.ph=null;P.sink=P.gripR=P.gripL=false;P.lag.position.set(0,0,0);P.sway.rotation.order='XYZ';P.lag.rotation.set(0,0,0);P.lag.scale.set(1,1,1);P.neck.rotation.set(0,0,0);P.swR.rotation.set(0,0,0);P.swL.rotation.set(0,0,0);
   if(P.tail)P.tail.rotation.set(0,0,0);for(const p of P.props)p.parent&&p.parent.remove(p);P.props.length=0}
 
@@ -520,7 +522,7 @@ function stepFace(P,dt){const g=P.gl;let ty=0,tp=0;
     if(t&&t.distanceTo(P.root.position)<5.5){_w.copy(t).sub(P.root.position);ty=angDiff(Math.atan2(_w.x,_w.z),P.root.rotation.y);tp=-Math.atan2(_w.y+0.1,Math.hypot(_w.x,_w.z)+0.3)*0.7;if(Math.abs(ty)>2.2)ty=0;P.gl.t=0.5+Math.random()}
     else{g.t-=dt;if(g.t<0){g.t=1.2+Math.random()*4;const k=Math.random();g.pitch=0;if(k<0.4)g.yaw=0;else if(k<0.62&&!P.white===(CAM.side>0)){ // a glance at the audience
           g.yaw=angDiff(Math.atan2(CAM.cur.x-P.root.position.x,CAM.cur.z-P.root.position.z),P.root.rotation.y);g.pitch=-0.45}else{g.yaw=(Math.random()-0.5)*1.9;g.pitch=(Math.random()-0.5)*0.2}}ty=g.yaw;tp=g.pitch}}
-  const k=1-Math.exp(-dt*9);const hy=clamp(ty*0.75,-0.95,0.95),hp=clamp(tp*0.8,-0.4,0.3);P.yaw+=(hy-P.yaw)*k;P.pitch+=(hp-P.pitch)*k;const w=P.wob||[0,0];P.neck.rotation.set(P.pitch+w[0],P.yaw,w[1]+P.yaw*0.12);
+  const k=1-Math.exp(-dt*9);const hy=clamp(ty*0.75,-0.95,0.95),hp=clamp(tp*0.8,-0.4,0.3);P.yaw+=(hy-P.yaw)*k;P.pitch+=(hp-P.pitch)*k;const w=P.wob||[0,0];if(!P.rag&&!P.limp)P.neck.rotation.set(P.pitch+w[0],P.yaw,w[1]+P.yaw*0.12);
   // eyes run ahead of the head
   const E=EXPR[P.expr],kf=1-Math.exp(-dt*16);for(let i=0;i<4;i++)P.fx[i]+=(E[i]-P.fx[i])*kf;
   P.blink-=dt;if(P.blink<0){P.blink=1.5+Math.random()*4.5;P.blinkT=0}if(P.blinkT<1)P.blinkT+=dt/0.16;const bl=P.blinkT<1?Math.sin(Math.PI*P.blinkT):0;
@@ -632,13 +634,10 @@ function fxText(txt,pos,o={}){o=Object.assign({},o,{size:(o.size||1)*(camera.asp
   for(const it of FX.items){const w=it.o.userData.word;if(w&&Math.hypot(it.o.position.x-pos.x,it.o.position.z-pos.z)<0.5*(w+o.size)&&Math.abs(it.o.position.y-pos.y)<0.24*(w+o.size))it.t=Math.max(it.t,it.life*0.88)}
   FX.items.push({o:s,t:0,life,upd:(it,dt)=>{const k=it.t/life;const sc=(o.size||1)*(k<0.15?ease.back(k/0.15):1)*(1+k*0.15);s.scale.set(1.2*sc,0.6*sc,1);s.material.rotation=Math.sin(k*9)*0.05;s.material.opacity=k>0.75?1-(k-0.75)/0.25:1;s.position.y+=dt*0.25}})}
 const _bitGeo={};
-function fxBits(pos,o={}){const n=o.n||14;const geo=o.geo||(_bitGeo[o.shape||'cube']||(_bitGeo[o.shape||'cube']=o.shape==='ball'?new THREE.SphereGeometry(0.05,8,6):o.shape==='flat'?new THREE.BoxGeometry(0.1,0.01,0.06):new THREE.BoxGeometry(0.07,0.07,0.07)));
+function fxBits(pos,o={}){const n=Math.ceil((o.n||14)*(PHY.light?0.5:1));const geo=o.geo||(_bitGeo[o.shape||'cube']||(_bitGeo[o.shape||'cube']=o.shape==='ball'?new THREE.SphereGeometry(0.05,8,6):o.shape==='flat'?new THREE.BoxGeometry(0.1,0.01,0.06):new THREE.BoxGeometry(0.07,0.07,0.07)));
   for(let i=0;i<n;i++){const mats=o.mats||[o.mat||MAT.cream];const m=new THREE.Mesh(geo,mats[i%mats.length]);m.castShadow=true;m.position.copy(pos);const sc=(o.size||1)*(0.6+Math.random()*0.8);m.scale.setScalar(sc);scene.add(m);
     const a=Math.random()*TAU,sp=(o.speed||2.5)*(0.4+Math.random()*0.8);const v=V3(Math.cos(a)*sp,(o.up||3)*(0.6+Math.random()*0.7),Math.sin(a)*sp);if(o.dir)v.addScaledVector(o.dir,o.dirK||2);
-    const w=V3(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5).multiplyScalar(14);const life=(o.life||1.6)*(0.7+Math.random()*0.6);
-    FX.items.push({o:m,t:0,life,upd:(it,dt)=>{v.y-=(o.grav??9)*dt;m.position.addScaledVector(v,dt);m.rotation.x+=w.x*dt;m.rotation.y+=w.y*dt;m.rotation.z+=w.z*dt;
-      if(m.position.y<0.03&&Math.abs(m.position.x)<4.6&&Math.abs(m.position.z)<4.6&&v.y<0){m.position.y=0.03;v.y*=-0.35;v.x*=0.6;v.z*=0.6;w.multiplyScalar(0.5)}
-      const k=it.t/life;if(k>0.8)m.scale.setScalar(sc*(1-(k-0.8)/0.2))}})}}
+    const w=V3(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5).multiplyScalar(o.drag?26:14);toss(m,{v,w,grav:o.grav,drag:o.drag,bounce:o.bounce,mass:0.03,solo:o.drag||o.solo,life:(o.life||1.6)*(0.8+Math.random()*0.6),sound:o.sound})}}
 let _glowT;function glowTex(){if(_glowT)return _glowT;const c=mkCanvas(64,64),g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.35,'rgba(255,255,255,0.5)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return _glowT=ctex(c)}
 function fxSpark(pos,o={}){const n=o.n||24;for(let i=0;i<n;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:o.color??0xfff0a0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.position.copy(pos);const sz=(o.size||0.25)*(0.5+Math.random());s.scale.setScalar(sz);scene.add(s);
   const v=V3(Math.random()-0.5,Math.random()-0.3,Math.random()-0.5).normalize().multiplyScalar((o.speed||2)*(0.3+Math.random()));const life=(o.life||0.9)*(0.6+Math.random()*0.8);
@@ -647,12 +646,12 @@ function fxPuff(pos,o={}){const n=o.n||12;for(let i=0;i<n;i++){const s=new THREE
   const v=V3(Math.random()-0.5,0.4+Math.random()*0.6,Math.random()-0.5).multiplyScalar(o.speed||1.4);const life=(o.life||1)*(0.7+Math.random()*0.6),sz=(o.size||0.6)*(0.6+Math.random()*0.6);
   FX.items.push({o:s,t:0,life,upd:(it,dt)=>{s.position.addScaledVector(v,dt);v.multiplyScalar(1-dt*2);const k=it.t/life;s.scale.setScalar(sz*(0.5+k));s.position.y=Math.max(s.position.y,s.scale.x*0.46); /* never cut off by the board */s.material.opacity=0.6*(1-k)}})}}
 function fxConfetti(pos,n=50){const cols=[0xff4060,0xffd23a,0x40c8ff,0x60e080,0xff8ad8,0xffffff].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
-  fxBits(pos,{n,mats:cols,shape:'flat',speed:2.4,up:4,grav:3.5,life:2.4,size:0.9})}
+  fxBits(pos,{n,mats:cols,shape:'flat',speed:3.4,up:6,grav:4.5,drag:0.75,bounce:0,life:3,size:0.9})}
 function fxStars(P,dur=1.6){const g=new THREE.Group();const y=P.h+0.08;for(let i=0;i<4;i++){const s=textSprite('★','#ffd21a','#6a3a00',0.42);s.material.depthTest=true;s.position.set(Math.cos(i/4*TAU)*0.22,0,Math.sin(i/4*TAU)*0.22);g.add(s)}
   scene.add(g);const at=()=>{P.head.getWorldPosition(g.position);const lying=Math.cos(P.sway.rotation.x)*Math.cos(P.sway.rotation.z);g.position.y+=Math.max(0.22,(y-P.neck.position.y)*lying)*P.root.scale.y;g.visible=P.root.visible;g.scale.setScalar(P.root.scale.y)};at();FX.items.push({o:g,t:0,life:dur,upd:(it,dt)=>{g.rotation.y+=dt*6;at();g.position.y+=Math.sin(it.t*8)*0.02}})}
 function prop(o,parent=scene){parent.add(o);FX.props.push(o);o.traverse(m=>{if(m.isMesh)m.castShadow=true});return o}
-function stepFX(dt){for(let i=0;i<FX.items.length;i++){const it=FX.items[i];it.t+=dt;it.upd(it,dt);if(it.t>=it.life){(it.parent||scene).remove(it.o);FX.items.splice(i--,1)}}}
-function clearFX(){for(const it of FX.items)(it.parent||it.o.parent||scene).remove(it.o);FX.items.length=0;for(const p of FX.props)p.parent&&p.parent.remove(p);FX.props.length=0}
+function stepFX(dt){for(let i=0;i<FX.items.length;i++){const it=FX.items[i];it.t+=dt;it.upd(it,dt);if(it.t>=it.life){FX.items.splice(i--,1);if(it.end)it.end();(it.o.parent||scene).remove(it.o)}}}
+function clearFX(){phyClear();for(const it of FX.items)(it.parent||it.o.parent||scene).remove(it.o);FX.items.length=0;for(const p of FX.props)p.parent&&p.parent.remove(p);FX.props.length=0}
 
 // ---------- camera rig ----------
 const CAM={pos:V3(0,10,10),look:V3(0,0,0.6),cur:V3(0,10,10),curLook:V3(0,0,0.6),k:3,side:1,view:0,shake:0};
@@ -671,7 +670,7 @@ function boardView(){const v=CAM.view%3,s=CAM.side;const el=viewElev(v)*(v===1||
 function camToBoard(snap){const v=boardView();CAM.pos.copy(v.pos);CAM.look.copy(v.look);CAM.k=2.6;if(snap){CAM.cur.copy(v.pos);CAM.curLook.copy(v.look)}}
 function camAction(a,b,o={}){ // close-up from the audience side of a fight between points a and b, fitted to the screen
   const mid=a.clone().add(b).multiplyScalar(0.5);const d=b.clone().sub(a);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);d.normalize();let p=V3(-d.z,0,d.x);if(p.z*CAM.side<0)p.negate();
-  p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
+  if(o.same&&CAM.actP)p=CAM.actP.clone();else p.applyAxisAngle(V3(0,1,0),(o.yaw||(camera.aspect<0.8?0.75:0.35))*(p.x>0?-1:1)*CAM.side);
   const r=o.r||0.36,top=o.top||1.42;const look=mid.clone().add(V3(0,o.lookY||top*0.44,0));const dir=p.clone().add(V3(0,o.elev||0.3,0)).normalize();
   // keep both puppets, a margin around them and the comic words above their heads in view
   const pts=[];for(const c of [a,b])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]])for(const y of [0,top])pts.push(V3(c.x+dx,y,c.z+dz));
@@ -756,6 +755,145 @@ function bindZoom(el,tap,ok){const pts=new Map();let st=null,moved=false,multi=f
   const step=f=>{if(ok())zoomTo(ZOOM.k*f<1.1?1:ZOOM.k*f,innerWidth/2,innerHeight/2)};
   $('zIn').onclick=()=>step(1.5);$('zOut').onclick=()=>step(1/1.5);$('zAll').onclick=()=>{if(ok()){resetZoom();camToBoard();CAM.k=6}};
   addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.key==='+'||e.key==='=')step(1.5);else if(e.key==='-')step(1/1.5);else if(e.key==='0')$('zAll').click()})}
+// ===================== REAL PHYSICS FOR THE CAPTURES =====================
+// physics.js (cannon-es) moves whatever has come loose: a beaten puppet on its joints, splinters, coins, crowns, confetti.
+// Everything touches the stage with its own outermost carved points; between each other things meet as a few balls, which is cheap and steady.
+const PHY={w:null,rags:[],bits:[],posts:new Map(),acc:0,light:false,sound:0,slow:0};
+const PG={STAGE:1,RAG:2,BIT:4,POST:8};
+const cv=v=>new CANNON.Vec3(v.x,v.y,v.z),cq=q=>new CANNON.Quaternion(q.x,q.y,q.z,q.w);
+const _pq=new THREE.Quaternion(),_pq2=new THREE.Quaternion(),_pv=new THREE.Vector3(),_ps=new THREE.Vector3();
+
+// ---------- the stage: board, raised frame around it, and the floor below ----------
+const stageY=(x,z)=>{const m=Math.max(Math.abs(x),Math.abs(z));return m<4?0:m<4.55?0.03:-0.3};
+function phyWorld(){if(PHY.w)return PHY.w;const w=PHY.w=new CANNON.World({gravity:new CANNON.Vec3(0,-9.8,0)});w.allowSleep=true;w.solver.iterations=16;w.solver.tolerance=1e-5;
+  w.defaultContactMaterial.friction=0.45;w.defaultContactMaterial.restitution=0.22;w.defaultContactMaterial.contactEquationRelaxation=4;
+  const stage=new CANNON.Body({mass:0,collisionFilterGroup:PG.STAGE,collisionFilterMask:PG.RAG|PG.BIT});stage.addShape(new CANNON.Plane());stage.quaternion.setFromEuler(-Math.PI/2,0,0);w.addBody(stage);
+  // the engine only knows an endless floor: ask for the real height under every point instead (and let things drop off the edge or down a hole)
+  const N=w.narrowphase,wv=new CANNON.Vec3();
+  N.planeConvex=function(ps,cs,pp,cp,pq,cqt,pb,b,si,sj,just){if(b.hole)return;const lim=[];const out=stageY(b.position.x,b.position.z)<-0.2&&b.position.y<0.05;
+    for(const v of cs.vertices){cqt.vmult(v,wv);wv.vadd(cp,wv);let y=stageY(wv.x,wv.z),n=null;if(out&&y>-0.2){if(wv.y>=0.02)continue;const ax=Math.abs(b.position.x)>Math.abs(b.position.z);n=ax?[Math.sign(b.position.x),0]:[0,Math.sign(b.position.z)];y=wv.y+(4.55-Math.abs(ax?wv.x:wv.z))}
+      if(wv.y<=y)lim.push({x:wv.x,y:wv.y,z:wv.z,g:y,n,d:y-wv.y})}
+    // four well spread points carry it as well as forty
+    if(lim.length>5){lim.sort((a,c)=>c.d-a.d);const keep=[lim[0]];while(keep.length<5){let best=null,bd=-1;for(const p of lim){let m=9;for(const k of keep)m=Math.min(m,(p.x-k.x)**2+(p.z-k.z)**2);if(m>bd){bd=m;best=p}}keep.push(best)}lim.length=0;lim.push(...keep)}
+    for(const p of lim){if(just)return true;const r=this.createContactEquation(pb,b,ps,cs,si,sj);if(p.n){r.ni.set(p.n[0],0,p.n[1]);r.ri.set(p.x+p.n[0]*p.d-pb.position.x,p.y-pb.position.y,p.z+p.n[1]*p.d-pb.position.z)}else{r.ni.set(0,1,0);r.ri.set(p.x-pb.position.x,p.g-pb.position.y,p.z-pb.position.z)}
+      r.rj.set(p.x-b.position.x,p.y-b.position.y,p.z-b.position.z);if(b.bounce!=null)r.restitution=b.bounce;this.result.push(r);if(!b.slip)this.createFrictionEquationsFromContact(r,this.frictionResult)}};
+  return w}
+
+// ---------- shapes ----------
+const thin=(pts,n)=>{if(pts.length<=n)return pts;const o=[];for(let i=0;i<n;i++)o.push(pts[Math.floor(i*pts.length/n)]);return o};
+// outermost points of a carved part (a box or a coin simply gives its corners)
+const HULL=new Map();
+function hullPts(geo){let r=HULL.get(geo);if(r)return r;const p=geo.attributes.position;if(p.count<=60){const m=new Map();for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i);m.set([v.x,v.y,v.z].map(q=>q.toFixed(3)).join(),v)}r=[...m.values()]}else r=rim(geo);HULL.set(geo,r);return r}
+function hullOf(pts){const h=new CANNON.ConvexPolyhedron({vertices:pts.map(cv),faces:[]});h.collisionFilterGroup=PG.RAG|PG.BIT;h.collisionFilterMask=PG.STAGE;return h}
+// n balls stacked along the part's height, as wide as the part is there
+const BALLS=new Map();
+function ballsOf(geo,n){let r=BALLS.get(geo);if(r)return r;geo.computeBoundingBox();const b=geo.boundingBox,p=geo.attributes.position,h=b.max.y-b.min.y;r=[];for(let i=0;i<n;i++){const lo=b.min.y+h*i/n,hi=b.min.y+h*(i+1)/n;let x0=9,x1=-9,z0=9,z1=-9;for(let j=0;j<p.count;j++){const y=p.getY(j);if(y<lo||y>hi)continue;const x=p.getX(j),z=p.getZ(j);if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z}
+    if(x1<x0)continue;r.push({c:new THREE.Vector3((x0+x1)/2,(lo+hi)/2,(z0+z1)/2),r:Math.min(x1-x0,z1-z0)/2})}BALLS.set(geo,r);return r}
+function addBalls(body,list,c,s,g,m){for(const b of list){const q=new CANNON.Sphere(b.r*s);q.collisionFilterGroup=g;q.collisionFilterMask=m;body.addShape(q,cv(_pv.copy(b.c).sub(c).multiplyScalar(s)))}}
+const boxOf=pts=>{const b=new THREE.Box3();for(const p of pts)b.expandByPoint(p);return b};
+function setInertia(b,box,m){const s=box.getSize(_ps),k=m/12;const f=q=>Math.max(q,0.03)**2;b.inertia.set(k*(f(s.y)+f(s.z)),k*(f(s.x)+f(s.z)),k*(f(s.x)+f(s.y)));b.invInertia.set(1/b.inertia.x,1/b.inertia.y,1/b.inertia.z);b.updateInertiaWorld(true)}
+
+// ---------- a puppet that nobody holds up any more ----------
+// o.v speed, o.w turning (world axes), o.stiff all in one piece, o.keep strings stay on, o.slip slides like on ice, o.hole falls through the board
+function ragStart(P,o={}){ragStop(P);const w=phyWorld();P.cut=P.cut&&!o.keep;const sc=P.sway.scale;if(!o.stiff)sc.set(1,1,1);P.lag.scale.set(1,1,1);P.root.updateWorldMatrix(true,true);
+  if(!P.cut&&!o.keep)cutStrings(P,P.root.position.y+P.h*P.root.scale.y+(o.len??0.3));
+  const s=P.root.scale.x,U=PUP[PKEY[P.type]],d=U.d,mask=PG.STAGE|PG.BIT|PG.POST;const R=P.rag={P,s,parts:[],cons:[],t:0,still:0,down:false,o,free:false};
+  const part=(node,pts,balls,mass,com,damp)=>{const e=node.matrixWorld;const q=new THREE.Quaternion(),p=new THREE.Vector3(),k=new THREE.Vector3();e.decompose(p,q,k);const box=boxOf(pts),c=box.getCenter(new THREE.Vector3());if(com!=null)c.y=box.min.y+(box.max.y-box.min.y)*com;
+    const b=new CANNON.Body({mass,collisionFilterGroup:PG.RAG,collisionFilterMask:mask,linearDamping:0.02,angularDamping:damp,allowSleep:false});b.addShape(hullOf(thin(pts,44).map(v=>v.clone().sub(c).multiplyScalar(s))));if(balls)addBalls(b,balls,c,s,PG.RAG,PG.BIT|PG.POST);
+    b.position.copy(cv(c.clone().multiplyScalar(s).applyQuaternion(q).add(p)));b.quaternion.copy(cq(q));w.addBody(b);setInertia(b,new THREE.Box3(box.min.clone().multiplyScalar(s),box.max.clone().multiplyScalar(s)),mass);b.rag=R;b.slip=o.slip;b.hole=o.hole;b.addEventListener('collide',ragHit);const t={b,c};R.parts.push(t);return t};
+  const shown=g=>P.solid.some(m=>m.geometry===g&&m.visible);
+  const headPts=hullPts(U.geo.head).concat(U.geo.hat&&shown(U.geo.hat)?hullPts(U.geo.hat).map(v=>v.clone().add(new THREE.Vector3(0,d.hat,0))):[]);
+  if(o.stiff){const inv=new THREE.Matrix4(),pts=[],e=P.sway.matrixWorld,q=new THREE.Quaternion();e.decompose(new THREE.Vector3(),q,new THREE.Vector3());_pv.setFromMatrixPosition(e);inv.compose(_pv,q,new THREE.Vector3(s,s,s)).invert();
+    for(const m of P.solid)if(m.visible){const k=inv.clone().multiply(m.matrixWorld);for(const v of thin(hullPts(m.geometry),30))pts.push(v.clone().applyMatrix4(k))}R.stiff=true;part(P.sway,thin(pts,120),sc.y>0.5?ballsOf(U.geo.body,3):null,1.6,null,0.12);R.pts=pts}
+  else{const B=part(P.sway,hullPts(U.geo.body),ballsOf(U.geo.body,3),1.2,0.42,0.12),H=part(P.head,headPts,ballsOf(U.geo.head,1),0.5,null,0.3),AR=part(P.swR,hullPts(U.geo.armR),ballsOf(U.geo.armR,1),0.16,null,0.3),AL=part(P.swL,hullPts(U.geo.armL),ballsOf(U.geo.armL,1),0.16,null,0.3);
+    const joint=(X,at,axA,axB,angle,twist)=>{const piv=(p,c)=>cv(p.clone().sub(c).multiplyScalar(s));const j=new CANNON.ConeTwistConstraint(B.b,X.b,{pivotA:piv(at,B.c),pivotB:piv(new THREE.Vector3(),X.c),axisA:axA,axisB:axB,angle,twistAngle:twist||3,collideConnected:false});if(!twist)j.twistEquation.enabled=false;w.addConstraint(j);R.cons.push(j)};
+    joint(H,new THREE.Vector3(0,d.neck,0),new CANNON.Vec3(0,1,0),new CANNON.Vec3(0,1,0),0.75,0.9);
+    for(const [X,k] of [[AR,-1],[AL,1]]){const a=new CANNON.Vec3(k*0.96,-0.28,0);a.normalize();joint(X,new THREE.Vector3(k*d.sh[0],d.sh[1],0),a,new CANNON.Vec3(0,-1,0),1.38)}}
+  // never start inside the board, or it would be shot into the air
+  let up=0;for(const {b} of R.parts)for(const v of b.shapes[0].vertices){const q=b.quaternion.vmult(v).vadd(b.position);up=Math.max(up,stageY(q.x,q.z)-q.y)}if(!o.hole&&up<0.4)for(const {b} of R.parts)b.position.y+=up+0.002;
+  P.sink=true;ragPush(P,o.v,o.w);PHY.rags.push(R);phyPosts();ragPose(R);return R}
+// give it a push: speed v and turning w around its middle
+function ragPush(P,v,w){const R=P.rag;if(!R)return;const c=R.parts[0].b.position;for(const {b} of R.parts){b.wakeUp();if(v)b.velocity.set(v.x,v.y,v.z);if(w){const x=b.position.x-c.x,y=b.position.y-c.y,z=b.position.z-c.z;b.angularVelocity.set(w.x,w.y,w.z);b.velocity.x+=w.y*z-w.z*y;b.velocity.y+=w.z*x-w.x*z;b.velocity.z+=w.x*y-w.y*x}}}
+// o.fall: the way it goes down; its knees give in until it can't stand any more
+function ragTip(R){const b=R.parts[0].b,u=b.quaternion.vmult(new CANNON.Vec3(0,1,0));if(u.y<0.78){R.o.fall=null;return}const f=R.o.fall,k=(R.stiff?5:4)*(R.o.force||1)*R.s;b.torque.x+=f.z*k;b.torque.z-=f.x*k}
+const ragSpeed=R=>{const v=R.parts[0].b.velocity,w=R.parts[0].b.angularVelocity;return Math.hypot(v.x,v.y,v.z)+0.15*Math.hypot(w.x,w.y,w.z)};
+function ragStop(P){const R=P.rag;if(!R)return;P.rag=null;for(const c of R.cons)PHY.w.removeConstraint(c);for(const {b} of R.parts)PHY.w.removeBody(b);if(R.hook)PHY.w.removeBody(R.hook);PHY.rags.splice(PHY.rags.indexOf(R),1)}
+// from the bodies back to the puppet's own joints
+function ragPose(R){const P=R.P,B=R.parts[0],q=_pq.copy(B.b.quaternion),s=R.s;P.root.position.copy(B.b.position).sub(_pv.copy(B.c).multiplyScalar(s).applyQuaternion(q));P.lag.position.set(0,0,0);P.lag.rotation.set(0,0,0);P.sway.position.set(0,0,0);P.sway.quaternion.copy(P.root.quaternion).invert().multiply(q);
+  if(R.stiff)return;const inv=_pq2.copy(q).invert(),[,H,AR,AL]=R.parts;P.neck.quaternion.copy(inv).multiply(_pq.copy(H.b.quaternion));P.head.rotation.set(0,0,0);P.armR.quaternion.copy(inv).multiply(_pq.copy(AR.b.quaternion));P.swR.rotation.set(0,0,0);P.armL.quaternion.copy(inv).multiply(_pq.copy(AL.b.quaternion));P.swL.rotation.set(0,0,0)}
+function ragHit(e){const R=this.rag,o=e.body,v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(o.collisionFilterGroup===PG.STAGE){R.touched=true}
+  else if(o.post&&v>0.6&&o.post!==ACT.A){const s=o.post.ph;if(s){const k=Math.min(3,v)*1.3,a=o.post.root.rotation.y,x=o.position.x-this.position.x,z=o.position.z-this.position.z,l=Math.hypot(x,z)||1;s.v.bx+=k*(x*Math.sin(a)+z*Math.cos(a))/l;s.v.bz-=k*(x*Math.cos(a)-z*Math.sin(a))/l}}
+  if(v>1.1&&ANIM.t-PHY.sound>0.07&&!ANIM.skip){PHY.sound=ANIM.t;if(this===R.parts[0].b&&v>3){sfx.thud();CAM.shake=Math.max(CAM.shake,Math.min(0.5,v*0.08));fxPuff(V3(this.position.x,Math.max(0.05,this.position.y-0.15),this.position.z),{n:5,size:0.38})}else sfx.clack(0.8+Math.random()*0.8)}}
+
+// ---------- the others on the board: they stand firm, but wobble when something runs into them ----------
+function phyPosts(){for(const P of PIECES){if(PHY.posts.has(P)||P.sq<0||(PHY.light&&P!==ACT.A&&P.busy))continue;const U=PUP[PKEY[P.type]],b=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC,collisionFilterGroup:PG.POST,collisionFilterMask:PG.RAG|PG.BIT}),o=new THREE.Vector3();addBalls(b,ballsOf(U.geo.body,3),o,1,PG.POST,PG.RAG|PG.BIT);
+    addBalls(b,ballsOf(U.geo.head,1).map(q=>({r:q.r,c:q.c.clone().add(new THREE.Vector3(0,U.d.neck,0))})),o,1,PG.POST,PG.RAG|PG.BIT);b.post=P;b.position.set(P.root.position.x,P.root.position.y,P.root.position.z);PHY.w.addBody(b);PHY.posts.set(P,b)}}
+function ragTouches(R,post){const c=[];for(let i=0;i<post.shapes.length;i++){const o=post.shapeOffsets[i];c.push([post.position.x+o.x,post.position.y+o.y,post.position.z+o.z,post.shapes[i].radius])}
+  for(const {b} of R.parts)for(let i=0;i<b.shapes.length;i++){if(!b.shapes[i].radius)continue;const o=b.quaternion.vmult(b.shapeOffsets[i]).vadd(b.position);for(const q of c)if(Math.hypot(o.x-q[0],o.y-q[1],o.z-q[2])<q[3]+b.shapes[i].radius+0.015)return true}return false}
+function stepPosts(dt){for(const [P,b] of PHY.posts){const p=P.root.position,on=P.root.visible&&!P.rag&&P.root.parent&&P.root.scale.x>0.9&&P.sway.scale.y>0.8;const y=on?p.y:-50;
+    // a puppet that begins to tumble while something still touches it slips free first
+    if(dt>0&&on&&b.position.y>-40)b.velocity.set(clamp((p.x-b.position.x)/dt,-5,5),clamp((y-b.position.y)/dt,-5,5),clamp((p.z-b.position.z)/dt,-5,5));else b.velocity.set(0,0,0);b.position.set(p.x,y,p.z);b.aabbNeedsUpdate=true;
+    if(on&&P===ACT.A)for(const R of PHY.rags)if(!R.free)R.free=!ragTouches(R,b);b.collisionResponse=on&&!(P===ACT.A&&PHY.rags.some(R=>!R.free))}}
+
+// ---------- loose things ----------
+// o.v speed, o.w turning, o.grav own gravity (paper falls slowly), o.drag air, o.bounce, o.life seconds before it fades (0 = stays till the show is over)
+function toss(m,o={}){const w=phyWorld();if(!m.parent)scene.add(m);m.updateWorldMatrix(true,true);const q=new THREE.Quaternion(),p=new THREE.Vector3(),k=new THREE.Vector3();m.matrixWorld.decompose(p,q,k);let pts=o.pts;
+  if(!pts){pts=[];const inv=m.matrixWorld.clone().invert(),e=new THREE.Matrix4();m.traverse(x=>{if(x.isMesh&&x.visible&&x.geometry.type!=='PlaneGeometry'){e.multiplyMatrices(inv,x.matrixWorld);for(const v of hullPts(x.geometry))pts.push(v.clone().applyMatrix4(e))}})}
+  const box=boxOf(pts),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3()).multiply(k),mass=o.mass||0.08;const b=new CANNON.Body({mass,collisionFilterGroup:PG.BIT,collisionFilterMask:PG.STAGE|PG.RAG|PG.POST|(PHY.light||o.solo?0:PG.BIT),linearDamping:o.drag??0.03,angularDamping:o.drag?0.5:0.12,allowSleep:true,sleepSpeedLimit:0.12,sleepTimeLimit:0.4});
+  const pv=thin(pts,30).map(v=>v.clone().sub(c).multiply(k));b.addShape(hullOf(pv));const r=Math.max(0.008,Math.min(sz.x,sz.y,sz.z)/2);const ball=new CANNON.Sphere(r);ball.collisionFilterGroup=PG.BIT;ball.collisionFilterMask=PG.RAG|PG.POST|PG.BIT;b.addShape(ball);
+  b.bounce=o.bounce;b.slip=o.slip;
+  b.position.copy(cv(c.clone().multiply(k).applyQuaternion(q).add(p)));b.quaternion.copy(cq(q));setInertia(b,new THREE.Box3(sz.clone().multiplyScalar(-0.5),sz.clone().multiplyScalar(0.5)),mass);if(o.v)b.velocity.set(o.v.x,o.v.y,o.v.z);if(o.w)b.angularVelocity.set(o.w.x,o.w.y,o.w.z);w.addBody(b);phyPosts();
+  if(o.sound)b.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(v>0.7&&ANIM.t-PHY.sound>0.06&&!ANIM.skip){PHY.sound=ANIM.t;o.sound(v)}});
+  const it={o:m,t:0,life:o.life||60,b,c,k,g:o.grav,end:()=>{w.removeBody(b);PHY.bits.splice(PHY.bits.indexOf(it),1)},upd:()=>{const f=it.t/it.life,z=f>0.85?Math.max(0.01,1-(f-0.85)/0.15):1;m.scale.copy(k).multiplyScalar(z);bitPose(it)}};
+  if(m.parent!==scene)scene.attach(m);const i=FX.props.indexOf(m);if(i>=0)FX.props.splice(i,1);FX.items.push(it);PHY.bits.push(it);return it}
+function bitPose(it){const m=it.o;m.quaternion.copy(it.b.quaternion);m.position.copy(it.b.position).sub(_pv.copy(it.c).multiply(m.scale).applyQuaternion(m.quaternion))}
+
+// ---------- the clock ----------
+function stepPhysics(dt){if(!PHY.w||(!PHY.rags.length&&!PHY.bits.length)||dt<=0)return;const h=PHY.light?1/60:1/120,w=PHY.w;stepPosts(dt);PHY.acc=Math.min(PHY.acc+dt,0.06);
+  for(;PHY.acc>=h;PHY.acc-=h){for(const it of PHY.bits)if(it.g!=null)it.b.force.y+=(9.8-it.g)*it.b.mass;for(const R of PHY.rags){if(R.o.pull)R.o.pull(R);if(R.o.fall)ragTip(R)}w.step(h)}
+  for(const [,b] of PHY.posts)b.velocity.set(0,0,0);
+  for(const R of PHY.rags){R.t+=dt;ragPose(R);followRag(R);R.off=offStage(R.P)?(R.off||0)+dt:0;const up=R.parts[0].b.quaternion.vmult(new CANNON.Vec3(0,1,0)).y;if(R.touched&&up<0.42)R.down=true;R.still=ragSpeed(R)<0.22&&R.touched?R.still+dt:0}}
+function phyClear(){for(const R of PHY.rags.slice())ragStop(R.P);for(const it of PHY.bits.slice())it.end();if(PHY.w)for(const b of PHY.posts.values())PHY.w.removeBody(b);PHY.posts.clear();PHY.acc=0}
+
+// ---------- what the captures use ----------
+// wait until it lies still (or is out of sight)
+// out of sight for good (what is still high above the picture will come down again)
+const gone=P=>(P.rag?P.rag.off>0.4:offStage(P))&&!(P.rag&&P.rag.t<2.5&&P.root.position.y>1&&Math.hypot(P.root.position.x,P.root.position.z)<4.5);
+// the camera keeps the loser in the picture while it tumbles
+function followRag(R){const A=ACT.A,b=R.parts[0].b.position;if(!A||!GAME.inFinisher||R.hook||R.o.far||R.o.hole||ANIM.t<(R.cam||0)||b.y>1.6)return;R.cam=ANIM.t+0.1;const m=Math.max(Math.abs(b.x),Math.abs(b.z));if(m>4.6)return;const a=A.root.position.clone().setY(0),c=V3(b.x,0,b.z);if(a.distanceTo(c)>3.6)return;camAction(a,c,{top:Math.max(1.35,A.h+0.2),r:0.6,k:3,same:true})}
+const settle=(P,max=2.2,hold=0.2)=>tw(max,()=>{},ease.lin,()=>!P.rag||P.rag.still>hold||gone(P));
+const landed=(P,max=1.4)=>tw(max,()=>{},ease.lin,()=>!P.rag||P.rag.down||gone(P));
+// fresh strings come down, catch it by the head and reel it in, limp as it is
+async function reelIn(P,o={}){if(!P.rag||offStage(P)){P.root.visible=false;ragStop(P);return}const R=P.rag,w=PHY.w,H=R.stiff?R.parts[0]:R.parts[1],top=new THREE.Vector3();
+  if(R.stiff){let b=-1;for(const v of R.pts){const l=v.y*0.2+Math.hypot(v.x,v.z)+Math.max(0,v.z)*0.3;if(l>b){b=l;top.copy(v)}}}else top.set(0,PUP[PKEY[P.type]].d.hat*0.6+0.05,0);
+  const local=top.clone().sub(H.c).multiplyScalar(R.s),at=()=>{const v=H.b.quaternion.vmult(cv(local));return V3(v.x+H.b.position.x,v.y+H.b.position.y,v.z+H.b.position.z)};
+  for(const it of FX.items)if(it.limp===P)it.t=it.life;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xf2e6cc,transparent:true,opacity:0.7}));l.frustumCulled=false;prop(l);const a=g.attributes.position,rope=y=>{const p=at();a.setXYZ(0,p.x,lerp(p.y+4,p.y,y),p.z);a.setXYZ(1,p.x,p.y+6,p.z);a.needsUpdate=true};
+  await tw(0.22,rope,ease.in);sfx.boing();const p=at(),hook=R.hook=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC,collisionFilterGroup:0,collisionFilterMask:0});hook.position.copy(cv(p));w.addBody(hook);const c=new CANNON.PointToPointConstraint(H.b,cv(local),hook,new CANNON.Vec3(),60);w.addConstraint(c);R.cons.push(c);
+  R.t=1;R.free=true;let y0=p.y,last=0;await tw(o.d||1,e=>{if(!P.rag)return;const y=5.5*e;hook.position.set(p.x,y0+y,p.z);rope(1)},ease.in,()=>offStage(P));l.visible=false;P.root.visible=false;ragStop(P)}
+// splinters: the body falls apart into pieces of its own shell
+const SHARD=new Map();
+function shardsOf(geo,n){let r=SHARD.get(geo);if(r)return r;const p=geo.attributes.position,ix=geo.index,b=boxOf(hullPts(geo)),H=b.max.y-b.min.y,rows=3,cols=Math.round(n/rows),bins=new Map();
+  for(let i=0;i<ix.count;i+=3){let x=0,y=0,z=0;for(let j=0;j<3;j++){const k=ix.getX(i+j);x+=p.getX(k)/3;y+=p.getY(k)/3;z+=p.getZ(k)/3}const row=clamp(Math.floor((y-b.min.y)/H*rows+Math.sin(Math.atan2(x,z)*5)*0.18),0,rows-1),col=Math.floor(((Math.atan2(x,z)/TAU+1.5+row*0.13+Math.sin(y*30)*0.012)%1)*cols);const key=row*20+col;(bins.get(key)||bins.set(key,[]).get(key)).push(ix.getX(i),ix.getX(i+1),ix.getX(i+2))}
+  r=[];for(const l of bins.values()){if(l.length<12)continue;const g=new THREE.BufferGeometry(),map=new Map(),id=[];for(const v of l){if(!map.has(v))map.set(v,map.size);id.push(map.get(v))}const c=new THREE.Vector3();for(const v of map.keys())c.add(_pv.fromBufferAttribute(p,v));c.divideScalar(map.size);
+    for(const n in geo.attributes){const A=geo.attributes[n],q=new A.array.constructor(map.size*A.itemSize);let j=0;for(const v of map.keys()){for(let e=0;e<A.itemSize;e++)q[j*A.itemSize+e]=A.array[v*A.itemSize+e]-(n==='position'?c.getComponent(e):0);j++}g.setAttribute(n,new THREE.BufferAttribute(q,A.itemSize,A.normalized))}
+    r.push({g:thicken(g,id,c),c})}SHARD.set(geo,r);return r}
+// a carved shell becomes a chunk: the same surface again further in, and walls along the break
+function thicken(g,id,c){const n=g.attributes.position.count,o=new THREE.BufferGeometry(),k=0.42;for(const a in g.attributes){const A=g.attributes[a],w=A.itemSize,q=new A.array.constructor(n*2*w);q.set(A.array);q.set(A.array,n*w);
+    if(a==='position')for(let i=n;i<n*2;i++){q[i*3]=(q[i*3]+c.x)*k-c.x;q[i*3+1]*=0.92;q[i*3+2]=(q[i*3+2]+c.z)*k-c.z}o.setAttribute(a,new THREE.BufferAttribute(q,w,A.normalized))}
+  const pos=o.attributes.position,key=i=>[0,1,2].map(j=>Math.round(pos.array[i*3+j]*2000)).join(),ix=id.slice(),E=new Map();for(let i=0;i<id.length;i+=3){ix.push(id[i]+n,id[i+2]+n,id[i+1]+n);for(let j=0;j<3;j++){const a=id[i+j],b=id[i+(j+1)%3],x=key(b)+'|'+key(a);if(E.has(x))E.delete(x);else E.set(key(a)+'|'+key(b),[a,b])}}
+  for(const [a,b] of E.values())ix.push(b,a,a+n,b,a+n,b+n);o.setIndex(ix);o.computeBoundingSphere();return o}
+const TWOFACE=new Map(),twoFaced=m=>{let r=TWOFACE.get(m);if(!r){r=m.clone();r.side=THREE.DoubleSide;TWOFACE.set(m,r)}return r};
+function looseCopy(n){const keep=[];n.traverse(x=>{keep.push([x,x.userData]);x.userData={}});const c=n.clone(true);for(const [x,u] of keep)x.userData=u;return c}
+// o.speed, o.up, o.dir extra push, o.mats other materials (glass, ice), o.n splinters
+function breakUp(P,o={}){P.root.updateWorldMatrix(true,true);const U=PUP[PKEY[P.type]],mat=P.white?U.w:U.b,mid=V3();P.solid[0].getWorldPosition(mid);const ctr=P.sway.localToWorld(V3(0,P.h*0.4,0)),sp=o.speed||1.8,up=o.up||2.2,life=o.life||3;let i=0;
+  const go=(m,h=1)=>{const d=m.getWorldPosition(V3()).sub(ctr);d.y*=0.5;if(d.lengthSq()<1e-4)d.set(Math.random()-0.5,0,Math.random()-0.5);d.normalize().multiplyScalar(sp*(0.6+Math.random()*0.7));d.y=up*(0.4+Math.random()*0.8)*h;if(o.dir)d.addScaledVector(o.dir,(o.dirK||1)*(0.5+Math.random()));const w=()=>(Math.random()-0.5)*13;toss(m,{v:d,w:V3(w(),w(),w()),life:life*(0.85+Math.random()*0.3),mass:h>1?0.3:0.12,sound:()=>sfx.tap()})};
+  for(const s of shardsOf(U.geo.body,PHY.light?9:15)){const m=new THREE.Mesh(s.g,o.mats?o.mats[i++%o.mats.length]:twoFaced(mat));m.castShadow=!PHY.light;m.position.copy(s.c);P.sway.add(m);scene.attach(m);go(m)}
+  for(const n of [P.head,P.swR,P.swL]){const c=looseCopy(n);if(o.mats)c.traverse(x=>{if(x.isMesh)x.material=o.mats[i++%o.mats.length]});const e=n.matrixWorld;scene.add(c);e.decompose(c.position,c.quaternion,c.scale);const pts=[];if(n===P.head){pts.push(...hullPts(U.geo.head));if(U.geo.hat)pts.push(...hullPts(U.geo.hat).map(v=>v.clone().add(V3(0,U.d.hat,0))))}go(c,1.25)}
+  P.root.visible=false;ragStop(P)}
+// only the hat comes off
+function dropHat(P,v,w,o={}){const g=PUP[PKEY[P.type]].geo.hat,m=g&&P.head.children.find(x=>x.geometry===g&&x.visible);if(!m)return null;const c=new THREE.Mesh(m.geometry,m.material);c.castShadow=true;m.updateWorldMatrix(true,false);m.matrixWorld.decompose(c.position,c.quaternion,c.scale);m.visible=false;scene.add(c);
+  return toss(c,Object.assign({v,w:w||V3((Math.random()-0.5)*8,(Math.random()-0.5)*8,(Math.random()-0.5)*8),mass:0.2,sound:x=>sfx.clack(1.5)},o))}
 // ===================== PROPS FOR THE FINISHERS =====================
 // Built along +y from the grip; hold() turns them to point along the arm.
 function grp(...ms){const g=new THREE.Group();for(const m of ms)g.add(m);return g}
@@ -806,7 +944,9 @@ function hold(P,obj,side='R',rx=Math.PI){obj.scale.setScalar(0.01);tw(0.2,e=>obj
 const GIRTH=[0,0.17,0.2,0.17,0.18,0.31,0.3],FACEZ=[0,0.15,0.3,0.1,0.17,0.13,0.15]; // widest radius, and how far the face sticks out
 const ACT={A:null}; // who is attacking right now
 // fall on the back, always away from the attacker, however far the puppet had turned
-const fallBack=(V,d,e,rz=0)=>all(tilt(V,-lie(V),rz,d,e),ACT.A&&ACT.A!==V?turn(V,yawTo(V,ACT.A.root.position),d*0.7):null);
+const fallAnim=(V,d,e,rz=0)=>all(tilt(V,-lie(V),rz,d,e),ACT.A&&ACT.A!==V?turn(V,yawTo(V,ACT.A.root.position),d*0.7):null);
+// for real: it loses its balance, comes off its strings and drops; done once it is down
+async function fallBack(V,d=0.5,e,rz=0){const b=ACT.A&&ACT.A!==V?dirAV(ACT.A,V):fwd(V).negate(),k=0.9+0.35/Math.max(0.3,d),r=rz+(Math.random()-0.5)*0.35;ragStart(V,{fall:V3(b.x-b.z*r,0,b.z+b.x*r),force:0.7+0.2/Math.max(0.3,d),w:V3(b.z*k*0.4,(Math.random()-0.5)*1.5,-b.x*k*0.4)});await landed(V,1.5)}
 // open the picture up to the height top (0 = back to normal) while something happens high above the board
 function frameUp(A,V,top,from){const n=Math.max(A.h,V.h)+0.46;camAction((from||A.root.position).clone().setY(0),V.root.position.clone().setY(0),{top:Math.max(n,top),k:5})}
 const touch=(A,V)=>GIRTH[A.type]+GIRTH[V.type]+0.01;
@@ -834,21 +974,26 @@ function ahead(P,d,y=0){return P.root.position.clone().addScaledVector(fwd(P),d)
 // They only move things around; afterwards the game hides the victim, resets the attacker and finishes the move.
 
 // ---------- ways to leave the stage ----------
-async function fateFlyOff(V,dir,o={}){const v=dir.clone().setY(0).normalize().multiplyScalar(o.speed||6).add(V3(0,o.up||5.5,0));setExpr(V,'shock');sfx.whistle(1.2);
-  await fly(V,v,o.d||1.3,{spin:o.spin||V3(9,4,6),shrink:0.4});if(!offStage(V))fxSpark(V.root.position,{n:10,size:0.7,speed:1.2});sfx.twinkle();V.root.visible=false;await wait(0.35)}
+async function fateFlyOff(V,dir,o={}){const d=dir.clone().setY(0).normalize(),v=d.clone().multiplyScalar((o.speed||6)*0.62).add(V3(0,(o.up||5.5)*0.62,0)),w=(o.spin||V3(9,4,6)).clone().multiplyScalar(0.7).applyQuaternion(V.root.quaternion);setExpr(V,'shock');sfx.whistle(1.2);
+  // knocked off its strings: it flies, lands where it lands and tumbles on until it lies still or has left the stage
+  {const p=V.root.position;clearPath(p,d,0.9);camAction(p.clone().setY(0).addScaledVector(d,-0.5),p.clone().setY(0).addScaledVector(d,2.1),{top:1.7,k:3})}
+  ragStart(V,{v,w});await settle(V,2.8);if(offStage(V)){sfx.twinkle();V.root.visible=false;await wait(0.3)}else await reelIn(V)}
 async function fateTrapdoor(V,o={}){V.sink=true;const p=V.root.position.clone();const hole=prop(PROPS.hole());hole.position.set(p.x,0.016,p.z);hole.scale.setScalar(0.01);sfx.clunk();
   await tw(0.22,e=>hole.scale.setScalar(Math.max(0.01,e)),ease.back);setExpr(V,'shock');await wait(o.hang??0.5);setExpr(V,'sad');await wait(0.2);sfx.slide(false);
-  await tw(0.55,e=>V.root.position.y=-1.8*e,ease.in);V.root.visible=false;await tw(0.2,e=>hole.scale.setScalar(Math.max(0.01,1-e)))}
+  // the arms fly up as it drops
+  const R=ragStart(V,{hole:true,len:0.5,v:V3(0,-0.4,0)});const f=V3(1,0,0).applyQuaternion(V.root.quaternion);for(const [i,k] of [[2,1],[3,1]])R.parts[i].b.angularVelocity.set(-f.x*11*k,0,-f.z*11*k);
+  await tw(0.75,()=>{},ease.lin,()=>V.root.position.y<-1.7);V.root.visible=false;ragStop(V);await tw(0.2,e=>hole.scale.setScalar(Math.max(0.01,1-e)))}
 async function fateFlat(V,o={}){setExpr(V,'dizzy');if(!o.already)await scaleTo(V,1.5,0.06,0.1,ease.out);await wait(o.hold||0.5);
-  // the flat puppet peels off the floor and flutters away like paper
-  V.cut=true;sfx.flutter();const p0=V.root.position.clone();const dx=(Math.random()<0.5?-1:1);
-  await tw(1.3,e=>{V.root.position.set(p0.x+Math.sin(e*7)*0.4*dx,p0.y+e*3.2,p0.z-e*0.8);V.sway.rotation.set(-Math.PI/2*Math.min(1,e*4)+Math.sin(e*9)*0.4,0,Math.sin(e*6)*0.6)},ease.in);V.root.visible=false}
-async function fatePop(V,o={}){await tw(o.d||0.35,e=>V.root.scale.setScalar(Math.max(0.01,1-e)),ease.in);sfx.pop();fxConfetti(V.root.position.clone().add(V3(0,0.3,0)),40);fxText('POP!',headPos(V,0.1),{color:'#ff8ad8',size:0.8});V.root.visible=false}
-async function fateCrumble(V,o={}){const M=V.white?MAT.w:MAT.b;sfx.crash();fxBits(V.root.position.clone().add(V3(0,V.h*0.5,0)),{n:o.n||26,mats:[M.body,M.body2,M.accent,M.trim],speed:2.2,up:3.5,life:2,size:1.3});fxPuff(V.root.position.clone().add(V3(0,0.3,0)),{n:10});V.root.visible=false;await wait(o.after??0.7)}
-async function fateCollapse(V){V.cut=true;sfx.clatter();setExpr(V,'dizzy');await all(armTo(V,'R',0.2,-0.05,0.25,ease.bounce),armTo(V,'L',0.2,0.05,0.25,ease.bounce),scaleTo(V,1.06,0.84,0.16,ease.out),tw(0.2,e=>V.head.rotation.x=0.6*e));
-  // nothing holds it up any more: the knees give in, then it drops on its back
-  scaleTo(V,1,1,0.2);tw(0.35,e=>V.head.rotation.x=0.6-0.8*e);await fallBack(V,0.5,ease.bounce,0.12);sfx.thud();fxPuff(V.root.position.clone().add(V3(0,0.05,0)),{n:6,size:0.4});await wait(0.6);fxPuff(V.root.position.clone().add(V3(0,0.2,0)),{n:8});await tw(0.35,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
-async function fateShrinkAway(V,d=0.4){fxPuff(V.root.position.clone().add(V3(0,0.15,0)),{n:6,size:0.42});await tw(d,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
+  // flat as a plate: a string takes it by the rim and it swings away
+  V.cut=true;sfx.flutter();ragStart(V,{stiff:true});await reelIn(V,{d:1.3})}
+async function fatePop(V,o={}){await tw(o.d||0.35,e=>V.root.scale.setScalar(Math.max(0.01,1-e)),ease.in);sfx.pop();fxConfetti(V.root.position.clone().add(V3(0,0.3,0)),46);fxText('POP!',headPos(V,0.1),{color:'#ff8ad8',size:0.8});V.root.visible=false;await wait(0.5)}
+async function fateCrumble(V,o={}){const M=V.white?MAT.w:MAT.b;sfx.crash();CAM.shake=Math.max(CAM.shake,0.35);V.root.updateWorldMatrix(true,true);const mid=V.sway.localToWorld(V3(0,V.h*0.45,0));breakUp(V,{speed:o.speed,up:o.up,dir:o.dir,dirK:o.dirK});
+  fxBits(mid,{n:o.n||14,mats:[M.body,M.body2,M.accent,M.trim],speed:1.8,up:2.6,life:2.6,size:0.7});fxPuff(mid,{n:10});await wait(o.after??1.5)}
+async function fateCollapse(V){setExpr(V,'dizzy');sfx.clatter();const b=V3(0,0,1).applyQuaternion(V.root.quaternion),s=Math.random()-0.5;
+  // nothing holds it up any more
+  if(!V.cut)cutStrings(V,V.root.position.y+V.h+0.35);V.cut=true;await all(scaleTo(V,1.05,0.9,0.12,ease.out),armTo(V,'R',0.2,-0.05,0.2,ease.bounce),armTo(V,'L',0.2,0.05,0.2,ease.bounce),tw(0.2,e=>V.head.rotation.x=0.55*e));await scaleTo(V,1,1,0.08);
+  ragStart(V,{fall:V3(-b.x-b.z*s,0,-b.z+b.x*s),w:V3(-b.z*0.5,s*2,b.x*0.5)});await settle(V,2);await wait(0.3);await reelIn(V)}
+async function fateShrinkAway(V,d=0.4){if(V.rag){await settle(V,1.1);await reelIn(V);return}fxPuff(V.root.position.clone().add(V3(0,0.15,0)),{n:6,size:0.42});await tw(d,e=>V.root.scale.setScalar(Math.max(0.01,1-e)));V.root.visible=false}
 async function swing(P,side='R',d=0.32,hit=-0.95){const k=side==='R'?1:-1,y=P.root.rotation.y;await all(armTo(P,side,-2.8,undefined,d*0.6,ease.out),tw(d*0.6,e=>{P.root.rotation.y=y-k*0.35*e;P.sway.rotation.x=-0.16*e},ease.out));
   await all(armTo(P,side,hit,undefined,d*0.4,ease.in),tw(d*0.4,e=>{P.root.rotation.y=y-k*0.35+k*0.55*e;P.sway.rotation.x=-0.16+0.38*e},ease.in));tw(0.22,e=>{P.root.rotation.y=y+k*0.2*(1-e);P.sway.rotation.x=0.22*(1-e)},ease.out)}
 
@@ -864,15 +1009,14 @@ FIN['1x2']={name:'Frying Pan',async run(A,V){
   hold(A,PROPS.pan());await armTo(A,'R',-2.9,undefined,0.3,ease.back);await all(stepIn(A,V,0.8,0.26,0.3),(async()=>{await wait(0.13);await armTo(A,'R',-1.95,undefined,0.13,ease.in)})());
   sfx.bonk();fxText('BONK!',headPos(V,0.25));setExpr(V,'dizzy');fxStars(V,1.8);armTo(A,'R',-2.3,undefined,0.15).then(()=>stepIn(A,V,1,0.25,0.1));
   const h0=V.head.rotation.y;await tw(1.0,e=>V.head.rotation.y=h0+e*TAU*3,ease.out);await wait(0.2);
-  await fallBack(V,0.45,ease.bounce);sfx.thud();await wait(0.35);await fateShrinkAway(V)}};
+  await fallBack(V,0.45,ease.bounce);await wait(0.35);await fateShrinkAway(V)}};
 FIN['1x3']={name:'Banana Peel',async run(A,V,{dir}){
   const peel=PROPS.banana();const s=ahead(A,0.25).setY(0.45);peel.position.copy(s);prop(peel);const tgt=between(A,V,0.66).setY(0.02);sfx.whoosh(0.3);
   await armTo(A,'R',-2.2,undefined,0.15);await tw(0.45,e=>{peel.position.lerpVectors(s,tgt,e);peel.position.y=lerp(s.y,0.02,e)+Math.sin(e*Math.PI)*0.5;peel.rotation.y=e*8},ease.lin);sfx.splat(0.3);armTo(A,'R',0,undefined,0.3);
   setExpr(V,'happy');await wait(0.2);await hop(V,tgt.clone().setY(0),0.28,0.2);peel.scale.y=0.15;sfx.slip();setExpr(V,'shock');fxText('WHOOPS!',headPos(V,0.3),{size:0.8,color:'#ffe24a'});
   // the feet shoot out from under it, the peel flies off to the side, and it lands flat on its back
   const p0=V.root.position.clone(),q0=peel.position.clone(),sd=V3(-dir.z,0,dir.x).multiplyScalar(-0.7).addScaledVector(dir,-0.1);peel.scale.y=1;tw(0.55,e=>{peel.position.copy(q0).addScaledVector(sd,e);peel.position.y=0.02+Math.sin(e*Math.PI)*0.7;peel.rotation.y=e*14},ease.out);
-  await tw(0.5,e=>{V.root.position.copy(p0).addScaledVector(dir,-0.12*e);V.root.position.y=Math.sin(e*Math.PI)*0.55;V.sway.rotation.x=-e*lie(V)},ease.lin);
-  sfx.thud();CAM.shake=0.5;fxPuff(V.root.position.clone(),{n:7,size:0.42});setExpr(V,'dizzy');await wait(0.8);await fateShrinkAway(V)}};
+  const ax=V3(1,0,0).applyQuaternion(V.root.quaternion);ragStart(V,{v:dir.clone().multiplyScalar(0.5).add(V3(0,2.5,0)),w:ax.multiplyScalar(-3.4)});await landed(V,1.2);setExpr(V,'dizzy');await wait(0.8);await fateShrinkAway(V)}};
 FIN['1x4']={name:'The Trapdoor Lever',async run(A,V){
   const lv=prop(PROPS.lever());lv.position.copy(ahead(A,0.36));lv.rotation.y=A.root.rotation.y;await wait(0.15);
   await armTo(A,'R',-0.95,-0.1,0.25);sfx.creak();await all(tw(0.3,e=>lv.userData.stick.rotation.x=lerp(-0.6,0.6,e),ease.back),armTo(A,'R',-1.35,-0.1,0.3),tilt(A,0.38,0,0.3));fxText('CLUNK!',ahead(A,0.2,0.7),{size:0.7});
@@ -884,7 +1028,7 @@ FIN['1x5']={name:'Pie in the Face',async run(A,V){
   sfx.splat(1);fxText('SPLAT!',headPos(V,0.35),{color:'#fff7e0'});pie.visible=false;
   const sp=PROPS.splat();V.head.add(sp);V.props.push(sp);sp.position.set(0,0.1,0.1);sp.rotation.x=Math.PI/2;sp.scale.set(1.25,0.7,1.15);
   fxBits(tgt,{n:12,mat:MAT.cream,shape:'ball',speed:1.4,up:2,size:0.8});setExpr(V,'dizzy');
-  await spin(V,2,1,ease.out);await fallBack(V,0.4,ease.bounce);sfx.thud();await wait(0.5);await fateShrinkAway(V)}};
+  await spin(V,2,1,ease.out);await fallBack(V,0.4,ease.bounce);await wait(0.5);await fateShrinkAway(V)}};
 // ---------------- KNIGHT ----------------
 FIN['2x1']={name:'Horse Kick',async run(A,V,{dir}){
   await turn(A,A.root.rotation.y+Math.PI,0.3);fxText('HEE-HAW?',headPos(A,0.3),{size:0.6,color:'#fff'});sfx.neigh();await wait(0.3);
@@ -897,8 +1041,8 @@ FIN['2x2']={name:'The Joust',async run(A,V,{dir}){
   sfx.trumpetCall();await wait(0.5);sfx.gallop();const meet=between(A,V,0.62);
   await all(hop(A,meet.clone().addScaledVector(dir,-0.45),0.5,0.18),hop(V,meet.clone().addScaledVector(dir,0.45),0.5,0.18));
   sfx.clang();fxText('CLANG!',meet.clone().setY(0.8));fxSpark(meet.clone().setY(0.6),{n:20,color:0xffe080});CAM.shake=0.5;setExpr(V,'dizzy');
-  V.props.forEach(p=>p.parent&&p.parent.remove(p));await fly(V,dir.clone().multiplyScalar(1.4).add(V3(0,3,0)),0.612,{spin:V3(0,30,0)});V.sway.rotation.y=0;
-  sfx.thud();await tilt(V,0,lie(V),0.3,ease.bounce);await wait(0.7);await fateShrinkAway(V)}};
+  V.props.forEach(p=>p.parent&&p.parent.remove(p));ragStart(V,{v:dir.clone().multiplyScalar(1.6).add(V3(0,3.2,0)),w:V3(dir.z*2,14,-dir.x*2)});
+  await settle(V,2.2);await wait(0.2);await fateShrinkAway(V)}};
 FIN['2x3']={name:'Pancake Jump',async run(A,V){
   const p0=await pancake(A,V);await hop(A,p0,0.4,0.5);await fateFlat(V,{already:true,hold:0.3})}};
 FIN['2x4']={name:'The Lasso',async run(A,V,{dir}){
@@ -934,8 +1078,7 @@ FIN['3x3']={name:'Mitre Frisbee',async run(A,V,{dir}){
   const hat=A.head.children.find(m=>m.geometry===GEO.bMitre);const hw=hat.getWorldPosition(V3());const fr=new THREE.Mesh(hat.geometry,hat.material);fr.position.copy(hw);prop(fr);hat.visible=false;
   await armTo(A,'R',-1.4,-1.2,0.2);sfx.whoosh(0.5);const tgt=facePt(V,A,0.08,0.14),up=hw.clone().setY(hw.y+0.25);
   await tw(0.45,e=>{fr.position.lerpVectors(hw,tgt,e);fr.position.y+=Math.sin(e*Math.PI)*0.3;fr.rotation.set(1.2*Math.min(1,e*4),e*20,0)},ease.lin);sfx.clang();fxText('THWACK!',headPos(V,0.4),{size:0.8});
-  const vh=V.head.children.find(m=>m.geometry===GEO.bMitre);if(vh){const f2=new THREE.Mesh(vh.geometry,vh.material);const w=vh.getWorldPosition(V3());vh.visible=false;f2.position.copy(w);prop(f2);const d=dir.clone();
-    tw(1,e=>{f2.position.set(w.x+d.x*1.5*e,lerp(w.y,0.12,e*e)+Math.sin(e*Math.PI)*0.7,w.z+d.z*1.5*e);f2.rotation.x=e*TAU*1.75},ease.lin)}
+  dropHat(V,dir.clone().multiplyScalar(1.7).add(V3(dir.z*0.5,2.6,-dir.x*0.5)),V3(dir.z*9,3,-dir.x*9));
   // the frisbee comes back to its owner while the victim spins like a top and drills into the floor
   tw(0.6,e=>{fr.position.lerpVectors(tgt,hw,e);fr.position.y+=Math.sin(e*Math.PI)*0.45;fr.rotation.set(1.2*(1-e),20+e*20,0)},ease.lin).then(()=>{fr.visible=false;hat.visible=true});
   setExpr(V,'dizzy');sfx.drill();const y0=V.root.rotation.y;V.sink=true;const hole=PROPS.hole();hole.position.copy(V.root.position).setY(0.014);hole.scale.setScalar(0.01);prop(hole);
@@ -961,7 +1104,7 @@ async function fireBall(A,c,t,d=0.3){const s=c.localToWorld(V3(0,0,0.34));sfx.bo
   await tw(0.08,e=>c.position.z=-0.08*Math.sin(e*Math.PI));const b=PROPS.ball();b.position.copy(s);prop(b);await tw(d,e=>{b.position.lerpVectors(s,t,e);b.position.y+=Math.sin(e*Math.PI)*0.15},ease.lin);return b}
 FIN['4x1']={name:'Cannonball!',async run(A,V,{dir}){
   const c=await rookCannon(A);await wait(0.2);fxText('FIRE!',headPos(A,0.5),{size:0.6});const b=await fireBall(A,c,bodyPt(V,A,0.68,0.08));
-  fxText('KA-POW!',headPos(V,0.3));b.visible=false;await fateFlyOff(V,dir,{speed:7,up:4,d:1.2,spin:V3(-14,0,4)})}};
+  fxText('KA-POW!',headPos(V,0.3));toss(b,{v:dir.clone().multiplyScalar(-1.2).add(V3(dir.z*0.8,1.5,-dir.x*0.8)),mass:0.6,bounce:0.35,sound:()=>sfx.clunk()});await fateFlyOff(V,dir,{speed:7,up:4,d:1.2,spin:V3(-14,0,4)})}};
 FIN['4x2']={name:'Steamroller',async run(A,V,{dir}){
   // the tower topples sideways, right across the lane, and rolls over the knight like a garden roller
   const right=fwd(A).cross(V3(0,1,0)),far=right.x*CAM.actP.x+right.z*CAM.actP.z<0?1:-1,side=right.multiplyScalar(far),p0=A.root.position.clone(),R=0.18,L=lie(A)*far;fxText('TIMBER!',headPos(A,0.3),{size:0.7});sfx.creak();A.sway.rotation.order='ZYX';armTo(A,'R',0,-0.02,0.3);armTo(A,'L',0,0.02,0.3);
@@ -979,7 +1122,7 @@ FIN['4x3']={name:'Spring Punch',async run(A,V,{dir}){
   tw(0.35,e=>ext(reach*(1-e)),ease.elastic);
   await fateFlyOff(V,dir,{speed:6,up:5,d:1.2,spin:V3(0,25,3)})}};
 FIN['4x4']={name:'Cannon Barrage',async run(A,V){
-  const c=await rookCannon(A);for(let i=0;i<3;i++){const b=await fireBall(A,c,bodyPt(V,A,V.h*V.sway.scale.y*0.72,0.09),0.22);b.visible=false;fxText(['BOOM!','BAM!','KABOOM!'][i],headPos(V,0.2),{size:0.7+i*0.2});
+  const c=await rookCannon(A);for(let i=0;i<3;i++){const b=await fireBall(A,c,bodyPt(V,A,V.h*V.sway.scale.y*0.72,0.09),0.22);const d=dirAV(A,V);toss(b,{v:d.clone().multiplyScalar(-1).add(V3(d.z*(i-1),1.6,-d.x*(i-1))),mass:0.6,bounce:0.35,sound:()=>sfx.clunk()});fxText(['BOOM!','BAM!','KABOOM!'][i],headPos(V,0.2),{size:0.7+i*0.2});
     const M=V.white?MAT.w:MAT.b;fxBits(V.root.position.clone().setY(V.h*V.sway.scale.y),{n:8,mats:[M.body,M.body2],speed:2,up:2.5});setExpr(V,i<2?'shock':'dizzy');
     const s0=V.sway.scale.y;await tw(0.15,e=>V.sway.scale.y=lerp(s0,s0-0.22,e),ease.out);await wait(0.12)}
   await fateCrumble(V,{n:20})}};
@@ -1017,13 +1160,13 @@ FIN['5x4']={name:'Piggy Bank',async run(A,V,{dir}){
   const p0=V.root.position.clone();setExpr(V,'shock');await tw(0.7,e=>{V.root.position.y=e*0.55;tumble(V,e*Math.PI);fxSpark(V.root.position.clone().add(V3(0,0.5,0)),{n:1,color:0xfff080,size:0.3,speed:0.5})},ease.io);
   // upside-down tower: shake out the coins
   for(let i=0;i<3;i++){sfx.coins();await tw(0.3,e=>{V.root.position.x=p0.x+Math.sin(e*TAU*2)*0.12;V.root.position.y=0.55+Math.abs(Math.sin(e*TAU*2))*0.08},ease.lin);
-    for(let k=0;k<5;k++){const c=PROPS.coin();fxBits(V.root.position.clone().setY(0.5),{n:1,geo:c.geometry,mat:MAT.brass,speed:0.8,up:0.5,life:1.8})}}
+    for(let k=0;k<5;k++){const c=PROPS.coin();fxBits(V.root.position.clone().setY(0.5),{n:1,geo:c.geometry,mat:MAT.brass,speed:0.9,up:0.5,life:4,bounce:0.4,sound:v=>v>1.2&&sfx.clack(2.6)})}}
   fxText('CLINK!',p0.clone().setY(0.6),{size:0.7,color:'#ffe24a'});await wait(0.2);sfx.whoosh(0.6);await armTo(A,'R',-1.2,undefined,0.15);await fateFlyOff(V,dir,{speed:6,up:3,d:1.1,spin:V3(5,0,10)})}};
 FIN['5x5']={name:'The Fan Slap',async run(A,V){
   const fan=hold(A,PROPS.fan(),'R',Math.PI);await armTo(A,'R',-1.95,-1.3,0.3,ease.back);fxText('Hmph!',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.2);const y1=A.root.rotation.y;
   await all(armTo(A,'R',-1.95,0.15,0.13,ease.in),tw(0.13,e=>A.root.rotation.y=y1+0.18*e));sfx.slap();fxText('SLAP!',headPos(V,0.3),{size:1,color:'#ff8ad8'});CAM.shake=0.4;setExpr(V,'dizzy');all(armTo(A,'R',-1.95,0.7,0.12,ease.out),tw(0.25,e=>A.root.rotation.y=y1+0.18*(1-e))).then(()=>all(armTo(A,'R',-0.6,undefined,0.4),stepIn(A,V,0.95,0.35,0.05)));
   const y0=V.root.rotation.y;sfx.drill();await tw(1.6,e=>{V.root.rotation.y=y0+(1-(1-e)*(1-e))*TAU*7;V.sway.rotation.z=Math.sin(e*25)*0.12*e},ease.lin);fxStars(V,1.4);await wait(0.3);
-  await fallBack(V,0.4,ease.bounce);sfx.thud();await wait(0.4);await fateShrinkAway(V)}};
+  await fallBack(V,0.4,ease.bounce);await wait(0.4);await fateShrinkAway(V)}};
 // ---------------- KING ----------------
 FIN['6x1']={name:'Royal Seat',async run(A,V){
   fxText('Ahem.',headPos(A,0.4),{size:0.5,color:'#fff'});await wait(0.3);setExpr(V,'shock');await turn(A,A.root.rotation.y+Math.PI,0.3);
@@ -1034,8 +1177,9 @@ FIN['6x2']={name:'Royal Fanfare',async run(A,V,{dir}){
   for(let i=0;i<4;i++){fxText(i<3?['♪','♫','♪'][i]:'TOOOT!',i<3?headPos(A,0.15+i*0.16).addScaledVector(dir,0.5+i*0.05):headPos(V,0.4),{size:i<3?0.4:0.9,color:'#ffe24a'});await wait(0.2)}
   for(let i=0;i<5;i++)fxPuff(headPos(A,-0.05).addScaledVector(dir,0.85+i*0.12),{n:1,speed:1.2,size:0.3});setExpr(V,'shock');CAM.shake=0.6;
   // the blast rolls the knight away like tumbleweed
-  const p0=V.root.position.clone(),p1=p0.clone().addScaledVector(dir,6);V.cut=true;
-  await tw(1.4,e=>{V.root.position.lerpVectors(p0,p1,e);V.root.position.y=Math.abs(Math.sin(e*12))*0.25;tumble(V,-e*20)},ease.in);V.root.visible=false}};
+  
+  {const p=V.root.position.clone().setY(0);clearPath(p,dir,0.9);camAction(p.clone().addScaledVector(dir,-0.6),p.clone().addScaledVector(dir,2.1),{top:1.7,k:3})}
+  ragStart(V,{v:dir.clone().multiplyScalar(2.5).add(V3(0,2.4,0)),w:V3(dir.z*11,2,-dir.x*11),pull:R=>{if(R.t<0.7)for(const {b} of R.parts){b.force.x+=dir.x*3*b.mass;b.force.z+=dir.z*3*b.mass}}});await settle(V,2.4);await reelIn(V)}};
 FIN['6x3']={name:'The Puppet Master',async run(A,V){
   // the king takes over the bishop's strings and makes him dance, then lets go
   await armTo(A,'R',-2.9,undefined,0.25);await armTo(A,'L',-2.9,undefined,0.25);fxText('Dance!',headPos(A,0.5),{size:0.6});V.stringLift=0;sfx.jig();
@@ -1043,7 +1187,7 @@ FIN['6x3']={name:'The Puppet Master',async run(A,V){
     A.armR.rotation.x=-2.9+Math.sin(t)*0.3;A.armL.rotation.x=-2.9-Math.sin(t)*0.3;if(e>0.4)setExpr(V,'dizzy')},ease.lin);
   fxText('…oops.',headPos(A,0.5),{size:0.5,color:'#fff'});await all(armTo(A,'R',0,undefined,0.2),armTo(A,'L',0,undefined,0.2));sfx.snip();await fateCollapse(V)}};
 // the victim keels over away from the attacker and shows it the soles of its feet, like a ball on a tee
-const teeUp=async V=>{await fallBack(V,0.3,ease.bounce);sfx.pop()};
+const teeUp=async V=>{await fallAnim(V,0.3,ease.bounce);sfx.pop()};
 FIN['6x4']={name:'Royal Golf',async run(A,V,{dir}){
   hold(A,PROPS.scepter(A.white?MAT.w:MAT.b),'R',Math.PI);armTo(A,'R',-0.6,undefined,0.2);
   // a hole with a flag appears down the board
@@ -1051,7 +1195,7 @@ FIN['6x4']={name:'Royal Golf',async run(A,V,{dir}){
   await teeUp(V);fxText('FORE!',headPos(A,0.3),{size:0.7});
   // the golfer's stance: beside the ball, club swinging along the line of the shot
   const f=V3(-dir.z,0,dir.x),st=vp.clone().addScaledVector(f,-0.42).addScaledVector(dir,-0.4);await hop(A,st,0.3,0.15);await turn(A,Math.atan2(f.x,f.z),0.2);
-  await armTo(A,'R',-0.5,-2,0.4,ease.out);await armTo(A,'R',-0.5,0.3,0.14,ease.in);sfx.clack(1.6);fxText('THWOCK!',headPos(V,-0.2));armTo(A,'R',-0.5,1.6,0.2,ease.out);
+  await armTo(A,'R',-0.5,-2,0.4,ease.out);await armTo(A,'R',-0.5,0.3,0.14,ease.in);sfx.clack(1.6);fxText('THWOCK!',headPos(V,-0.2));camAction(A.root.position,hp,{top:1.6,k:3.5});armTo(A,'R',-0.5,1.6,0.2,ease.out);
   const p0=V.root.position.clone(),r0=V.sway.rotation.x;V.sink=true;await tw(1.1,e=>{V.root.position.lerpVectors(p0,hp,e);V.root.position.y=0.2*(1-e)+Math.sin(e*Math.PI)*2;V.root.scale.setScalar(1-0.45*e);tumble(V,lerp(r0,-TAU*2,e),V.h*0.5*Math.min(1,e*4))},ease.lin);
   sfx.slide(false);await tw(0.35,e=>V.root.position.y=-0.8*e,ease.in);V.root.visible=false;sfx.fanfare(0.5);fxText('HOLE IN ONE!',hp.clone().setY(0.8),{size:1,color:'#7fffd0'});fxConfetti(hp.clone().setY(0.3),30);await wait(0.6)}};
 FIN['6x5']={name:'Olé!',async run(A,V,{dir}){
@@ -1087,17 +1231,14 @@ async function checkmateShow(K){
   sfx.snip();await tw(0.07,e=>open(OPEN*(1-e)),ease.in);cutStrings(K,cut.y);CAM.shake=0.25;fxText('SNIP!',cut.clone().addScaledVector(up,0.42),{size:0.9});
   await wait(0.35);tw(0.2,e=>open(OPEN*0.5*e));move(in1,far,0.8,ease.in).then(()=>sc.visible=false);
   // nothing holds the king any more: arms drop, a last wobble, then it topples over and stays inside its own square
-  setExpr(K,'sad');sfx.creak();await all(armTo(K,'R',0.15,-0.05,0.25,ease.bounce),armTo(K,'L',0.15,0.05,0.25,ease.bounce),tw(0.3,e=>{K.head.rotation.x=-0.42+0.8*e;K.head.rotation.z=-0.1*(1-e)}));
-  await tilt(K,0,0.1,0.22,ease.io);
-  const cr=K.head.children.filter(m=>m.geometry===GEO.kCrown),cg=prop(new THREE.Group());cr[0].getWorldPosition(cg.position);cg.rotation.y=K.root.rotation.y;
-  for(const m of cr){const c=new THREE.Mesh(m.geometry,m.material);c.castShadow=true;cg.add(c);m.visible=false}
-  // the crown slips off, bounces twice and comes to rest in front of it
-  const bb=new THREE.Box3().setFromObject(cg),foot=cg.position.y-bb.min.y,c0=cg.position.clone(),c1=kp.clone().addScaledVector(near,0.46).addScaledVector(right,0.22);sfx.clatter();
-  tw(1.1,e=>{cg.position.lerpVectors(c0,c1,ease.out(e));cg.position.y=lerp(c0.y,foot,ease.bounce(e));const w=(1-e)*Math.sin(e*16)*0.5;cg.rotation.set(w,K.root.rotation.y+e*5,w*0.6)},ease.lin);
-  const k0=kp.clone(),s0=K.sway.rotation.z,side=Math.PI/2-0.08;setExpr(K,'dizzy');
-  await tw(0.75,e=>{K.sway.rotation.z=lerp(s0,side,e);kp.copy(k0).addScaledVector(right,K.h*0.45*Math.min(1,e))},ease.bounce);
-  sfx.thud();fxPuff(kp.clone().setY(0.05),{n:6,size:0.4});await wait(0.9);
-  K.root.attach(cg);FX.props.splice(FX.props.indexOf(cg),1); // the crown stays on the board with its king
+  const k0=kp.clone();setExpr(K,'sad');sfx.creak();await all(armTo(K,'R',0.15,-0.05,0.25,ease.bounce),armTo(K,'L',0.15,0.05,0.25,ease.bounce),tw(0.3,e=>{K.head.rotation.x=-0.42+0.8*e;K.head.rotation.z=-0.1*(1-e)}));
+  await tilt(K,0,-0.08,0.22,ease.io);
+  // the crown slips off and rolls; the king topples over; its feet slide away, so it ends up lying in its own square
+  const cr=dropHat(K,right.clone().multiplyScalar(0.55).addScaledVector(near,0.7).add(V3(0,1.1,0)),near.clone().cross(up).multiplyScalar(2).addScaledVector(right,2.4),{bounce:0.35});setExpr(K,'dizzy');
+  ragStart(K,{slip:true,fall:right.clone(),pull:R=>{const b=R.parts[0].b,x=k0.x-b.position.x,z=k0.z-b.position.z;for(const q of R.parts){q.b.slip=!R.down;if(R.down){q.b.force.x+=x*9*q.b.mass;q.b.force.z+=z*9*q.b.mass}}const c=cr&&cr.b;if(c){const cx=k0.x-c.position.x,cz=k0.z-c.position.z,l=Math.hypot(cx,cz);if(l>0.62){c.wakeUp();c.force.x+=(cx/l*1.5-c.velocity.x)*c.mass*4;c.force.z+=(cz/l*1.5-c.velocity.z)*c.mass*4}}}});
+  await settle(K,3,0.35);await wait(0.7);
+  // it stays on the board like this, crown and all
+  ragStop(K);K.limp=true;if(cr){cr.end();FX.items.splice(FX.items.indexOf(cr),1);K.root.attach(cr.o)}
   await letDown();await wait(0.3)}
 // The strings of a puppet are cut at height y: the lower ends fall down limp, the upper ends spring up into the dark.
 function cutStrings(P,y){const root=P.root.position,top=root.y+P.h+1.8,N=9,mat=o=>new THREE.LineBasicMaterial({color:0xf2e6cc,transparent:true,opacity:o,depthWrite:false});P.cut=true;
@@ -1105,7 +1246,7 @@ function cutStrings(P,y){const root=P.root.position,top=root.y+P.h+1.8,N=9,mat=o
   for(const a of P.anchors){const p0=a.getWorldPosition(V3()),t=V3(root.x+(p0.x-root.x)*0.6,top,root.z+(p0.z-root.z)*0.6),c=p0.clone().lerp(t,clamp((y-p0.y)/(top-p0.y),0,1));
     const pts=[],old=[],seg=p0.distanceTo(c)/(N-1);for(let i=0;i<N;i++){pts.push(p0.clone().lerp(c,i/(N-1)));old.push(pts[i].clone().add(V3((Math.random()-0.5)*0.02*i/N,0,(Math.random()-0.5)*0.02*i/N)))}
     const l=line(N,0.6),lp=l.geometry.attributes.position;let acc=0;
-    FX.items.push({o:l,t:0,life:60,upd:(it,dt)=>{for(acc=Math.min(acc+dt,0.05);acc>=1/120;acc-=1/120){for(let i=1;i<N;i++){const p=pts[i],q=p.clone();p.addScaledVector(q.clone().sub(old[i]),0.985);p.y-=9/14400;old[i].copy(q)}
+    FX.items.push({o:l,limp:P,t:0,life:60,upd:(it,dt)=>{for(acc=Math.min(acc+dt,0.05);acc>=1/120;acc-=1/120){for(let i=1;i<N;i++){const p=pts[i],q=p.clone();p.addScaledVector(q.clone().sub(old[i]),0.985);p.y-=9/14400;old[i].copy(q)}
         a.getWorldPosition(pts[0]);for(let r=0;r<6;r++)for(let i=1;i<N;i++){const d=pts[i].clone().sub(pts[i-1]),L=d.length()||1e-6,f=(L-seg)/L;if(i===1)pts[i].addScaledVector(d,-f);else{pts[i].addScaledVector(d,-f*0.5);pts[i-1].addScaledVector(d,f*0.5)}}
         for(const p of pts)if(p.y<0.02)p.y=0.02}
       pts.forEach((p,i)=>lp.setXYZ(i,p.x,p.y,p.z));lp.needsUpdate=true}});
@@ -1117,24 +1258,30 @@ const addFin=(k,name,run,gap)=>FIN[k].push({name,run,gap});
 // ---------- more ways to leave the stage ----------
 async function fateRocket(V,o={}){setExpr(V,'shock');sfx.whoosh(0.8);const p0=V.root.position.clone();
   await tw(o.d||1.1,e=>{V.root.position.y=p0.y+e*e*7;V.root.position.x=p0.x+Math.sin(e*12)*0.08*e;V.sway.rotation.z=Math.sin(e*20)*0.1;if(Math.random()<0.6)fxPuff(V.root.position.clone(),{n:1,size:0.35,speed:0.4,color:0xffc080})},ease.lin);
-  V.root.visible=false;sfx.boom();const top=p0.clone().setY(4.2);fxSpark(top,{n:40,color:0xff60a0,speed:3.5,size:0.35,grav:1.5,life:1.4});fxSpark(top,{n:30,color:0x60e0ff,speed:2.5,size:0.3,grav:1.5,life:1.4});fxText(o.word||'KA-BLOOEY!',top.clone().add(V3(0,-0.8,0)),{size:1})}
+  sfx.boom();const top=p0.clone().setY(4.2);V.root.position.copy(top).setY(4);breakUp(V,{speed:1.5,up:1.5,life:3.2});fxSpark(top,{n:40,color:0xff60a0,speed:3.5,size:0.35,grav:1.5,life:1.4});fxSpark(top,{n:30,color:0x60e0ff,speed:2.5,size:0.3,grav:1.5,life:1.4});fxText(o.word||'KA-BLOOEY!',top.clone().add(V3(0,-0.8,0)),{size:1});await wait(2)}
 async function fateBalloon(V,o={}){setExpr(V,'shock');sfx.slide(true);await tw(0.6,e=>V.sway.scale.set(1+e*0.9,1+e*0.25,1+e*0.9),ease.elastic);
   const p0=V.root.position.clone();await tw(1.4,e=>{V.root.position.set(p0.x+Math.sin(e*7)*0.25,p0.y+e*e*4,p0.z);V.sway.rotation.z=Math.sin(e*9)*0.2},ease.lin);
-  sfx.pop();fxConfetti(V.root.position.clone().add(V3(0,0.4,0)),40);fxText('POP!',V.root.position.clone().add(V3(0,0.6,0)),{color:'#ff8ad8'});V.root.visible=false}
+  sfx.pop();fxConfetti(V.root.position.clone().add(V3(0,0.4,0)),40);fxText('POP!',V.root.position.clone().add(V3(0,0.6,0)),{color:'#ff8ad8'});await fateDrop(V)}
+// let go high up: down it comes
+async function fateDrop(V,o={}){V.sway.scale.set(1,1,1);setExpr(V,'shock');const a=Math.random()*TAU,d=ACT.A?dirAV(ACT.A,V):V3();ragStart(V,{v:V3(d.x*0.55,-0.5,d.z*0.55),w:V3(Math.cos(a)*3.5,1,Math.sin(a)*3.5),len:0.6});await landed(V,1.8);setExpr(V,'dizzy');await settle(V,1.6);await wait(0.2);await reelIn(V)}
 async function fateFreeze(V){const ice=prop(new THREE.Mesh(new THREE.BoxGeometry(0.62,V.h+0.15,0.62),new THREE.MeshStandardMaterial({color:0xbfe8ff,transparent:true,opacity:0.55,roughness:0.05,metalness:0.1})));
   ice.position.copy(V.root.position).setY((V.h+0.15)/2);ice.scale.y=0.01;sfx.zap();await tw(0.4,e=>{const k=Math.max(0.01,e);ice.scale.y=k;ice.position.y=(V.h+0.15)/2*k},ease.out);setExpr(V,'shock');V.busy=true;fxText('BRRR!',headPos(V,0.5),{size:0.8,color:'#bfe8ff'});await wait(0.9);
-  sfx.crash();ice.visible=false;V.root.visible=false;fxBits(ice.position,{n:26,mat:ice.material,speed:2.4,up:3,size:1.4});await wait(0.4)}
+  sfx.crash();ice.visible=false;fxBits(ice.position,{n:26,mat:ice.material,speed:2.2,up:2.6,size:1.4,life:3,sound:v=>v>1&&sfx.clack(2.2)});
+  // still frozen stiff
+  const b=V3(0,0,1).applyQuaternion(V.root.quaternion);ragStart(V,{stiff:true,v:V3(-b.x*0.2,0.6,-b.z*0.2),fall:b.clone().negate(),w:V3(0,0.6,0)});await settle(V,2);await wait(0.2);await reelIn(V)}
 async function fateRafters(V,o={}){setExpr(V,o.expr||'shock');sfx.slide(true);V.stringLift=0;const p0=V.root.position.clone();await tw(o.d||1.1,e=>{V.root.position.y=p0.y+e*e*6;V.sway.rotation.z=Math.sin(e*14)*0.25;V.armR.rotation.z=-1.2;V.armL.rotation.z=1.2},ease.in,()=>offStage(V));V.root.visible=false;await wait(0.3)}
-async function fateSlideOff(V,dir,o={}){setExpr(V,'shock');const p0=V.root.position.clone(),p1=p0.clone().addScaledVector(dir,o.dist||6);sfx.slide(false);
-  await tw(o.d||1,e=>{V.root.position.lerpVectors(p0,p1,e);V.sway.rotation.z=Math.sin(e*18)*0.3;V.root.rotation.y+=o.spin||0},ease.in,()=>offStage(V));
-  V.root.visible=false;await wait(0.35)}
-async function fateRollAway(V,dir,o={}){const p0=V.root.position.clone(),p1=p0.clone().addScaledVector(dir,o.dist||6);const ax=V3(dir.z,0,-dir.x);V.cut=true;setExpr(V,'dizzy');
-  await tilt(V,0,Math.PI/2,0.25,ease.bounce);sfx.rumble(1.2);await tw(o.d||1.3,e=>{V.root.position.lerpVectors(p0,p1,e);V.sway.rotation.set(0,0,0);V.sway.rotateOnWorldAxis(ax,-e*18);V.sway.rotateZ(Math.PI/2)},ease.in,()=>offStage(V));V.root.visible=false;await wait(0.35)}
+async function fateSlideOff(V,dir,o={}){setExpr(V,'shock');sfx.slide(false);
+  // no grip at all: it skates away on its feet until something trips it
+  ragStart(V,{slip:true,v:dir.clone().multiplyScalar(1.5),w:V3(0,(o.spin||0)*12,0),pull:R=>{if(R.t<0.6)for(const {b} of R.parts){b.force.x+=dir.x*8*b.mass;b.force.z+=dir.z*8*b.mass}}});await settle(V,2.4);
+  if(offStage(V)){V.root.visible=false;await wait(0.3)}else await reelIn(V)}
+async function fateRollAway(V,dir,o={}){const c=V3(-dir.z,0,dir.x);V.cut=true;setExpr(V,'dizzy');await tilt(V,0,Math.PI/2,0.25,ease.bounce);sfx.rumble(1.2);await rollOff(V,dir)}
+// lying down: set rolling along dir
+async function rollOff(V,dir,far){const ax=V3(dir.z,0,-dir.x);ragStart(V,{far,v:dir.clone().multiplyScalar(2),w:ax.clone().multiplyScalar(9),pull:R=>{if(R.t<0.9){const b=R.parts[0].b;for(const q of R.parts){q.b.force.x+=dir.x*6*q.b.mass;q.b.force.z+=dir.z*6*q.b.mass}b.torque.x+=ax.x*0.12;b.torque.z+=ax.z*0.12}}});await settle(V,2.6);
+  if(offStage(V)){V.root.visible=false;await wait(0.3)}else await reelIn(V)}
 async function fateSleep(V){setExpr(V,'sleep');for(let i=0;i<3;i++){fxText('Z',headPos(V,0.3+i*0.25).add(V3(0.15*i,0,0)),{size:0.4+i*0.15,color:'#b8d8ff',life:1.2});sfx.creak();await wait(0.3)}
-  await fallBack(V,0.5,ease.bounce);sfx.thud();await wait(0.5);await fateShrinkAway(V)}
+  await fallBack(V,0.5);await wait(0.5);await fateShrinkAway(V)}
 // already lying down: rolls away sideways like a log
-async function fateLogRoll(V,o={}){const s=V3(CAM.actP.x,0,CAM.actP.z).normalize().negate(),p0=V.root.position.clone(),r=V.sway.rotation.x,k=Math.sign(r)*(fwd(V).cross(s).y>0?1:-1);V.cut=true;setExpr(V,'dizzy');sfx.rumble(1.2);clearPath(p0,s);
-  await tw(o.d||1.3,e=>{V.root.position.copy(p0).addScaledVector(s,e*6);V.sway.rotation.y=k*e*20},ease.in,()=>offStage(V));V.root.visible=false;await wait(0.3)}
+async function fateLogRoll(V,o={}){const s=V3(CAM.actP.x,0,CAM.actP.z).normalize().negate();if(ACT.A)s.addScaledVector(dirAV(ACT.A,V),0.55).normalize();V.cut=true;setExpr(V,'dizzy');sfx.rumble(1.2);clearPath(V.root.position,s);await rollOff(V,s,true)}
 async function fateRunOff(V,dir,o={}){setExpr(V,'shock');if(o.word)fxText(o.word,headPos(V,0.35),{size:0.7,color:'#fff'});const away=V.root.position.clone().addScaledVector(dir,6);await faceTo(V,away,0.1);sfx.squeak();
   const step=away.clone().sub(V.root.position).multiplyScalar(0.075);for(let i=0;i<13&&!offStage(V);i++)await hop(V,V.root.position.clone().add(step),0.08,0.12);V.root.visible=false;await wait(0.35)}
 
@@ -1189,12 +1336,12 @@ addFin('1x1','Water Bucket',async(A,V,{dir})=>{const b=holdP(A,P2.bucket(),0);b.
   await all(tw(1,e=>puddle.scale.setScalar(0.1+e*0.9)),tw(1,e=>V.root.scale.setScalar(Math.max(0.01,1-e*0.9)),ease.in));sfx.slide(false);V.root.visible=false;await wait(0.3)});
 addFin('1x2','Slingshot',async(A,V,{dir})=>{await armTo(A,'R',-1.6,undefined,0.2);await armTo(A,'L',-1.6,undefined,0.2);fxText('stretch…',headPos(A,0.3),{size:0.5,color:'#fff'});await wait(0.4);sfx.boing();
   const s=handPos(A),pebble=P2.snowball();pebble.material=MAT.iron;await throwThing(pebble,s,facePt(V,A,-0.05,0.05),0.2,0.05);sfx.bonk(1.4);fxText('PING!',headPos(V,0.3),{size:0.8});setExpr(V,'dizzy');fxStars(V,1.5);
-  const q=pebble.position.clone(),r=q.clone().addScaledVector(dir,-0.3).add(V3(-dir.z*0.5,0,dir.x*0.5)).setY(0.07);tw(0.45,e=>{pebble.position.lerpVectors(q,r,e);pebble.position.y=lerp(q.y,0.07,ease.bounce(e))},ease.lin);
-  await wait(0.6);fxText('TIMBER!',headPos(V,0.5),{size:0.6});await fallBack(V,0.6,ease.bounce);sfx.thud();CAM.shake=0.4;await wait(0.4);await fateShrinkAway(V)});
+  toss(pebble,{v:dir.clone().multiplyScalar(-1).add(V3(-dir.z*0.9,1.4,dir.x*0.9)),bounce:0.45,mass:0.2,sound:()=>sfx.tap()});
+  await wait(0.6);fxText('TIMBER!',headPos(V,0.5),{size:0.6});await fallBack(V,0.6,ease.bounce);CAM.shake=0.4;await wait(0.4);await fateShrinkAway(V)});
 addFin('1x2','Bubble Trouble',async(A,V)=>{await armTo(A,'R',-1.5,undefined,0.2);const b=prop(P2.bubble(0.68));const s=ahead(A,0.3).setY(0.45);b.position.copy(s);b.scale.setScalar(0.05);sfx.slide(true);
   const t=V.root.position.clone().setY(0.6);await tw(0.9,e=>{b.position.lerpVectors(s,t,e);b.scale.setScalar(0.05+e*0.95)},ease.out);setExpr(V,'shock');fxText('bloop',headPos(V,0.4),{size:0.5,color:'#bfe8ff'});
   const p0=V.root.position.clone();await tw(1.6,e=>{const y=e*e*4;V.root.position.set(p0.x+Math.sin(e*6)*0.3,y,p0.z);b.position.set(V.root.position.x,y+0.6,p0.z);const w=Math.sin(e*5)*0.4;V.sway.rotation.z=w;V.sway.position.set(Math.sin(w)*0.55,0.55*(1-Math.cos(w)),0)},ease.lin);
-  sfx.pop();fxText('POP!',b.position,{color:'#bfe8ff'});fxSpark(b.position,{n:20,color:0xd0f0ff});b.visible=false;V.root.visible=false},1.2);
+  sfx.pop();fxText('POP!',b.position,{color:'#bfe8ff'});fxSpark(b.position,{n:20,color:0xd0f0ff});b.visible=false;V.sway.position.set(0,0,0);await fateDrop(V)},1.2);
 addFin('1x3','Rubber Chicken',async(A,V)=>{holdP(A,P2.chicken(),Math.PI);const hit=async d=>{await all(swing(A,'R',d,-1.75),hop(A,A.root.position.clone(),d,0.3))};await armTo(A,'R',-2.2,undefined,0.2);await hit(0.36);sfx.quack(0.7);fxText('SQUAWK!',headPos(V,0.3),{color:'#ffd23a'});
   const m=V.head.children.find(x=>x.geometry===GEO.bMitre);if(m){const y0=m.position.y;tw(0.6,e=>m.position.y=y0+Math.sin(e*Math.PI)*0.35,ease.lin)}
   setExpr(V,'dizzy');await hit(0.32);sfx.quack(0.9);stepIn(A,V,0.95,0.3,0.1);await spin(V,3,1.1,ease.out);fxStars(V,1);await fateCollapse(V)},0.68);
@@ -1209,7 +1356,7 @@ addFin('1x4','Firecracker',async(A,V)=>{const fc=prop(P2.firecracker());fc.posit
 addFin('1x4','The Big Push',async(A,V)=>{await all(armTo(A,'R',-1.5,-0.1,0.15),armTo(A,'L',-1.5,0.1,0.15));fxText('NNNGH!',headPos(A,0.3),{size:0.7,color:'#fff'});
   await tilt(A,0.12,0,0.1);await shake(A,0.02,0.9,70);fxText('…',headPos(V,0.3),{size:0.5,color:'#fff'});await all(tilt(A,0,0,0.2),armTo(A,'R',0,undefined,0.2),armTo(A,'L',0,undefined,0.2));await wait(0.3);
   await armTo(A,'R',-1.55,-0.05,0.3);fxText('poke.',headPos(A,0.3),{size:0.5,color:'#fff'});setExpr(V,'shock');await tilt(V,-0.15,0,0.3);await wait(0.2);
-  sfx.creak();await fallBack(V,0.6,ease.in);sfx.thud();await fateCrumble(V)},0.41);
+  sfx.creak();await fallBack(V,0.6,ease.in);await fateCrumble(V)},0.41);
 addFin('1x5','Mouse Scare',async(A,V,{dir})=>{const m=P2.mouse();const s=ahead(A,0.32).setY(0);m.position.copy(s);m.rotation.y=Math.atan2(dir.x,dir.z);prop(m);fxText('squeak!',s.clone().setY(0.4),{size:0.5,color:'#fff'});
   sfx.squeak();const e1=V.root.position.clone().addScaledVector(dir,-0.44);await tw(0.5,e=>{m.position.lerpVectors(s,e1,e);m.rotation.z=Math.sin(e*40)*0.2},ease.lin);m.rotation.z=0;
   setExpr(V,'shock');sfx.slide(true);fxText('EEEEK!',headPos(V,0.4),{size:1,color:'#ff8ad8'});await tw(0.4,e=>V.root.position.y=Math.sin(e*Math.PI)*1.2,ease.lin);
@@ -1239,7 +1386,7 @@ addFin('2x3','Revolving Door',async(A,V,{dir})=>{const vp=V.root.position.clone(
   const path=e=>{A.root.position.copy(vp).addScaledVector(dir,lerp(-d0,1,e)).addScaledVector(sd,0.46*Math.sin(e*Math.PI));A.root.position.y=Math.abs(Math.sin(e*Math.PI*5))*0.1};const y0=V.root.rotation.y;
   await tw(0.6,e=>{path(e);if(e>0.45)V.root.rotation.y=y0+(e-0.45)*TAU*8},ease.lin);turn(A,A.root.rotation.y+Math.PI,0.3);
   fxText('WHOOOSH!',headPos(V,0.4));const y1=V.root.rotation.y,end=y0+TAU*8;await tw(1,e=>V.root.rotation.y=lerp(y1,end,e),ease.out);const w=V3(Math.cos(end),0,-Math.sin(end)).dot(sd)>0?1:-1;
-  await tilt(V,0,w*lie(V),0.4,ease.bounce);sfx.thud();await fateShrinkAway(V);await tw(0.45,e=>path(1-e),ease.lin)});
+  ragStart(V,{fall:V3(-Math.cos(end),0,Math.sin(end)).multiplyScalar(w),w:V3(0,5,0)});await settle(V,1.8);await fateShrinkAway(V);await tw(0.45,e=>path(1-e),ease.lin)});
 addFin('2x4','Battering Ram',async(A,V)=>{const p0=A.root.position.clone();await hop(A,ahead(A,-0.4),0.3,0.1);fxText('CHARGE!',headPos(A,0.3),{size:0.6});sfx.gallop();
   const s=A.root.position.clone(),t=atGap(A,V,0.6);await tw(0.3,e=>{A.root.position.lerpVectors(s,t,e);A.sway.rotation.x=0.3*e},ease.in);sfx.bonk(0.6);fxText('BONK!',headPos(V,0));CAM.shake=0.6;setExpr(A,'dizzy');fxStars(A,1.4);tilt(A,0,0,0.2);
   await hop(A,p0,0.35,0.3);await wait(0.6);fxText('crack…',headPos(V,0.3),{size:0.5,color:'#fff'});await shake(V,0.04,0.5);await fateCrumble(V)},1.2);
@@ -1247,11 +1394,11 @@ addFin('2x4','Top-Heavy',async(A,V,{dir})=>{const p0=A.root.position.clone(),q=V
   await tw(0.5,e=>{A.root.position.lerpVectors(p0,top,e);A.root.position.y=top.y*Math.min(1,e*1.6)+Math.sin(e*Math.PI)*0.7},ease.lin);
   // riding the tower: the horse goes wherever the battlements go
   fxText('wobble…',headPos(A,0.3),{size:0.5,color:'#fff'});let r=0;for(let i=0;i<3;i++){const r0=r;r=(i%2?1:-1)*0.13*(i+1);const r1=r;await tw(0.28,e=>{V.sway.rotation.z=lerp(r0,r1,e);A.root.position.copy(seat());A.sway.rotation.z=-V.sway.rotation.z*0.6},ease.io)}
-  tilt(A,0,0,0.2);tilt(V,0,0,0.2);await hop(A,p0,0.4,0.6);frameUp(A,V,0);setExpr(V,'shock');await tilt(V,0,lie(V),0.45,ease.in);sfx.thud();await fateCrumble(V)},1);
+  tilt(A,0,0,0.2);tilt(V,0,0,0.2);await hop(A,p0,0.4,0.6);frameUp(A,V,0);setExpr(V,'shock');await tilt(V,0,0.2,0.2,ease.in);{const f=fwd(V);ragStart(V,{fall:V3(-f.z,0,f.x)})}await landed(V);await fateCrumble(V)},1);
 addFin('2x5','Horse Laugh',async(A,V)=>{fxText('HA-HA-HA-HEE!',headPos(A,0.4),{size:0.8,color:'#fff'});sfx.neigh();sfx.rumble(1.2);
   await tw(1.2,e=>{A.sway.rotation.x=Math.sin(e*30)*0.2;CAM.shake=0.3;V.sway.position.x=Math.sin(e*50)*0.03},ease.lin);await fateTrapdoor(V,{hang:0.4})});
 addFin('2x5','Double Kick',async(A,V,{dir})=>{await turn(A,A.root.rotation.y+Math.PI,0.3);let back=await backKick(A,V);fxText('KICK!',headPos(V,0.2),{size:0.7});
-  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown);cr.forEach(m=>m.visible=false);fxBits(headPos(V,0.1),{n:8,mat:(V.white?MAT.w:MAT.b).trim,speed:1.5,up:3});
+  const cr=V.head.children.filter(m=>m.geometry===GEO.qCrown);if(cr.length)dropHat(V,dir.clone().multiplyScalar(0.9).add(V3(dir.z*0.8,2.4,-dir.x*0.8)),null,{bounce:0.35});
   await back();setExpr(V,'shock');await wait(0.25);fxText('my crown!',headPos(V,0.4),{size:0.5,color:'#fff'});await wait(0.5);back=await backKick(A,V);fxText('KICK!!',headPos(V,0.2));CAM.shake=0.5;
   back();await fateFlyOff(V,dir,{speed:6,up:6,d:1.3})});
 // ================= BISHOP =================
@@ -1265,7 +1412,7 @@ addFin('3x2','The Long Sermon',async(A,V)=>{const b=holdP(A,P2.book(),-Math.PI/2
   await fateSleep(V)});
 addFin('3x2','Cork Pop',async(A,V,{dir})=>{fxText('shake shake',headPos(A,0.5),{size:0.5,color:'#fff'});await shake(A,0.05,0.8,50);
   const cork=M_(new THREE.CylinderGeometry(0.05,0.04,0.08,10),MAT.sack);const s=headPos(A,0.4);sfx.pop();sfx.boom();fxSpark(s,{n:20,color:0xffffff,speed:2});fxText('POP!',s.clone().add(V3(0,0.3,0)),{size:0.8});
-  await throwThing(cork,s,facePt(V,A,-0.05,0.04),0.25,0.3,15);cork.visible=false;sfx.bonk();fxText('BOINK!',headPos(V,0.3));await fateFlyOff(V,dir,{speed:5,up:6,d:1.3})});
+  await throwThing(cork,s,facePt(V,A,-0.05,0.04),0.25,0.3,15);toss(cork,{v:dir.clone().multiplyScalar(-0.9).add(V3(-dir.z*0.7,2,dir.x*0.7)),w:V3(9,3,6),bounce:0.5,mass:0.04,sound:()=>sfx.tap()});sfx.bonk();fxText('BOINK!',headPos(V,0.3));await fateFlyOff(V,dir,{speed:5,up:6,d:1.3})});
 addFin('3x3','Mirror Mime',async(A,V)=>{fxText('copycat!',between(A,V,0.5).setY(1.4),{size:0.6,color:'#fff'});
   for(const [r,l] of [[-2.8,0],[0,-2.8],[-1.5,-1.5]]){await all(armTo(A,'R',r,undefined,0.3),armTo(A,'L',l,undefined,0.3),armTo(V,'R',r,undefined,0.3),armTo(V,'L',l,undefined,0.3));sfx.tap();await wait(0.2)}
   await all(armTo(A,'R',0,undefined,0.2),armTo(A,'L',0,undefined,0.2));await armTo(V,'R',-2.9,undefined,0.2);fxText('BONK!',headPos(V,0.3));sfx.bonk();await armTo(V,'R',-3.3,undefined,0.1);
@@ -1276,11 +1423,11 @@ addFin('3x3','Hat Trick',async(A,V)=>{const m=V.head.children.find(x=>x.geometry
   fxSpark(big.position.clone().setY(0.4),{n:30});await tw(0.4,e=>{big.position.y=0.09+e*0.8;big.scale.setScalar(4.6-e*3.6)});big.visible=false;fxText('empty!',V.root.position.clone().setY(0.5),{size:0.6,color:'#fff'});await wait(0.4)},1.1);
 addFin('3x4','The Leaning Tower',async(A,V)=>{holdP(A,PROPS.crook(A.white?MAT.w:MAT.b),Math.PI);const ang=[0.12,0.24,0.38];await armTo(A,'R',-1.95,undefined,0.2);
   for(let i=0;i<3;i++){await all(armTo(A,'R',-1.95,undefined,0.2),stepIn(A,V,0.92-[0,0.06,0.15][i],0.2,0.04));await armTo(A,'R',-1.62,undefined,0.12,ease.in);sfx.tap();sfx.creak();await tilt(V,-ang[i],0,0.4,ease.bounce);fxText(['tip','tip…','TIP!'][i],headPos(V,0.3),{size:0.4+i*0.15,color:'#fff'})}
-  await wait(0.3);setExpr(V,'shock');await fallBack(V,0.5,ease.in);sfx.thud();await fateCrumble(V)},1.1);
+  await wait(0.3);setExpr(V,'shock');await fallBack(V,0.5,ease.in);await fateCrumble(V)},1.1);
 addFin('3x4','Stained Glass',async(A,V)=>{const cr=holdP(A,PROPS.crook(A.white?MAT.w:MAT.b),Math.PI);await armTo(A,'R',-1.6,undefined,0.25);sfx.magic();
   const cols=[0xff4060,0xffd23a,0x40c8ff,0x60e080,0xb070ff];for(const c of cols){fxSpark(headPos(V,-0.3),{n:8,color:c,speed:1.5});await wait(0.08)}
   const glass=cols.map(c=>new THREE.MeshStandardMaterial({color:c,transparent:true,opacity:0.7,roughness:0.05}));let i=0;const keep=[];V.root.traverse(o=>{if(o.isMesh&&!o.material.transparent){keep.push([o,o.material]);o.material=glass[i++%glass.length]}});
-  fxText('shiny!',headPos(V,0.4),{size:0.6,color:'#fff'});await wait(0.8);sfx.crash();V.root.visible=false;fxBits(V.root.position.clone().setY(0.4),{n:34,mats:glass,shape:'flat',speed:2.4,up:3.5,size:1.4});keep.forEach(([o,m])=>o.material=m);await wait(0.6)},1.2);
+  fxText('shiny!',headPos(V,0.4),{size:0.6,color:'#fff'});await wait(0.8);sfx.crash();glass.forEach(m=>m.side=THREE.DoubleSide);breakUp(V,{mats:glass,speed:1.5,up:1.8});fxBits(V.root.position.clone().setY(0.4),{n:20,mats:glass,shape:'flat',speed:2,up:3,size:1.1,life:3});keep.forEach(([o,m])=>o.material=m);await wait(1.5)},1.2);
 addFin('3x5','Butterfly Net',async(A,V)=>{const n=holdP(A,P2.net(),Math.PI);await armTo(A,'R',-2.9,undefined,0.3,ease.back);await armTo(A,'R',-2.15,undefined,0.2,ease.in);setExpr(V,'shock');sfx.whoosh(0.3);fxText('GOTCHA!',headPos(V,0.5),{color:'#7fffd0'});
   // she shrinks into the net as it comes down
   const p0=V.root.position.clone(),ride=e=>{n.updateWorldMatrix(true,false);V.root.position.lerpVectors(p0,n.localToWorld(V3(0,0.9,-0.04)),e)};V.cut=V.sink=true;
@@ -1297,7 +1444,7 @@ addFin('4x1','Drawbridge',async(A,V)=>{const pl=prop(P2.plank(0.3,1.1),A.sway);A
   await wait(0.4);await tw(0.5,e=>pl.rotation.x=lerp(end,-Math.PI/2,e));await fateFlat(V,{already:true,hold:0.2})},1);
 addFin('4x1','Plunger Arrows',async(A,V,{dir})=>{for(let i=0;i<5;i++){const pa=P2.plunger();const s=ahead(A,0.36,0.62+i*0.03);const t=bodyPt(V,A,0.24+i*0.09,0.17-Math.max(0,0.3-i*0.09)*0.05).add(V3(-dir.z,0,dir.x).multiplyScalar((i%2?1:-1)*0.035));sfx.boing();
     pa.position.copy(s);prop(pa);pa.lookAt(t);await tw(0.15,e=>pa.position.lerpVectors(s,t,e),ease.lin);sfx.pop();V.sway.attach(pa);setExpr(V,'shock')}
-  fxText('THWUP THWUP!',headPos(V,0.4),{size:0.7});await shake(V,0.05,0.5);await fallBack(V,0.5,ease.bounce,0.15);sfx.thud();await wait(0.4);await fateShrinkAway(V)},1.4);
+  fxText('THWUP THWUP!',headPos(V,0.4),{size:0.7});await shake(V,0.05,0.5);await fallBack(V,0.5,ease.bounce,0.15);await wait(0.4);await fateShrinkAway(V)},1.4);
 addFin('4x2','Portcullis Cage',async(A,V)=>{const cg=prop(P2.cage());const vp=V.root.position.clone();cg.position.set(vp.x,6,vp.z);sfx.whistle(0.5);await tw(0.5,e=>cg.position.y=6*(1-e),ease.in);
   sfx.clang();CAM.shake=0.5;fxText('CLANG!',vp.clone().setY(1.5));setExpr(V,'sad');fxText('neigh…',headPos(V,0.3),{size:0.5,color:'#fff'});await wait(0.7);
   sfx.slide(true);V.busy=true;await tw(1,e=>{cg.position.y=e*e*6;V.root.position.y=e*e*6},ease.in);V.root.visible=false});
@@ -1327,7 +1474,7 @@ addFin('4x5','The Catapult',async(A,V,{dir})=>{const sp=P2.spoon();const vp=V.ro
 // ================= QUEEN =================
 addFin('5x1','Magic Bubble',async(A,V)=>{await wandZap(A,headPos(V,-0.2),0xbfe8ff);const b=prop(P2.bubble(0.45));b.position.copy(V.root.position).setY(0.4);b.scale.setScalar(0.01);sfx.bloop(1);await tw(0.4,e=>b.scale.setScalar(Math.max(0.01,e)),ease.elastic);
   const p0=V.root.position.clone();setExpr(V,'shock');await tw(1.5,e=>{V.root.position.set(p0.x+Math.sin(e*7)*0.2,e*e*3.6,p0.z);b.position.copy(V.root.position).add(V3(0,0.35,0))},ease.lin);
-  sfx.pop();fxConfetti(b.position.clone(),30);fxText('POP!',b.position,{color:'#bfe8ff'});b.visible=false;V.root.visible=false});
+  sfx.pop();fxConfetti(b.position.clone(),30);fxText('POP!',b.position,{color:'#bfe8ff'});b.visible=false;await fateDrop(V)});
 addFin('5x1','Shrink and Flick',async(A,V,{dir})=>{await wandZap(A,headPos(V,-0.2),0xd0b0ff);sfx.bloop(0.3);await tw(0.4,e=>V.root.scale.setScalar(1-e*0.8),ease.elastic);fxText('tiny!',headPos(V,0.1),{size:0.4,color:'#d0b0ff'});armTo(A,'R',-0.3,undefined,0.3);
   // she lifts it to the tip of her finger and flicks it away
   const p0=V.root.position.clone(),p1=ahead(A,0.4,0.62).addScaledVector(V3(Math.cos(A.root.rotation.y),0,-Math.sin(A.root.rotation.y)),0.1);await all(tw(0.6,e=>{V.root.position.lerpVectors(p0,p1,e);V.root.position.y+=Math.sin(e*Math.PI)*0.2;fxSpark(V.root.position,{n:1,color:0xd0b0ff,size:0.18,speed:0.3})},ease.io),armTo(A,'L',-0.75,0.05,0.5));await wait(0.15);
@@ -1351,9 +1498,9 @@ addFin('5x4','House of Cards',async(A,V)=>{await wandZap(A,headPos(V,-0.1),0xff6
   const T=0.38,H=0.28*Math.cos(T),D=0.14*Math.sin(T)+0.004,ax=V3(Math.cos(yaw),0,-Math.sin(yaw));const add=(x,y,lean,i)=>{const c=P2.card(i);c.rotation.set(lean===null?0:Math.PI/2,yaw+Math.PI/2,lean||0,'YXZ');if(lean!==null){c.rotation.set(Math.PI/2+lean,yaw+Math.PI/2,0,'YXZ')}c.position.copy(vp).addScaledVector(ax,x).setY(y);cards.push(prop(c))};
   let i=0;for(const [y,xs] of [[0,[-0.24,0,0.24]],[H+0.012,[-0.12,0.12]],[2*(H+0.012),[0]]]){for(const x of xs){add(x-D,y+H/2,T,i++);add(x+D,y+H/2,-T,i++)}for(const x of xs.slice(1))add((x+xs[0])/2+(xs.length>2?(x>0.1?0.12:0):0),y+H+0.005,null,i++)}
   fxText('hmm…',vp.clone().setY(1.25),{size:0.5,color:'#fff'});await wait(0.7);await armTo(A,'L',-1.5,undefined,0.2);fxText('phoo.',headPos(A,0.2),{size:0.5,color:'#fff'});sfx.flutter();const dir=dirAV(A,V);
-  await all(...cards.map((c,i)=>{const p=c.position.clone(),r=dir.clone().multiplyScalar(0.4+Math.random()*1.2).add(V3((Math.random()-0.5)*1.4,0,(Math.random()-0.5)*1.4)),x0=c.rotation.x,y0=c.rotation.y,tw0=(Math.random()-0.5)*6,k=Math.max(0.25,p.y);return tw(0.7+k*0.5,e=>{c.position.set(p.x+r.x*e,Math.max(0.006+i*0.002,p.y*(1-e*e)+Math.sin(e*Math.PI)*0.15+Math.abs(Math.sin(c.rotation.x))*0.14*(e>0.7?1:0)),p.z+r.z*e);c.rotation.x=e>0.98?0:x0*(1-e);c.rotation.y=y0+tw0*e},ease.lin)}));await wait(0.3)});
+  await all(wait(1.6),...cards.map(async(c,i)=>{const h=c.position.y;await wait(0.12*(1-Math.min(1,h)));toss(c,{v:dir.clone().multiplyScalar(0.7+h*1.6+Math.random()*0.5).add(V3((Math.random()-0.5)*0.9,0.5*h,(Math.random()-0.5)*0.9)),w:V3((Math.random()-0.5)*6,(Math.random()-0.5)*6,(Math.random()-0.5)*6),grav:7,drag:0.35,bounce:0.05,mass:0.02,sound:v=>v>1&&sfx.tap()})}));await wait(0.3)});
 addFin('5x5','Royal Curtsy',async(A,V,{dir})=>{fxText('Your Majesty.',headPos(A,0.4),{size:0.5,color:'#fff'});await tilt(A,0.4,0,0.5);await tilt(A,0,0,0.4);
-  fxText('No, YOUR Majesty!',headPos(V,0.4),{size:0.5,color:'#fff'});await tilt(V,0.55,0,0.4);stepIn(A,V,1.75,0.5,0.08);await tilt(V,0.85,0,0.4);setExpr(V,'shock');fxText('whoa-oa!',headPos(V,0.3),{size:0.6});await tilt(V,lie(V),0,0.35,ease.in);sfx.thud();CAM.shake=0.3;await wait(0.2);
+  fxText('No, YOUR Majesty!',headPos(V,0.4),{size:0.5,color:'#fff'});await tilt(V,0.55,0,0.4);stepIn(A,V,1.75,0.5,0.08);await tilt(V,0.85,0,0.4);setExpr(V,'shock');fxText('whoa-oa!',headPos(V,0.3),{size:0.6});await tilt(V,lie(V),0,0.35,ease.in);sfx.thud();CAM.shake=0.3;
   await fateLogRoll(V,{d:1.3})},1.3);
 addFin('5x5','Wand Duel',async(A,V)=>{hold(V,PROPS.wand(),'R',Math.PI);hold(A,PROPS.wand(),'R',Math.PI);await all(armTo(A,'R',-1.5,undefined,0.3),armTo(V,'R',-1.5,undefined,0.3));sfx.zap();
   const ball=prop(new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffe080,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false})));ball.scale.setScalar(0.6);
@@ -1387,8 +1534,8 @@ addFin('6x3','Royal Trampoline',async(A,V)=>{const tr=P2.tramp();const vp=V.root
   await all(hop(A,atGap(A,V,1.4),0.5,0.5),(async()=>{setExpr(V,'shock');await tw(1.1,e=>{V.root.position.y=H+e*7;tumble(V,e*10)},ease.in);V.root.visible=false})())},1.35);
 addFin('6x4','Field Goal',async(A,V,{dir})=>{const gp=P2.posts();const vp=V.root.position.clone();let L=3.4;const at=()=>vp.clone().addScaledVector(dir,L);while(L>1.8&&(Math.abs(at().x)>4.2||Math.abs(at().z)>4.2))L-=0.1;const far=at().setY(0);gp.position.copy(far);gp.rotation.y=Math.atan2(dir.x,dir.z);prop(gp);
   await teeUp(V);fxText('Ready…',headPos(A,0.3),{size:0.5,color:'#fff'});await stepIn(A,V,1.3,0.35,0.1);await wait(0.1);await all(stepIn(A,V,0.33,0.26,0.1),(async()=>{await wait(0.12);await tilt(A,-0.32,0,0.14,ease.out)})());
-  sfx.kick();fxText('KICK!',headPos(V,-0.1));CAM.shake=0.4;all(tilt(A,0,0,0.3,ease.bounce),stepIn(A,V,0.6,0.3,0.05));const p0=V.root.position.clone(),r0=V.sway.rotation.x,p1=far.clone().addScaledVector(dir,1.5),K=L/(L+1.5);
-  await tw(1.1,e=>{V.root.position.lerpVectors(p0,p1,e);const c=e/K;V.root.position.y=Math.max(0,1.35*c+1.1*Math.sin(Math.min(1,c)*Math.PI)-(c>1?(c-1)*1.5:0));tumble(V,lerp(r0,-TAU*2,e),V.h*0.5*Math.min(1,e*4))},ease.lin);V.root.visible=false;sfx.cheer();fxText('GOAL!',far.clone().setY(1.6),{size:1.2,color:'#7fffd0'});fxConfetti(far.clone().setY(1.2),30);await wait(0.6)},0.95);
+  sfx.kick();fxText('KICK!',headPos(V,-0.1));CAM.shake=0.4;camAction(A.root.position,far,{top:1.9,k:3.5});all(tilt(A,0,0,0.3,ease.bounce),stepIn(A,V,0.6,0.3,0.05));const p0=V.root.position.clone(),r0=V.sway.rotation.x,p1=far.clone().addScaledVector(dir,1.5),K=L/(L+1.5);
+  await tw(1.1,e=>{V.root.position.lerpVectors(p0,p1,e);const c=e/K;V.root.position.y=Math.max(0,1.35*c+1.1*Math.sin(Math.min(1,c)*Math.PI)-(c>1?(c-1)*1.5:0));tumble(V,lerp(r0,-TAU*2,e),V.h*0.5*Math.min(1,e*4))},ease.lin);ragStart(V,{v:dir.clone().multiplyScalar(4).add(V3(0,-1.5,0)),w:V3(-dir.z*6,1,dir.x*6)});sfx.cheer();fxText('GOAL!',far.clone().setY(1.6),{size:1.2,color:'#7fffd0'});fxConfetti(far.clone().setY(1.2),30);await wait(0.6)},0.95);
 addFin('6x4','Royal Seal',async(A,V)=>{const st=P2.stamp();const vp=V.root.position.clone();st.position.set(vp.x,5,vp.z);st.scale.setScalar(1.8);prop(st);fxText('APPROVED!',headPos(A,0.4),{size:0.6});
   await armTo(A,'R',-2.8,undefined,0.2);sfx.whistle(0.4);await all(armTo(A,'R',-1.2,undefined,0.4,ease.in),tw(0.4,e=>{st.position.y=5-4.94*e;press(V,st.position.y)},ease.in));sfx.squash();CAM.shake=0.7;fxText('STAMP!',vp.clone().setY(1.2),{size:1.1,color:'#ff6040'});
   await wait(0.3);const seal=M_(new THREE.CylinderGeometry(0.4,0.4,0.04,28),MAT.red);seal.position.copy(vp).setY(0.03);prop(seal);V.root.visible=false;await tw(0.4,e=>st.position.y=0.06+e*5,ease.in);st.visible=false;
@@ -1403,7 +1550,7 @@ addFin('6x5','Royal Waltz',async(A,V,{dir})=>{fxText('May I have this dance?',he
 addFin('6x5','BOO!',async(A,V)=>{const cape=hold(A,PROPS.cape(),'R',1.4);await armTo(A,'R',-1.7,-0.2,0.3);fxText('hmm?',headPos(V,0.3),{size:0.5,color:'#fff'});await wait(0.5);
   await armTo(A,'R',-2.9,-0.6,0.1);fxText('BOO!',headPos(A,0.4),{size:1.1,color:'#ff6040'});sfx.boing();setExpr(V,'shock');await fateRafters(V,{d:0.7});
   await wait(0.4);const cr=prop(new THREE.Group());for(const m of V.head.children.filter(x=>x.geometry===GEO.qCrown)){const c=new THREE.Mesh(m.geometry,m.material);cr.add(c)}
-  const vp=V.root.position.clone().setY(0);cr.position.copy(vp).setY(5);sfx.whistle(0.5);await tw(0.6,e=>cr.position.y=5-4.9*e,ease.bounce);sfx.clatter();fxText('…',vp.clone().setY(0.6),{size:0.5,color:'#fff'});await wait(0.4)});
+  const vp=V.root.position.clone().setY(0);cr.position.copy(vp).setY(4);sfx.whistle(0.5);toss(cr,{w:V3(1.5,0.5,2),bounce:0.4,mass:0.25,sound:()=>sfx.clack(1.7)});await wait(1.5);fxText('…',vp.clone().setY(0.6),{size:0.5,color:'#fff'});await wait(0.4)});
 // ===================== SOUND: small synthesized effects + the music box =====================
 const AU={ctx:null,on:true,master:null,noise:null};
 function auInit(){if(AU.ctx)return;try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.gain.value=0.5;AU.master.connect(AU.ctx.destination);
@@ -1492,7 +1639,7 @@ const LEVELS=[{depth:1,noise:160,randomChance:0.2,name:'Apprentice'},{depth:2,no
 const MUSIC_SRC=window.MUSIC_SRC||'../pinball/puppet-theatre/music.mp3';
 const SAVE_KEY='puppetchess.save',OPT_KEY='puppetchess.opts';
 const GAME={mode:null,human:1,level:1,turnBoard:true,moves:[],sans:[],caps:[],busy:false,over:false,sel:-1,targets:[],hint:null,thinkId:0,started:false,gallery:false};
-const OPT={fin:true,snd:true,mus:true,help:true};
+const OPT={fin:true,snd:true,mus:true,help:true,light:false};
 // saving is optional: some frames refuse storage altogether
 const STORE=(()=>{try{localStorage.getItem('x');return localStorage}catch(e){const m={};return {getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
 try{Object.assign(OPT,JSON.parse(STORE.getItem(OPT_KEY)||'{}'))}catch(e){}
@@ -1513,7 +1660,7 @@ const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // ---------- pieces on the board ----------
 function spawnPiece(type,white,sq){const P=makePiece(type,white);P.sq=sq;const p=sqPos(sq);P.root.position.copy(p);P.root.rotation.y=homeYaw(P);resetPose(P);scene.add(P.root);PIECES.push(P);pieceAt.set(sq,P);return P}
 function removePiece(P){scene.remove(P.root);PIECES=PIECES.filter(x=>x!==P)}
-function rebuildPieces(){for(const P of PIECES)scene.remove(P.root);PIECES=[];UP.length=0;landing=null;pieceAt=new Map();BENCH={w:[],b:[]};
+function rebuildPieces(){phyClear();for(const P of PIECES)scene.remove(P.root);PIECES=[];UP.length=0;landing=null;pieceAt=new Map();BENCH={w:[],b:[]};
   const bd=E.board();for(let sq=0;sq<128;sq++){if(sq&0x88)continue;const p=bd[sq];if(p)spawnPiece(Math.abs(p),p>0,sq)}
   for(const c of GAME.caps)if(c)toBench(makeBenchPiece(Math.abs(c),c>0));layoutBench(true)}
 function makeBenchPiece(type,white){const P=makePiece(type,white);resetPose(P);scene.add(P.root);PIECES.push(P);return P}
@@ -1645,8 +1792,8 @@ async function galleryRun(list){GAME.gallery=true;document.body.classList.add('g
 // ---------- menus ----------
 function bindUI(){
   bindZoom(canvas,tapBoard,()=>GAME.started&&!GAME.inFinisher&&!GAME.gallery&&!ZOOM.away&&!$('endCard').classList.contains('open'));
-  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
-  AU.on=OPT.snd;MUSIC.on=OPT.mus;
+  for(const [id,k] of [['optFin','fin'],['optSnd','snd'],['optMus','mus'],['optHelp','help'],['optLight','light']]){const el=$(id);el.checked=OPT[k];el.onchange=()=>{OPT[k]=el.checked;PHY.light=OPT.light;STORE.setItem(OPT_KEY,JSON.stringify(OPT));AU.on=OPT.snd;MUSIC.on=OPT.mus;if(!OPT.mus)musicStop();refreshHL()}}
+  AU.on=OPT.snd;MUSIC.on=OPT.mus;PHY.light=OPT.light;
   const lv=STORE.getItem('puppetchess.level');if(lv)$('lvl').value=lv;
   $('playAI').onclick=()=>{auInit();const c=$('col').value;const human=c==='w'?1:c==='b'?-1:(Math.random()<0.5?1:-1);STORE.setItem('puppetchess.level',$('lvl').value);newGame({mode:'ai',human,level:+$('lvl').value})};
   $('play2').onclick=()=>{auInit();newGame({mode:'pvp',turnBoard:$('turnOpt').value==='1'})};
@@ -1672,9 +1819,12 @@ function bindUI(){
 // ---------- main loop ----------
 let last=performance.now(),titleT=0;
 let simT=0;
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
+// a phone that can't keep up during a capture gets the lighter effects by itself (until the page is opened again)
+function tooSlow(dt){if(PHY.light||!GAME.inFinisher||!(PHY.rags.length||PHY.bits.length))return;PHY.slow=PHY.slow*0.97+dt*0.03;if(PHY.slow>1/26)PHY.light=true}
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(!window.__pc.manual&&!filming()){update(dt);tooSlow(dt);renderer.render(scene,camera)}requestAnimationFrame(frame)}
 function update(dt){simT+=dt;stepTweens(dt);stepFX(dt);const t=simT;
-  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench){stepPuppet(P,dt);if(P.busy)groundPuppet(P);else P.lag.position.y=0}stepFace(P,dt)}
+  for(const P of PIECES){if(!P.root.visible)continue;const bench=P.sq<0&&!P.busy&&!GAME.inFinisher;if(!P.busy&&P.sq>=0)idle(P,t,dt);if(!bench&&!P.rag&&!P.limp){stepPuppet(P,dt);if(P.busy)groundPuppet(P);else P.lag.position.y=0}stepFace(P,dt)}
+  stepPhysics(dt);
   if(!GAME.started&&!GAME.gallery){titleT+=dt;const a=titleT*0.12;CAM.pos.set(Math.sin(a)*12,6.5,Math.cos(a)*12);CAM.look.set(0,0.4,0);CAM.k=1.5}
   updateStrings(PIECES);stepCam(dt)}
 
@@ -1683,11 +1833,13 @@ function idle(P,t,dt){const ph=P.phase,sel=GAME.sel===P.sq&&GAME.sel>=0;P.lift+=
   P.sway.rotation.z=Math.sin(t*1.3+ph)*0.028+Math.sin(t*3.1)*0.06*L;P.sway.rotation.x=Math.sin(t*0.9+ph*1.7)*0.02;P.root.position.y=Math.abs(Math.sin(t*1.1+ph))*0.01+L*(0.2+Math.sin(t*3.6)*0.03);
   P.armR.rotation.x=Math.sin(t*1.2+ph)*0.12-L*0.5+Math.sin(t*4)*0.25*L;P.armL.rotation.x=-Math.sin(t*1.2+ph)*0.12-L*0.5-Math.sin(t*4)*0.25*L;P.armR.rotation.z=-P.armRest-L*0.45;P.armL.rotation.z=P.armRest+L*0.45}
 
+// cut the splinters and measure the parts in quiet moments, so the first capture doesn't stutter
+function warmUp(){const jobs=[];for(const k in PUP){const g=PUP[k].geo;for(const n in g)jobs.push(()=>hullPts(g[n]));jobs.push(()=>ballsOf(g.body,3),()=>ballsOf(g.head,1),()=>shardsOf(g.body,PHY.light?9:15))}const next=()=>{const j=jobs.shift();if(j){j();setTimeout(next,60)}};setTimeout(next,1500)}
 async function boot(){const lt=$('loadt');try{
   buildMaterials();await loadPuppets();buildStage();resize();E.load(START_FEN);rebuildPieces();CAM.cur.set(0,6.5,12);camera.position.copy(CAM.cur);
   bindUI();renderer.compile(scene,camera);requestAnimationFrame(frame);
-  lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
-window.__pc={PUP,FX,THREE,lowest,ZOOM,zoomTo,boardPoint,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
+  lt.textContent='';$('playAI').disabled=false;$('play2').disabled=false;window.__pc.ready=true;warmUp()}catch(e){lt.textContent='Something went wrong: '+e.message;console.error(e)}}
+window.__pc={PUP,PHY,CANNON,ragStart,breakUp,reelIn,toss,settle,FX,THREE,lowest,ZOOM,zoomTo,boardPoint,WATCH,setExpr,E,GAME,FIN,fitDist,camera,V3,PIECES:()=>PIECES,playMove,newGame,galleryRun,flushTweens,CAM,camToBoard,ANIM,pieceAt:()=>pieceAt,render:()=>renderer.render(scene,camera),step:(n,dt=1/30)=>{for(let i=0;i<n;i++)update(dt)},manual:false,renderer,undo,hint,setInstant:v=>GAME.instant=v};
 // ===================== THE OPENING FILM =====================
 // 7 seconds, on the first visit and again from the button on the title. The picture is intro.mp4 (silent); introMusic() plays along.
 const FILM={open:false,stop:null,key:'puppetchess.intro',name:5.75};
