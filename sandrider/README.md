@@ -7,13 +7,20 @@
 - `sh build.sh` writes `index.html` + `game.js`; `sh build-artifact.sh` the test copy in `../artifact-sandrider/`.
 - Tests (Playwright): `node tests/play.cjs [bot|touch|flat]`, film `node tests/intro.cjs [phone]`, one model from all sides `node tests/look.cjs <nomad|golem> [run|glide|slide|jump]`, pictures `node tests/shots.cjs <d|p|w> <scene,scene>`.
 
+## The runner's body, falling things and light (27 December 2026)
+
+- `src/runner.js` is the runner. The recorded sprint gives the rough shape; the rest is worked out every frame: feet are planted on the real dune and stay until they push off, a jump is a leap from the foot that is down, chest, head and arms hang on springs, and every step differs a little. `rebone` gives the model toes and a waist. `gnd(dx)` is the height of the sand, `tl` the seconds until he lands. Rules, speed and jump height live in `game.js` and are untouched.
+- `src/solid.js` holds everything that falls for real: `Near` (stones, scrap and the runner's own loose body in a pit or at the end), `Field` (pieces of the harvester), `Town` (houses, cut in pieces by `cut`). It uses Rapier 0.21 (Apache-2.0), built by `build.sh` into `physics.js`, which loads after the game has started. Without it the older, simpler falls are used.
+- `src/view.js`: `grit`, `sparks`, `plume`, `stones`, `junk` make sand and debris. Contact shadows and depth of field are our own passes (`aoF`, `dofF` in `src/shaders.js`); `FXQ` is 2 on computers (all), 1 on phones (contact shadows only), 0 with `?low` or when the device can't keep up. `?low` also skips the physics.
+- `node tests/moves.cjs pit dead hit -big` shows the falls close up.
+
 ## The runner's moves
 
 Sprint, idle, jump, fall, slide and knife throw are recorded moves from Quaternius' Universal Animation Library 1 and 2 (free Standard edition, CC0, thank you!), refitted to our 13-bone runner. Gliding, worm riding and kneeling are our own poses (`P0` in `src/nomad.js`).
 
 - `tools/moves-list.json` says which clips are used and which part of each; `node tools/make-moves.mjs <library1.glb> <library2.glb>` writes `src/moves.bin` and `src/moves.json`. The glb files are not in the repo (from the packs on opengameart.org / quaternius.com).
 - On top (`Nomad.step`): the run is played at ground speed while a foot is down, so feet don't slide; every new move flows out of the last pose; springs bend the knees on landing and make the chest nod; the legs follow the slope of the dune. Only looks: jump height, speed and collisions live in `src/game.js` and don't know about any of this.
-- `?oldrun` in the address brings back the runner as he moved before.
+- `?oldrun` in the address brings back the runner of the first version.
 - `node tests/moves.cjs run jump slide ...` draws the moves as strips of frames and measures how much a planted foot slips.
 
 ## Scenes on the horizon

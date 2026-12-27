@@ -3,7 +3,8 @@ import * as T from 'three';
 import MB from './moves.bin';
 import MJ from './moves.json';
 const S=Math.sin,C=Math.cos,PI=Math.PI,K=22.5,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
-const PAR=[-1,0,1,0,3,4,0,6,7,1,9,1,11],PIV=[[0,.95,0],[0,1.05,0],[0,1.50,.02],[.088,.92,0],[.10,.51,.03],[.11,.12,-.01],[-.088,.92,0],[-.10,.51,.03],[-.11,.12,-.01],[.185,1.435,0],[.235,1.17,-.03],[-.185,1.435,0],[-.235,1.17,-.03]].map(p=>p.map(v=>v*K));
+export const PAR=[-1,0,1,0,3,4,0,6,7,1,9,1,11],PIV=[[0,.95,0],[0,1.05,0],[0,1.50,.02],[.088,.92,0],[.10,.51,.03],[.11,.12,-.01],[-.088,.92,0],[-.10,.51,.03],[-.11,.12,-.01],[.185,1.435,0],[.235,1.17,-.03],[-.185,1.435,0],[-.235,1.17,-.03]].map(p=>p.map(v=>v*K));
+export const K_=K,OLDRUN=typeof location!=='undefined'&&/[?&]oldrun/.test(location.search);
 const FEET=[[5,[.11,.02,-.05]],[5,[.125,.02,.18]],[8,[-.11,.02,-.05]],[8,[-.125,.02,.18]],[0,[0,.84,-.10]],[4,[.10,.47,.05]],[7,[-.10,.47,.05]],[1,[0,1.2,-.22]],[10,[.245,.88,.05]],[12,[-.245,.88,.05]]].map(([b,p])=>[b,new T.Vector3(...p).multiplyScalar(K)]);
 // bone order: hips chest head | L thigh shin foot | R thigh shin foot | L arm forearm | R arm forearm.  x<0 swings a limb forward.
 const Z=()=>Array.from({length:13},()=>[0,0,0]);
@@ -14,7 +15,7 @@ const spline=(k,u,c)=>{let i=0;while(i<k.length-2&&u>k[i+1][0])i++;const a=k[i],
 const hipH=(p,f)=>.875-.035*C(4*PI*(p-f/2));
 const leg=(p,f,H,tilt)=>{p-=Math.floor(p);let x,y,r;if(p<f){const s=p/f,e=clamp((s-.4)/.6,0,1);x=.30-STEP*s;y=.13-.01*S(PI*Math.min(1,s*2))+.17*e*e;r=-.06*(1-s)+1.0*e*e}else{const u=(p-f)/(1-f);x=spline(SWING,u,1);y=spline(SWING,u,2);r=spline(SWING,u,3)}
   const dy=H-y,L=clamp(Math.hypot(x,dy),.2,TH+SH-.004),k=PI-Math.acos((TH*TH+SH*SH-L*L)/(2*TH*SH)),th=Math.atan2(x,dy)+Math.acos((TH*TH+L*L-SH*SH)/(2*TH*L)),h=-(th-.073),w=-(th-k+.102);return[h-tilt,w-h,r-w]};
-const P0={
+export const P0={
  idle(q,t){const b=S(t*1.4);q[0]=[.02,.35,0];q[1]=[.03+.02*b,-.12,0];q[2]=[-.06,-.18+.1*S(t*.5),0];q[3]=[-.14,0,.10];q[4]=[.16,0,0];q[5]=[-.02,0,-.06];q[6]=[.10,0,-.12];q[7]=[.08,0,0];q[8]=[-.16,0,.08];q[9]=[.10,0,.16];q[10]=[-.35,0,0];q[11]=[.05,0,-.16];q[12]=[-.30,0,0]},
  run(q,t,p,f){const H=hipH(p,f),tl=.17,L=leg(p,f,H,tl),R=leg(p+.5,f,H,tl),w=C(2*PI*(p-.84)),b=C(4*PI*(p-f/2));q[0]=[tl,-.13*w,.035*S(2*PI*(p-f/2))];q[1]=[.15+.03*b,.34*w,-.03*S(2*PI*(p-f/2))];q[2]=[-.22-.03*b,-.21*w,0];q[3]=[L[0],.10*w,0];q[4]=[L[1],0,0];q[5]=[L[2],0,0];q[6]=[R[0],.10*w,0];q[7]=[R[1],0,0];q[8]=[R[2],0,0];
   const arm=(u,s)=>[[.02+.78*u-(u<0?.12*u*u:0),-.22*s*Math.max(0,-u),(.17-.05*u)*s],[-1.52-.42*Math.max(0,-u)+.38*Math.max(0,u)*(1-.5*u),0,0]];[q[9],q[10]]=arm(w,1);[q[11],q[12]]=arm(-w,-1)},
@@ -26,9 +27,9 @@ const P0={
  dead(q,t){const w=.10*S(t*6);q[0]=[.10,0,0];q[1]=[.42+w,0,0];q[2]=[.40,0,0];q[3]=[-.35,0,.12];q[4]=[1.95,0,0];q[5]=[.9,0,0];q[6]=[-.25,0,-.12];q[7]=[1.85,0,0];q[8]=[.9,0,0];q[9]=[-.6,0,.2];q[10]=[-.5,0,0];q[11]=[-.5,0,-.2];q[12]=[-.6,0,0]}};
 // ---------- recorded moves (sprint, jump, slide, throw...) with our own physics on top ----------
 // moves.bin holds, per frame, a turn for each of the 13 bones and the drift of the hips (made by tools/make-moves.mjs).
-const MD=new Int16Array(MB.buffer.slice(MB.byteOffset,MB.byteOffset+MB.length)),OLD=typeof location!=='undefined'&&/[?&]oldrun/.test(location.search);
+const MD=new Int16Array(MB.buffer.slice(MB.byteOffset,MB.byteOffset+MB.length)),OLD=OLDRUN;
 const _q=new T.Quaternion(),_q2=new T.Quaternion(),_h=new T.Vector3(),_kn=new T.Vector3(),_an=new T.Vector3(),_tg=new T.Vector3(),_ax=new T.Vector3(),_d=new T.Vector3(),X1=new T.Vector3(1,0,0),ID=new T.Quaternion();
-const sample=(name,t,Q,h)=>{const c=MJ[name];let f=c.loop?(t/c.d-Math.floor(t/c.d))*(c.n-1):clamp(t/c.d,0,1)*(c.n-1);const i=Math.min(c.n-2,Math.floor(f)),u=f-i,a=c.o+i*56,b=a+56;
+export const sample=(name,t,Q,h)=>{const c=MJ[name];let f=c.loop?(t/c.d-Math.floor(t/c.d))*(c.n-1):clamp(t/c.d,0,1)*(c.n-1);const i=Math.min(c.n-2,Math.floor(f)),u=f-i,a=c.o+i*56,b=a+56;
   for(let j=0;j<13;j++){const k=a+j*4,l=b+j*4;Q[j].set(MD[k],MD[k+1],MD[k+2],MD[k+3]).normalize();_q.set(MD[l],MD[l+1],MD[l+2],MD[l+3]).normalize();Q[j].slerp(_q,u)}
   for(let j=0;j<3;j++)h.setComponent(j,lerp(MD[a+52+j],MD[b+52+j],u)/8192*K)};
 const quats=n=>Array.from({length:n},()=>new T.Quaternion());
@@ -102,10 +103,10 @@ export class Nomad{
     const ty=s.face<0?-PI/2:PI/2;this.yaw+=(ty-this.yaw)*(1-Math.exp(-dt*14));this.root.makeRotationFromEuler(_e.set(0,this.yaw+(s.turn||0),s.lean||0,'ZYX'));_a.makeTranslation(0,-this.set,0);this.root.multiply(_a);
     this.cloth(dt,s)}
   at(b,x,y,z,o){return o.set(x*K,y*K,z*K).applyMatrix4(this.M[b]).applyMatrix4(this.root)}
-  cloth(dt,s){const p=this.p,o=this.o,gl=s.pose==='glide',f=s.face<0?-1:1,L=1.30*K;
-    const wx=-(s.vx||0)*1.0-18*f+S(this.t*2.3)*16,wy=-(s.vy||0)*.9+S(this.t*5.1)*14,n=2,h=Math.min(dt,.034)/n;
-    const body=[[0,[0,1.0,-.02],.21],[1,[0,1.25,-.07],.225],[1,[0,1.42,-.03],.20],[2,[0,1.66,-.01],.185],[3,[.09,.72,.02],.125],[6,[-.09,.72,.02],.125],[4,[.10,.35,.0],.09],[7,[-.10,.35,.0],.09]].map(([b,c,r])=>{const v=this.at(b,...c,_v);return[v.x,v.y,v.z,r*K]});
-    const pin=[];for(let i=0;i<W;i++){const u=i/(W-1)*2-1,a=u*1.45;const v=this.at(1,S(a)*.215,1.475-.055*Math.abs(u),-.035-C(a)*.125,_v);pin.push([i,v.x,v.y,v.z])}
+  cloth(dt,s){const U=this.up||1,p=this.p,o=this.o,gl=s.pose==='glide',f=s.face<0?-1:1,L=1.30*K;
+    const gu=this.up?S(this.t*1.3)*S(this.t*.47+1)+.5*S(this.t*3.7+2):0,wx=-(s.vx||0)*(1+.22*gu)-18*f+S(this.t*2.3)*16,wy=-(s.vy||0)*.9+S(this.t*5.1)*14+gu*26,n=2,h=Math.min(dt,.034)/n;
+    const body=[[0,[0,1.0,-.02],.21],[1,[0,1.25,-.07],.225],[U,[0,1.42,-.03],.20],[2,[0,1.66,-.01],.185],[3,[.09,.72,.02],.125],[6,[-.09,.72,.02],.125],[4,[.10,.35,.0],.09],[7,[-.10,.35,.0],.09],...(this.up?[[9,[.21,1.30,-.02],.085],[11,[-.21,1.30,-.02],.085],[10,[.24,1.05,.01],.075],[12,[-.24,1.05,.01],.075]]:[])].map(([b,c,r])=>{const v=this.at(b,...c,_v);return[v.x,v.y,v.z,r*K]});
+    const pin=[];for(let i=0;i<W;i++){const u=i/(W-1)*2-1,a=u*1.45;const v=this.at(U,S(a)*.215,1.475-.055*Math.abs(u),-.035-C(a)*.125,_v);pin.push([i,v.x,v.y,v.z])}
     if(this.fresh){this.fresh=false;for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const a=pin[i],k=(j*W+i)*3;p[k]=a[1]-j*1.2*f;p[k+1]=a[2]-j*1.4;p[k+2]=a[3]}o.set(p)}
     const ew=.044*K*1.15,ed=L/(HH-1),N=p.length/3;
     for(let it=0;it<n;it++){
@@ -116,7 +117,7 @@ export class Nomad{
         const link=(a,b,d)=>{a*=3;b*=3;const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],l=Math.hypot(x,y,z)||1e-3,m=(l-d)/l*.5;p[a]+=x*m;p[a+1]+=y*m;p[a+2]+=z*m;p[b]-=x*m;p[b+1]-=y*m;p[b+2]-=z*m};
         for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const c=j*W+i,w=ew*(1+j*.085);if(i<W-1)link(c,c+1,w);if(j<HH-1)link(c,c+W,ed);if(i<W-1&&j<HH-1){const d=Math.hypot(w,ed);link(c,c+W+1,d);link(c+1,c+W,d)}}
         for(const[i,x,y,z]of pin){p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z}}
-      for(let i=W;i<N;i++){const k=i*3;for(const b of body){const x=p[k]-b[0],y=p[k+1]-b[1],z=p[k+2]-b[2],l=Math.hypot(x,y,z);if(l<b[3]&&l>.01){const m=b[3]/l;p[k]=b[0]+x*m;p[k+1]=b[1]+y*m;p[k+2]=b[2]+z*m}}if(p[k+1]<.6&&s.ground)p[k+1]=.6}}
+      for(let i=W;i<N;i++){const k=i*3;for(const b of body){const x=p[k]-b[0],y=p[k+1]-b[1],z=p[k+2]-b[2],l=Math.hypot(x,y,z);if(l<b[3]&&l>.01){const m=b[3]/l;p[k]=b[0]+x*m;p[k+1]=b[1]+y*m;p[k+2]=b[2]+z*m}}const fl=s.floor?s.floor[clamp(Math.round((p[k]+48)/8),0,12)]+.6:s.ground?.6:-1e9;if(p[k+1]<fl){p[k+1]=fl;o[k]+=(p[k]-o[k])*.3}}}
     for(let i=0;i<p.length;i++)if(!(Math.abs(p[i])<400)){this.fresh=true;break}
     const P=this.geo.attributes.position,Q=this.geo.attributes.normal,a=P.array,q=Q.array;a.set(p);q.fill(0);const ix=this.ix;
     for(let i=0;i<ix.length;i+=3){const A=ix[i]*3,B=ix[i+1]*3,D=ix[i+2]*3,x1=a[B]-a[A],y1=a[B+1]-a[A+1],z1=a[B+2]-a[A+2],x2=a[D]-a[A],y2=a[D+1]-a[A+1],z2=a[D+2]-a[A+2],nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;for(const k of[A,B,D]){q[k]+=nx;q[k+1]+=ny;q[k+2]+=nz}}

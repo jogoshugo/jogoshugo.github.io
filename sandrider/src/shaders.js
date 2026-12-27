@@ -92,7 +92,10 @@ void main(){vec3 N=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(N,uCam-vP)<0.)N=-N
 // models: packed positions, up to 13 bones or instances
 const MOVE=`attribute vec4 pm,nm,ca,an;uniform float uS;
 #ifdef BONES
-uniform mat4 uB[13];
+#ifndef NB
+#define NB 13
+#endif
+uniform mat4 uB[NB];
 #endif
 vec3 mvP,mvN;void mv(){mvP=pm.xyz*uS;mvN=nm.xyz;
 #ifdef SWAY
@@ -115,7 +118,7 @@ export const depthV=`uniform float uTm;varying vec3 vO;`+MOVE+IM+`void main(){mv
 export const depthF=`uniform float uFade;varying vec3 vO;void main(){if(uFade<.5)discard;gl_FragColor=vec4(1.);}`;
 // shadow of a far thing: the model pressed flat on the sand along the sunlight; drawn with 'darkest wins', so overlaps don't add up
 export const flatV=`uniform vec3 uSun;varying vec3 vP;`+MOVE+IM+`void main(){mv();vec4 p=mo()*vec4(mvP,1.);float g=(mo()*vec4(0.,0.,0.,1.)).y;float q=(p.y-g)/uSun.y;p.xyz-=uSun*420.*(1.-exp(-q/420.));p.y=g+3.;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;gl_Position.z-=.012*gl_Position.w;}`;
-export const flatF=COMMON+`varying vec3 vP;void main(){vec2 w=vec2(vP.x+uOx,vP.z);vec3 c=uSand*uAmb*1.25*(.72+.34*tn(w,9.).r+.26*tn(w*vec2(1.,2.6),34.).g);gl_FragColor=vec4(haze(mix(c,uSand*(uSunC*.3+uAmb),uStorm*.7),vP),1.);}`;
+export const flatF=COMMON+`varying vec3 vP;void main(){vec2 w=vec2(vP.x+uOx,vP.z);vec3 c=uSand*uAmb*1.25*(.72+.34*tn(w,9.).r+.26*tn(w*vec2(1.,2.6),34.).g);gl_FragColor=vec4(haze(mix(c,uSand*(uSunC*.3+uAmb),uStorm*.7),vP)*mix(.84,1.,uStorm),1.);}`;
 export const modelF=COMMON+SHAD+ROCKF+`uniform float uFlash,uFade,uHeat,uRk;uniform sampler2D tA;varying vec2 vT;varying vec3 vN,vP,vO,vC,vNo;varying float vA,vM;
 vec4 trs(float l,vec3 p,vec3 w){return sf(l,vec2(p.z,-p.y))*w.x+sf(l,p.xz)*w.y+sf(l,vec2(p.x,-p.y))*w.z;}
 vec4 tri(vec3 p,vec3 w){return texture2D(tN,p.zy)*w.x+texture2D(tN,p.xz)*w.y+texture2D(tN,p.xy)*w.z;}
@@ -226,12 +229,25 @@ export const field2F=`varying vec2 vU;uniform sampler2D tH;uniform vec2 uAz;unif
 float H(vec2 u){return texture2D(tH,u).r;}
 void main(){float e=1./uN,s=${PERIOD}./uN*2.;float h=H(vU);vec2 g=vec2(H(vU+vec2(e,0.))-H(vU-vec2(e,0.)),H(vU+vec2(0.,e))-H(vU-vec2(0.,e)))/s;float m=0.,d=18.;for(int i=0;i<26;i++){m=max(m,(H(vU+uAz*d/${PERIOD}.)-h)/d);d*=1.17;}gl_FragColor=vec4(h,g,m);}`;
 export const brightF=`varying vec2 vU;uniform sampler2D tA;uniform vec2 uPx;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i-(i/2)*2)*2.-1.,float(i/2)*2.-1.);c+=min(texture2D(tA,vU+o*uPx).rgb,vec3(6.));}c*=.25;float l=dot(c,vec3(.3,.5,.2));gl_FragColor=vec4(c*smoothstep(.75,1.9,l),1.);}`;
-export const blurF=`varying vec2 vU;uniform sampler2D tA;uniform vec2 uPx;void main(){vec3 c=texture2D(tA,vU).rgb*.204;c+=(texture2D(tA,vU+uPx*1.407).rgb+texture2D(tA,vU-uPx*1.407).rgb)*.304;c+=(texture2D(tA,vU+uPx*3.294).rgb+texture2D(tA,vU-uPx*3.294).rgb)*.094;gl_FragColor=vec4(c,1.);}`;
+export const blurF=`varying vec2 vU;uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=texture2D(tA,vU)*.204;c+=(texture2D(tA,vU+uPx*1.407)+texture2D(tA,vU-uPx*1.407))*.304;c+=(texture2D(tA,vU+uPx*3.294)+texture2D(tA,vU-uPx*3.294))*.094;gl_FragColor=c;}`;
 export const raysF=`varying vec2 vU;uniform sampler2D tA;uniform vec2 uS2;uniform float uT;void main(){vec2 d=(uS2-vU)/20.;vec3 c=vec3(0.);vec2 p=vU;for(int i=0;i<20;i++){c+=texture2D(tA,clamp(p,.002,.998)).rgb*(1.-float(i)/26.);p+=d;}gl_FragColor=vec4(c/13.,1.);}`;
-export const finalF=`varying vec2 vU;uniform sampler2D tA,tB1,tB2,tR,tN;uniform float uExp,uT,uFl,uHit,uSt,uRay,uBloom;uniform vec3 uDust;
+export const finalF=`uniform sampler2D tZ,tD5;uniform float uAo,uDof;uniform float uF;float coc(float z){float k=z/uF;return max(smoothstep(4.5,15.,k)*(z>12000.?.30:.62),smoothstep(.74,.30,k));}varying vec2 vU;uniform sampler2D tA,tB1,tB2,tR,tN;uniform float uExp,uT,uFl,uHit,uSt,uRay,uBloom;uniform vec3 uDust;
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
-void main(){vec3 c=texture2D(tA,vU).rgb;if(uBloom>0.)c+=(texture2D(tB1,vU).rgb*.34+texture2D(tB2,vU).rgb*.42)*uBloom+texture2D(tR,vU).rgb*uRay;
+void main(){vec3 c=texture2D(tA,vU).rgb;if(uAo>0.){vec2 z=texture2D(tZ,vU).rg;if(uDof>0.){vec4 b=texture2D(tD5,vU);c=mix(c,b.rgb/max(b.a,1e-4),coc(z.g)*smoothstep(.0,.02,b.a));}float l=dot(c,vec3(.3,.55,.15));c*=mix(vec3(1.),mix(vec3(z.r)*vec3(1.,.985,.97)+vec3(0.,.015,.03)*(1.-z.r),vec3(1.),smoothstep(1.,4.,l)*.6),uAo);}if(uBloom>0.)c+=(texture2D(tB1,vU).rgb*.34+texture2D(tB2,vU).rgb*.42)*uBloom+texture2D(tR,vU).rgb*uRay;
   if(uSt>.01){vec2 q=vec2(vU.x*1.4+uT*1.5,vU.y*2.2-uT*.10+sin(vU.x*5.+uT)*.03);float s=texture2D(tN,q*.55).r*.6+texture2D(tN,q*vec2(1.1,2.6)+.3).g*.4;c=mix(c,uDust,smoothstep(.30,.78,s)*uSt*.34);}
-  vec2 e=vU-.5;c*=1.-dot(e,e)*.62;c=aces(c*uExp*1.25);c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.18);
+  vec2 e=vU-.5;c*=1.-dot(e,e)*.62;c=aces(c*uExp*1.25);c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.20);{float l=dot(c,vec3(.3,.55,.15));c*=mix(vec3(.965,.995,1.05),vec3(1.025,1.,.965),smoothstep(.05,.75,l));}
   c=mix(c,vec3(1.,.97,.90),clamp(uFl,0.,1.));c=mix(c,vec3(.72,.12,.06),uHit*.5*smoothstep(.05,.45,dot(e,e)*1.6+.05));
   {vec3 q=fract(vec3(gl_FragCoord.xyx)*.1031+fract(uT)*3.7);q+=dot(q,q.yzx+33.33);c+=(fract((q.x+q.y)*q.z)-.5)*.014;}gl_FragColor=vec4(c,1.);}`;
+
+// ---- soft contact shadows: how much of the sky each point can see, worked out from the depth of the picture. r = light that is left, g = distance
+export const aoF=`varying vec2 vU;uniform sampler2D tD;uniform mat4 uPI;uniform vec2 uPx;uniform float uPr,uFogA;
+vec3 at(vec2 u){vec4 p=uPI*vec4(u*2.-1.,texture2D(tD,u).r*2.-1.,1.);return p.xyz/p.w;}
+void main(){vec3 p=at(vU);float z=-p.z;if(z>7000.){gl_FragColor=vec4(1.,z,0.,1.);return;}
+  vec3 l=p-at(vU-vec2(uPx.x,0.)),r=at(vU+vec2(uPx.x,0.))-p,d=p-at(vU-vec2(0.,uPx.y)),t=at(vU+vec2(0.,uPx.y))-p;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));
+  float R=clamp(z*.026,7.,70.),s=0.,a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;vec2 k=R*uPr/z*vec2(uPx.x/uPx.y,1.)*.5;
+  for(int i=0;i<AON;i++){float f=(float(i)+.6)/float(AON),h=a+float(i)*2.39996;vec3 v=at(vU+vec2(cos(h),sin(h))*k*f)-p;float q=dot(v,v);s+=max(0.,dot(v,n)-.035*R*.4-z*.0006)*max(0.,1.-q/(R*R*1.6))/(q+R*R*.012);}
+  float o=1.-min(1.,s*R*.62/float(AON));gl_FragColor=vec4(mix(o,1.,1.-exp(-z*uFogA)),z,0.,1.);}`;
+export const aoB=`varying vec2 vU;uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=texture2D(tA,vU);float s=c.r,w=1.;for(int i=1;i<4;i++)for(int k=-1;k<2;k+=2){vec4 q=texture2D(tA,vU+uPx*float(i*k));float g=max(0.,1.-abs(q.g-c.g)/(c.g*.02+3.));s+=q.r*g;w+=g;}gl_FragColor=vec4(s/w,c.g,0.,1.);}`;
+// ---- depth of field: what is out of focus, gathered small, each point weighted by how blurred it is (so sharp things don't bleed)
+const COC=`uniform float uF;float coc(float z){float k=z/uF;return max(smoothstep(4.5,15.,k)*(z>12000.?.30:.62),smoothstep(.74,.30,k));}`;
+export const dofF=`varying vec2 vU;uniform sampler2D tA,tZ;uniform vec2 uPx;`+COC+`void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 u=vU+uPx*(vec2(i&1,i>>1)*2.-1.);float w=coc(texture2D(tZ,u).g)+.002;s+=vec4(min(texture2D(tA,u).rgb,vec3(6.)),1.)*w;}gl_FragColor=s*.25;}`;
