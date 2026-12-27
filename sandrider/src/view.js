@@ -119,7 +119,7 @@ const goal=()=>{const g={D:590,e:132,yaw:.15,zoom:1,low:-68,cx:.5};
   else if(G.boss)Object.assign(g,G.boss.id==='raider'?{yaw:.03,zoom:1.06,cx:.47}:{yaw:.10,zoom:1.05});
   return g};
 export let vp=new T.Matrix4();
-function camera(dt){const g=goal(),k=C.init?1-Math.exp(-dt*(G.mode==='title'?1.2:2.4)):1;C.init=true;for(const q in g)C[q]+=(g[q]-C[q])*k;const up=-G.camY;C.y+=(up-C.y)*(1-Math.exp(-dt*8));
+function camera(dt){const ti=G.mode==='title';if(ti!==wasTitle){wasTitle=ti;C.init=false}const g=goal(),k=C.init?1-Math.exp(-dt*(G.mode==='title'?1.2:2.4)):1;C.init=true;for(const q in g)C[q]+=(g[q]-C[q])*k;const up=-G.camY;C.y+=(up-C.y)*(1-Math.exp(-dt*8));
   const sh=G.shake*.5,sx=(Math.random()-.5)*sh,sy=(Math.random()-.5)*sh,D=C.D*C.zoom,cx=W*C.cx,e=C.e+C.y*.8;cam.position.set(cx-Math.sin(C.yaw)*D+sx,Math.max(e+sy,10),Math.cos(C.yaw)*D);cam.rotation.set(0,-C.yaw,0);cam.updateMatrixWorld();
   const n=5,q=n/D,hw=W/2*C.zoom,bot=C.low*C.zoom+C.y-cam.position.y,top=bot+H*C.zoom;cam.projectionMatrix.makePerspective(-hw*q,hw*q,top*q,bot*q,n,14000);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();U.uCam.value.copy(cam.position);
   U.uGrid.value.x=hw/D*(1.16+Math.abs(C.yaw)*.9);U.uGrid.value.y=Math.tan(C.yaw);vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)}
@@ -154,7 +154,7 @@ function terrain(){let i=0;for(const s of segs)if(s.t==='gap'&&i<S.NG&&s.x1>ox-5
   for(const l of ledges){const w=l.x1-l.x0;M['pillar'+(l.x0&1)].add(X((l.x0+l.x1)/2),Y(l.y),0,0,0,0,w/104,1,.95)}
   worldRocks()}
 // ---- sights on the horizon: a crawling harvester, camps, cities. Each has a fixed place in the world, one after the other
-let harvX=1e9,tiZ=null;const SIGHT=2900,seen=new Map();let sq=null,sqT=3;
+let harvX=1e9,tiZ=0,wasTitle=null;const SIGHT=2900,seen=new Map();let sq=null,sqT=3;
 // a flyer: body and eight long blades that beat too fast to follow
 function flyer(x,y,z,ry,s,t,beat=1,pitch=0){M.flyer.add(x,y,z,0,ry,pitch,s);const c=Math.cos(ry),n=Math.sin(ry);for(let i=0;i<8;i++){const sd=i<4?1:-1,k=i&3,sw=(-.62+k*.42),fl=beat?(.10+.34*Math.sin(t*41+k*1.7)):.03-.05*k*.5,px=(6-k*3.4)*s,pz=sd*3.4*s,a=ry+sd*-(PI/2+sw*-1);M.blade.add(x+px*c+pz*n,y+3.6*s,z-px*n+pz*c,0,a,fl,s*(k===0||k===3?.92:1),s,s)}}
 function smoke(x,y,z,s,k,vx){if(puffs.length<PF*.75)puff(x,y,z,{vx:vx??rnd(-30,4),vy:rnd(24,60)*k,vz:rnd(-14,14),s,gr:s*.75,ml:rnd(2.2,3.8),a:.42,g:-8,dr:.35,c:L.night>.5?[.10,.10,.12]:[L.hor[0]*.55+.05,L.hor[1]*.5+.04,L.hor[2]*.48+.04]})}
@@ -243,7 +243,7 @@ function battle(c,x,t,dt){const near=across(x,-400);if(near<-2.2||near>2.6)retur
   // a second row farther back repeats the same duels
   for(let i=0;i<rear.length;i++){const p=i>>1,o=i%2?-1:1,q=hsh(c*5.1+p*3.3),ax=(q-.5)*1.6,px=x-250+p*(MOB?330:165)+q*60,pz=-590-q*110-(p%2)*60,cx=Math.cos(ax)*21*o,cz=Math.sin(ax)*21*o;stand(rear[i],px+cx,pz+cz,Math.atan2(-cx,-cz));sword(rear[i],rear[i].u.uB.value)}}
 function sights(t,dt){bigBusy=Math.max(0,bigBusy-1);if(G.mode==='title'||G.dist<30)acts.clear();fightOn=false;scenery(t,dt);for(const[k,o]of cityM)if(--o.seen<1){for(const q of o.h)scene.remove(q.m);cityM.delete(k)}if(!fightOn){for(const b of band)b.m.hide();for(const m of rear)m.hide()}}
-function scenery(t,dt){harvX=1e9;const tg=G.mode==='title'?1:0;tiZ=tiZ===null?tg:tiZ+(tg-tiZ)*(1-Math.exp(-dt*1.5));const k=C.D*C.zoom,z0=-1000,mid=ox+W/2+(k+1000)*Math.tan(C.yaw),half=2400,a=Math.floor((mid-half-2600)/SIGHT),b=Math.ceil((mid+half+1200)/SIGHT);
+function scenery(t,dt){harvX=1e9;tiZ=G.mode==='title'?1:0; /* the title shows the harvester farther away; no gliding between the two, or it seems to grow at the start of a run */ const k=C.D*C.zoom,z0=-1000,mid=ox+W/2+(k+1000)*Math.tan(C.yaw),half=2400,a=Math.floor((mid-half-2600)/SIGHT),b=Math.ceil((mid+half+1200)/SIGHT);
   for(let c=Math.max(0,a);c<=b;c++){const h=hsh(c*4.7+2.1),h2=hsh(c*8.3+5.5),kind=[0,4,5,1,6,4,0,2][c%8],wx=c*SIGHT+(c?h*500:760);
     if(!seen.has(c))seen.set(c,t);const age=t-seen.get(c);if(seen.size>12)for(const q of seen.keys())if(q<a-1||q>b+1)seen.delete(q);
     if(kind===4){battle(c,X(wx+500),t,dt);continue}
